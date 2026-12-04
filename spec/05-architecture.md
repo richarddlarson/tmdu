@@ -1,7 +1,8 @@
 # 05 — Architecture
 
 How the code is organized and how data flows through it. Decisions: D-011 (scanner), D-012
-(backends), D-013 (tree), D-020 (renderer), D-022 (dependencies), D-031 (xtask).
+(backends), D-013 (tree), D-020 (renderer), D-022 (dependencies), D-031 (xtask), D-035 (workspace
+and lints).
 
 ## 1. Source tree
 
@@ -12,6 +13,9 @@ tmdu/
 ├── rust-toolchain.toml   pinned toolchain, components, and the six targets (D-004)
 ├── deny.toml             cargo-deny policy: licenses, advisories, bans, sources (spec 15)
 ├── about.toml, about.hbs cargo-about configuration and template for third-party notices
+├── clippy.toml           Clippy settings: unwrap allowed in tests, "TreeMap" as a doc word (D-035)
+├── build.rs              target triple for --version; embeds the third-party notices (spec 15 §4)
+├── .cargo/config.toml    the `cargo xtask` alias (D-031, D-035)
 ├── src/
 │   ├── main.rs           thin entry: parse the CLI, pick the mode, panic hook, exit codes
 │   ├── lib.rs            the crate's internal API, used by main, tests, and xtask

@@ -1,0 +1,18 @@
+# Weekly grouped version updates for Cargo and the pinned Actions (spec 04 §Repository protection).
+# Security updates arrive separately as soon as an advisory is published.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      cargo:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

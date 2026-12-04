@@ -62,7 +62,7 @@ minor release.
 
 ## 5. Build-level optimizations (D-023)
 - **Release profile:** `opt-level = 3`, `lto = "fat"`, `codegen-units = 1`, `panic = "abort"`,
-  `strip = "symbols"`; build paths removed from the binary.
+  `strip = "symbols"`; build paths removed from the binary with `--remap-path-prefix` (D-037).
 - **No CPU tuning:** `target-cpu` stays at the baseline of each target, so every build runs on every
   CPU of its kind; scanning is bound by system calls, not instructions.
 - **Allocator:** `mimalloc` replaces the system allocator on a platform only if it improves P-1 or

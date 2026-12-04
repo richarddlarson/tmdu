@@ -1,0 +1,26 @@
+# Third-party licenses
+
+tmdu is MIT-licensed. It includes the following open-source crates, listed here with their licenses
+as their authors published them.
+
+## Overview
+
+{{#each overview}}
+- {{name}} ({{count}} crate{{#if (gt count 1)}}s{{/if}})
+{{/each}}
+
+## Licenses
+
+{{#each licenses}}
+### {{name}}
+
+Used by:
+{{#each used_by}}
+- [{{crate.name}} {{crate.version}}]({{#if crate.repository}}{{crate.repository}}{{else}}https://crates.io/crates/{{crate.name}}{{/if}})
+{{/each}}
+
+```
+{{{text}}}
+```
+
+{{/each}}

@@ -9,20 +9,26 @@ Status values: **Idea** (captured, not designed) · **Planned** (designed, sched
 **In progress** · **Done**.
 
 ## Where we left off (updated at the end of each working session)
-**2026-12-04 (kick-off session):** The owner started tmdu and asked for a full spec, Rust installed,
-and the git repository created first. Done:
-- **Rust 1.100.1** installed with `rustup` in the owner's account (`~/.cargo`, `~/.rustup`), with
-  `rustfmt` and `clippy`. `~/.profile` and `~/.bashrc` now load `~/.cargo/env`.
-- The name was checked in every registry and changed from "tdu" to **tmdu** (D-001).
-- The local repository `~/dev/proj/tmdu` was created on `main` with the commit identity of D-005,
-  and the first commit made directly on `main` (D-034): this spec (D-001 to D-034), the repository
-  files (README, LICENSE, CONTRIBUTING, SECURITY, CHANGELOG, `.github` forms and templates), and the
-  assistant's setup (`CLAUDE.md`, `.claude/` with the `ci-shipper` agent and the CI guard hook).
-- **Nothing is on GitHub yet.**
+**2026-12-04 (session 2, branch `session/2026-12-04-phase-0`, not pushed yet):** The owner said
+"start at step 0", gave the go-ahead for R-001, and then let the assistant make the remaining
+decisions alone overnight, to be reviewed afterwards. Done:
+- **R-001 done:** <https://github.com/richarddlarson/tmdu> is public with the README, license, and
+  community files; topics, wiki and projects off, discussions on; private vulnerability reporting,
+  Dependabot alerts and security updates, secret scanning with push protection; merge commits only
+  and merged branches deleted (D-039). `main` there holds only the bootstrap commit.
+- **R-002 done** (D-035 to D-038): the Cargo workspace, `src/` skeleton with the full command line
+  (`--help`, `--version`, `--credits` work; anything else says scanning isn't built yet),
+  `cargo xtask gate`, `deny.toml`, `about.toml`/`about.hbs`, `CODE_OF_CONDUCT.md`, and the
+  developer tools installed (versions in spec 16 §7). The gate passes locally.
+- **R-003 nearly done** (D-040): `ci.yml`, `scorecard.yml`, `dependabot.yml`, and README badges.
+  The first CI run on PR #1 passed all seven checks (the longest job, 2m26s, is the policy check,
+  which builds `cargo-deny`). The owner then had the rulesets created ("Protect main" with the
+  seven required checks; two for `v*` tags) and PR #1 merged.
 
-**Next:** Phase 0, starting with **R-001** (create the public GitHub repository and push), which
-needs the owner's go-ahead. Then R-002 and R-003. Waiting on the owner: R-001's go-ahead, and a
-review of the **Proposed** decisions in `02-decisions.md`.
+**Next:** turn on CodeQL default setup (Rust and Actions; it can't be turned on before the merge),
+check that the Scorecard workflow ran on `main`, and mark R-003 done. Then Phase 1 (R-004).
+Waiting on the owner: a review of the **Proposed** decisions, especially the user-facing D-036
+(`--json=FILE`) and D-038 (help and version output).
 
 Earlier sessions are in [session-log.md](session-log.md). At the end of a session, the entry above
 moves there (newest first) and is replaced by the new one.
@@ -32,7 +38,8 @@ moves there (newest first) and is replaced by the new one.
 ## Phase 0: Bootstrap
 
 ### R-001 — Publish the repository on GitHub
-- **Status:** Planned (needs the owner's go-ahead)
+- **Status:** Done (2026-12-04): <https://github.com/richarddlarson/tmdu>. The merge settings were
+  applied here too (D-039).
 - **Steps:**
   1. `gh repo create richarddlarson/tmdu --public --source . --remote origin --description "<the
      description in spec 04 §Repository protection>"`, then push `main` (with `TMDU_CI_AGENT=1`,
@@ -43,7 +50,8 @@ moves there (newest first) and is replaced by the new one.
 - **Done when:** the repository is public and shows the README, license, and community files.
 
 ### R-002 — Project skeleton and tooling
-- **Status:** Planned
+- **Status:** Done (2026-12-04; D-035 to D-038). `cargo-about` installs with `--features cli`
+  (spec 16 §7).
 - **Steps:**
   1. `rust-toolchain.toml` (1.100.1; `rustfmt`, `clippy`; the six targets), `Cargo.toml` (package
      metadata: name, version 0.1.0, edition 2024, `rust-version`, license MIT, repository,
@@ -60,7 +68,9 @@ moves there (newest first) and is replaced by the new one.
 - **Done when:** the commit gate (spec 04) passes locally.
 
 ### R-003 — Continuous integration and repository protection
-- **Status:** Planned
+- **Status:** In progress: the workflows, Dependabot, and badges are in (D-040); the first run on
+  PR #1 passed on all six runners; the rulesets exist (spec 04). Still to do: CodeQL default setup
+  once PR #1 is merged, and the Scorecard workflow's first run on `main`.
 - **Steps:** `.github/workflows/ci.yml` (spec 16 §5), `dependabot.yml` (Cargo and Actions, weekly,
   grouped), Actions pinned to full SHAs; after the first green run on a pull request, create the
   rulesets of spec 04 §Repository protection with the real check names, enable CodeQL default setup,
