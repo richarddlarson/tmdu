@@ -1,0 +1,9 @@
+---
+source: tests/explorer_snapshots.rs
+expression: "lines.join(\"\\n\")"
+---
+ at the starting folder
+ not a folder
+ unreadable folder
+ + and - set the box style's levels: press s for boxes
+ color by extension is for the shaded style: press s

@@ -20,6 +20,7 @@ struct LabelRect {
     px: (usize, usize, usize, usize),
     node: NodeId,
     size: u64,
+    top: u16,
 }
 
 struct Painter<'a, 'b> {
@@ -59,11 +60,71 @@ pub fn render(scene: &Scene, width: usize, height: usize, depth_limit: Option<u3
         }
     }
     let mut frame = p.encode();
-    p.labels(&mut frame);
+    let label_top = p.labels(&mut frame);
     MapRender {
         frame,
         hits: p.hits,
         hits_width: pw,
+        pixels: p.color,
+        label_top,
+        outlines: Vec::new(),
+    }
+}
+
+/// Labels of items other than the selected one (spec 10 §4).
+const DIM_LABEL: Rgb = Rgb(120, 120, 120);
+
+/// A pixel of an item that is not selected: `c × 0.33 + 10` per channel.
+fn dim(c: Rgb) -> Rgb {
+    let f = |x: u8| u8::try_from(u16::from(x) * 33 / 100 + 10).unwrap_or(u8::MAX);
+    Rgb(f(c.0), f(c.1), f(c.2))
+}
+
+/// The map with top-level item `selected` shown (spec 10 §4): every other pixel dimmed and every
+/// other label gray. Only the cells are encoded again; the layout is reused.
+pub fn select(map: &MapRender, selected: u16) -> Frame {
+    let mut frame = map.frame.clone();
+    let w = frame.width();
+    let pixel = |i: usize| {
+        let c = map.pixels[i];
+        if map.hits[i].top == selected {
+            c
+        } else {
+            dim(c)
+        }
+    };
+    for row in 0..frame.height() {
+        for col in 0..w {
+            let upper = pixel(2 * row * w + col);
+            let lower = pixel((2 * row + 1) * w + col);
+            let label = map.label_top[row * w + col];
+            let cell = frame.cell_mut(col, row);
+            if label == NONE {
+                *cell = encode_cell(upper, lower);
+            } else {
+                cell.style.bg = Some(upper.average(lower));
+                if label != selected {
+                    cell.style.fg = Some(DIM_LABEL);
+                }
+            }
+        }
+    }
+    frame
+}
+
+/// One half-block cell (spec 10 §4): a space when both pixels are equal, otherwise `▀` with the
+/// upper pixel in front.
+fn encode_cell(upper: Rgb, lower: Rgb) -> Cell {
+    if upper == lower {
+        Cell {
+            glyph: Glyph::Char(' '),
+            style: Style::PLAIN.on(upper),
+        }
+    } else {
+        Cell {
+            glyph: Glyph::Char('▀'),
+            style: Style::fg(upper).on(lower),
+        }
     }
 }
 
@@ -118,6 +179,7 @@ impl Painter<'_, '_> {
                     px: (x0, y0, x1, y1),
                     node: id,
                     size,
+                    top,
                 });
                 self.seams1.push((x0, y0, x1, y1));
             }
@@ -125,6 +187,7 @@ impl Painter<'_, '_> {
                 px: (x0, y0, x1, y1),
                 node: id,
                 size,
+                top,
             }),
             _ => {}
         }
@@ -241,26 +304,17 @@ impl Painter<'_, '_> {
             for col in 0..w {
                 let upper = self.color[2 * row * w + col];
                 let lower = self.color[(2 * row + 1) * w + col];
-                *frame.cell_mut(col, row) = if upper == lower {
-                    Cell {
-                        glyph: Glyph::Char(' '),
-                        style: Style::PLAIN.on(upper),
-                    }
-                } else {
-                    Cell {
-                        glyph: Glyph::Char('▀'),
-                        style: Style::fg(upper).on(lower),
-                    }
-                };
+                *frame.cell_mut(col, row) = encode_cell(upper, lower);
             }
         }
         frame
     }
 
     /// Draws the labels: depth-1 rectangles first, then depth-2, each group largest first
-    /// (spec 10 §4). A cell that already holds label text is never overwritten.
-    fn labels(&mut self, frame: &mut Frame) {
-        let mut taken = vec![false; frame.width() * frame.height()];
+    /// (spec 10 §4). A cell that already holds label text is never overwritten. Returns, per cell,
+    /// the top-level index of the label drawn there, or `NONE`.
+    fn labels(&mut self, frame: &mut Frame) -> Vec<u16> {
+        let mut taken = vec![NONE; frame.width() * frame.height()];
         let mut level1 = std::mem::take(&mut self.level1);
         let mut level2 = std::mem::take(&mut self.level2);
         level1.sort_by_key(|l| std::cmp::Reverse(l.size));
@@ -271,9 +325,10 @@ impl Painter<'_, '_> {
         for label in &level2 {
             self.label(frame, &mut taken, label, 2);
         }
+        taken
     }
 
-    fn label(&self, frame: &mut Frame, taken: &mut [bool], label: &LabelRect, depth: u32) {
+    fn label(&self, frame: &mut Frame, taken: &mut [u16], label: &LabelRect, depth: u32) {
         let (x0, y0, x1, y1) = label.px;
         let (row0, row1) = (y0.div_ceil(2), y1 / 2); // rows row0..row1 lie fully inside
         if row1 <= row0 {
@@ -327,7 +382,7 @@ impl Painter<'_, '_> {
         for line in lines {
             let w = width(&line);
             let Some(row) =
-                (from..row1).find(|&r| (x..x + w).all(|c| !taken[r * frame.width() + c]))
+                (from..row1).find(|&r| (x..x + w).all(|c| taken[r * frame.width() + c] == NONE))
             else {
                 return;
             };
@@ -348,7 +403,7 @@ impl Painter<'_, '_> {
             for (i, c) in (x..x + w).enumerate() {
                 let cell = frame.cell_mut(c, row);
                 cell.style.bg = Some(bgs[i]);
-                taken[row * frame.width() + c] = true;
+                taken[row * frame.width() + c] = label.top;
             }
             from = row + 1;
         }

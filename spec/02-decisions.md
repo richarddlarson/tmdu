@@ -71,6 +71,8 @@ Template:
 - [D-047](#d-047--256-color-output-uses-the-colors-terminals-really-show) 256-color output uses the colors terminals really show
 - [D-048](#d-048--color-detection-edge-cases) Color detection edge cases
 - [D-049](#d-049--renderer-internals-and-rendering-tests) Renderer internals and rendering tests
+- [D-050](#d-050--explorer-details) Explorer details
+- [D-051](#d-051--explorer-internals-and-tests) Explorer internals and tests
 <!-- index:end -->
 
 ---
@@ -594,8 +596,8 @@ Template:
 - Date: 2026-12-04
 - Status: Accepted (by the owner, 2026-12-04)
 - Decision: Print mode (spec 11 §3) is the first picture tmdu draws. Until the explorer exists
-  (R-010), a run on a terminal gets print mode too, instead of an error. Details chosen while
-  building it:
+  (R-010), a run on a terminal gets print mode too, instead of an error (no longer so since D-050).
+  Details chosen while building it:
   - With no color, the output has **no escape sequences at all**, not even bold, and no trailing
     spaces, so it can be saved or pasted as plain text.
   - **Header:** the path is shortened from the left with `…` when the line is too wide, so the
@@ -613,9 +615,8 @@ Template:
     console, including one without escape-sequence support.
   - `-W` accepts 20 to 1,000 columns, `-H` 2 to 1,000 rows, and `-d` at least 1; other values are
     usage errors (exit code 2).
-  - Ctrl-C during the scan ends tmdu through the default signal handling for now (code 130 in Unix
-    shells); a handler that erases the progress line comes with the explorer's terminal session
-    (R-010).
+  - Ctrl-C during the scan ends tmdu through the default signal handling (code 130 in Unix
+    shells). A handler that erases the progress line was planned for R-010; D-051 leaves it out.
 - Why: These are the small choices spec 10 and 11 left open. Plain output without escapes is what
   `| less`, files, and bug reports need. Shortening the path keeps the numbers people look for.
   Showing the reason for a skipped mount answers "why is this folder empty?" where it is asked.
@@ -630,7 +631,8 @@ Template:
   Still to be checked on macOS Terminal.app itself (R-025); the decision stands until then.
 - Why: The cube's levels are not evenly spaced, so the even-step formula picked colors far brighter
   and paler than intended (a dark blue tile came out sky blue). Nearest-level mapping keeps the
-  shaded style close to its 24-bit look, checked by rendering both snapshots side by side. Gray is used only for near-grays, so dim tinted tiles keep their hue.
+  shaded style close to its 24-bit look, checked by rendering both snapshots side by side. Gray is
+  used only for near-grays, so dim tinted tiles keep their hue.
 
 ## D-048 — Color detection edge cases
 - Date: 2026-12-04
@@ -662,3 +664,65 @@ Template:
 - Why: Every combination at every size would be over a hundred snapshots, up to about 400 KB each
   in 24-bit color at 200 × 60, too large to review; the chosen set exercises each code path. Keeping
   `crossterm` minimal until R-010 avoids pulling in its event stack early.
+
+## D-050 — Explorer details
+- Date: 2026-12-04
+- Status: Accepted (by the owner, 2026-12-04)
+- Decision: The explorer (spec 11 §4) runs when standard input and output are both terminals and
+  `--print` is not given (on Windows, also only when the console accepts escape sequences; otherwise
+  print mode, spec 12 §5). Details chosen while building it:
+  - **Header:** while scanning, the whole scan's progress (`scanning… <entries> · <size> ·
+    <elapsed>s · <rate>/s`); after, the **current folder's** size and file count.
+  - **Status line:** `<path below the current folder>  <size>  <percent>%` with one decimal, then
+    for folders `<n> files  <n> dirs`, then each flag as `  · <flag name>` and `  · scanning…`
+    while it is still being scanned. Hovering an outline, a rest tile, or a "+N more" box shows
+    the selection instead. A click also moves the hover to where it was made.
+  - **Messages** stay until the next key or click: `not a folder`, `empty folder`, `unreadable
+    folder`, `at the starting folder`; `+ and - set the box style's levels: press s for boxes` (in
+    the shaded style); `color by extension is for the shaded style: press s` (in the box style);
+    `the shaded style needs a terminal with color` (`s` without color); `showing apparent sizes` /
+    `showing disk usage` (`a`).
+  - **Without color** the explorer uses only bold: the selected list row is bold and marked with
+    `▶` in the swatch column; the selected box's outline and labels are bold. The shaded style is
+    not available, as in print mode.
+  - **Selection in the map:** when the selected item is too small for its own tile (it is in the
+    rest tile or a "+N more" box), that tile stays lit instead of everything being dimmed.
+  - In extension mode the list still shows the folder's items (it is what selection and opening
+    act on), with gray swatches and bars (spec 10 §6); the legend row shows the extensions.
+  - `--style list` starts with the list alone (view *list only*); `--style boxes` starts in the box
+    style colored by top-level item. `-W`, `-H`, and `-n` apply to print mode only.
+  - The `?` overlay and `tmdu --help` show the same key and mouse tables, from one text.
+  - Quitting (`q`, `Esc`, Ctrl-C) exits with code 0.
+- Why: These are the choices spec 11 §4 left open. The current folder's totals are what the user
+  is looking at once the scan is done. Bold and a marker keep the selection visible where colors are
+  turned off. Lighting the rest tile shows where a small item lives rather than blanking the map.
+
+## D-051 — Explorer internals and tests
+- Date: 2026-12-04
+- Status: Accepted (by the owner, 2026-12-04)
+- Decision:
+  - **Event loop:** each turn merges scan records for at most 25 ms, redraws at once after input and
+    at most 20 times a second otherwise, then waits for input (briefly while scanning, indefinitely
+    when idle). While the current folder is still being scanned its layout is rebuilt at most every
+    `max(50 ms, 4 × the last build's time)`; selection and hover only re-encode cells from the
+    cached layout (pixel colors, hit map, label cells, top-level outlines).
+  - **Redraws:** a changed row is written as cursor position, erase line (`CSI 2K`), then the row.
+    Erasing first, not after, because erasing after a row that fills the width would clear its last
+    cell (the cursor waits on that cell before wrapping).
+  - **Windows code page:** not changed (spec 12 §5 said it would be). Rust's standard output writes
+    to a console as UTF-16 (`WriteConsoleW`), so the code page does not affect what is shown, and
+    changing it would need `unsafe` outside the scanner modules (spec 17 §3).
+  - **Ctrl-C in print mode** keeps the default signal handling: catching it would need a signal
+    crate as a direct dependency, and the progress line left behind is harmless.
+  - `crossterm` gains its `events` feature (keys, mouse, resize), which brings `mio` and
+    `signal-hook` (MIT or Apache-2.0) as indirect dependencies; `cargo deny` passes.
+  - **Tests:** explorer snapshots from `view::compose` after scripted keys and mouse actions
+    (`tests/explorer_snapshots.rs`; spec 18 §5), with a partial tree from
+    `scan::synthetic::build_partial`; unit tests of key mapping and state. CI's smoke test also runs
+    print mode with and without color and JSON mode on every runner, and on Linux and macOS starts
+    the explorer in a pseudo-terminal (`.github/scripts/explorer-smoke.py`), sends keys, and checks
+    that it draws, exits with code 0, and restores the terminal.
+- Why: Measured on `/usr` (1.8 million entries, warm cache, release build): the explorer finished
+  the scan in 5.2 s while redrawing about 18 times a second, against 5.6 s for print mode, so live
+  drawing does not slow the scan. A pseudo-terminal test is the only way to check the terminal is
+  restored; Python's `pty` module avoids a new Rust dependency or `unsafe` code.

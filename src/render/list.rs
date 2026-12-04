@@ -4,6 +4,7 @@
 use super::frame::{Frame, Style};
 use super::palette::Rgb;
 use super::text::{format_size, truncate, width};
+use std::ops::Range;
 
 /// One row of the list.
 #[derive(Debug, Clone)]
@@ -78,27 +79,96 @@ pub fn bar(fraction: f64, cells: usize) -> String {
 
 /// Draws `rows` as a list `total_width` wide. Percentages and bars are of `total`.
 pub fn render(rows: &[Row], total: u64, total_width: usize, si: bool, color: bool) -> Frame {
-    let cols = columns(rows, total_width);
-    let mut frame = Frame::new(total_width, rows.len());
-    let paint = |style: Style| if color { style } else { Style::PLAIN };
-    for (y, row) in rows.iter().enumerate() {
+    let list = List {
+        rows,
+        total,
+        si,
+        color,
+    };
+    list.window(0..rows.len(), None, total_width)
+}
+
+/// The background of the selected row (spec 10 §6).
+const SELECTED: Rgb = Rgb(55, 60, 85);
+
+/// A list to draw, perhaps in part (the explorer scrolls it).
+pub struct List<'a> {
+    pub rows: &'a [Row],
+    /// What percentages and bars are of.
+    pub total: u64,
+    pub si: bool,
+    pub color: bool,
+}
+
+impl List<'_> {
+    /// Draws the rows in `window`, with columns fitted to all rows so they don't move while
+    /// scrolling. The `selected` row (an index into all rows) has the selection background and
+    /// bold text; without color it is marked with `▶` in the swatch column (D-050).
+    pub fn window(
+        &self,
+        window: Range<usize>,
+        selected: Option<usize>,
+        total_width: usize,
+    ) -> Frame {
+        let (rows, total, si, color) = (self.rows, self.total, self.si, self.color);
+        let cols = columns(rows, total_width);
+        let window = window.start.min(rows.len())..window.end.min(rows.len());
+        let mut frame = Frame::new(total_width, window.len());
+        for (y, index) in window.enumerate() {
+            let row = &rows[index];
+            let chosen = selected == Some(index);
+            let base = match (chosen, color) {
+                (true, true) => Style::PLAIN.on(SELECTED).bold(),
+                (true, false) => Style::PLAIN.bold(),
+                (false, _) => Style::PLAIN,
+            };
+            if chosen && color {
+                frame.fill(0, y, total_width, ' ', base);
+            }
+            draw_row(&mut frame, y, row, &cols, total, si, color, base);
+            if chosen && !color {
+                frame.set(0, y, '▶', base);
+            }
+        }
+        frame
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn draw_row(
+    frame: &mut Frame,
+    y: usize,
+    row: &Row,
+    cols: &Columns,
+    total: u64,
+    si: bool,
+    color: bool,
+    base: Style,
+) {
+    // Text keeps the row's background and boldness; only its foreground changes.
+    let paint = |style: Style| {
+        if color {
+            Style {
+                bg: base.bg,
+                bold: base.bold,
+                ..style
+            }
+        } else {
+            base
+        }
+    };
+    {
         let mut x = 0;
         if color {
-            frame.set(0, y, '█', Style::fg(row.color));
+            frame.set(0, y, '█', paint(Style::fg(row.color)));
         }
         x += SWATCH;
-        frame.put_str(
-            x,
-            y,
-            &truncate(&row.name, cols.name),
-            cols.name,
-            Style::PLAIN,
-        );
+        frame.put_str(x, y, &truncate(&row.name, cols.name), cols.name, base);
         x += cols.name;
 
         let size = format_size(row.size, si);
         let size_text = format!(" {size:>9}");
-        frame.put_str(x, y, &size_text, SIZE, Style::PLAIN);
+        frame.put_str(x, y, &size_text, SIZE, base);
         x += SIZE;
 
         #[allow(clippy::cast_precision_loss)]
@@ -125,7 +195,11 @@ pub fn render(rows: &[Row], total: u64, total_width: usize, si: bool, color: boo
             y,
             &filled,
             bar_cells,
-            paint(Style::fg(row.color).on(TRACK)),
+            if color {
+                Style::fg(row.color).on(TRACK)
+            } else {
+                base
+            },
         );
         if color {
             frame.fill(x + used, y, bar_cells - used, ' ', Style::PLAIN.on(TRACK));
@@ -139,7 +213,6 @@ pub fn render(rows: &[Row], total: u64, total_width: usize, si: bool, color: boo
             frame.put_str(x, y, &text, cols.count, paint(Style::fg(COUNT)));
         }
     }
-    frame
 }
 
 #[cfg(test)]

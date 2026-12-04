@@ -81,3 +81,9 @@ jobs:
           ./target/release/tmdu --version
           ./target/release/tmdu --help >/dev/null
           ./target/release/tmdu --credits >/dev/null
+          ./target/release/tmdu -p -W 80 tests >/dev/null
+          ./target/release/tmdu -p -W 80 --color always tests >/dev/null
+          ./target/release/tmdu --json tests >/dev/null
+      - name: Explorer smoke test (pseudo-terminal)
+        if: runner.os != 'Windows'
+        run: python3 .github/scripts/explorer-smoke.py ./target/release/tmdu .

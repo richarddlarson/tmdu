@@ -15,9 +15,9 @@ each.
 ![Platforms: Linux | macOS | Windows](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-informational.svg)
 
 > **Status:** tmdu is in early development and has no release yet. The design is complete in
-> [`spec/`](spec/README.md); the pictures below are design mockups of the target. So far, print mode
-> works (`tmdu [PATH]` draws one picture of a folder, in the shaded, box, or list style) and so does
-> `tmdu --json [PATH]`; the interactive explorer is next.
+> [`spec/`](spec/README.md); the pictures below are design mockups of the target. So far the
+> interactive explorer (`tmdu [PATH]`), print mode (`tmdu -p [PATH]`), and JSON output work, with the
+> portable single-threaded scanner; the fast per-platform scanners are next.
 
 ![tmdu's interactive explorer, shaded style (design mockup)](spec/img/mockup-shaded.png)
 

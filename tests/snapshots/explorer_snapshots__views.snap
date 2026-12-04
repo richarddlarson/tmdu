@@ -1,0 +1,37 @@
+---
+source: tests/explorer_snapshots.rs
+expression: "format!(\"{map}\\n\\n{list}\")"
+---
+ /home/alex                             116 GiB · 206 files
+▀Videos/▀▀▀▀▀▀▀▀▀▀▀▀▀▀Photos/▀▀▀▀▀▀▀▀ ▀ ▀Project… ▀Downloa…
+▀39.8 GiB 34%▀▀▀▀▀▀▀ ▀38.3 GiB 33%▀▀▀   ▀7.0 GiB▀ ▀7.0 GiB▀▀
+▀family-reu…▀▀▀▀▀▀▀▀  2026/ 21.5 GiB▀ ▀▀▀▀▀▀▀ ▀▀▀ ▀os-inst…
+  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀ ▀▀▀▀▀▀▀▀▀▀ ▀ ▀▀▀▀▀▀▀▀▀▀▀▀▀▀ ▀▀▀▀▀▀▀▀▀
+▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀ ▀Games/▀  ▀Music/▀
+▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀ ▀7.0 GiB  ▀4.4 GiB▀
+▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀albums/▀
+▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀2025/▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀.local/▀▀
+▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀4.0 GiB▀
+▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀backup-… ▀▀▀▀▀▀▀▀▀▀
+▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀ ▀5.0 GiB▀ ▀.cache/▀▀
+▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀ ▀▀▀▀▀▀▀▀▀▀▀3.0 GiB ▀
+ Videos  39.8 GiB  34.4%  54 files  2 dirs
+ ↑↓ select  ⏎/→ open  ⌫/← back  s style:shaded  c color:top…
+
+ /home/alex                             116 GiB · 206 files
+█ Videos/             39.8 GiB  34.4% ███▊          54 files
+█ Photos/             38.3 GiB  33.0% ███▋          90 files
+█ Projects/            7.0 GiB   6.0% ▋              2 files
+█ Downloads/           7.0 GiB   6.0% ▋               1 file
+█ Games/               7.0 GiB   6.0% ▋              2 files
+█ backup-2026-11.ta…   5.0 GiB   4.3% ▌
+█ Music/               4.4 GiB   3.8% ▍             50 files
+█ .local/              4.0 GiB   3.5% ▍               1 file
+█ .cache/              3.0 GiB   2.6% ▎               1 file
+█ Documents/           429 MiB   0.4%                2 files
+█ notes.md            12.0 KiB   0.0%
+█ .bashrc              4.0 KiB   0.0%
+█ locked/              4.0 KiB   0.0%             unreadable
+ locked  4.0 KiB  0.0%  0 files  0 dirs  · unreadable
+ ↑↓ select  ⏎/→ open  ⌫/← back  s style:shaded  c color:top…

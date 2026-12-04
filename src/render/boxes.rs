@@ -67,6 +67,7 @@ struct Layout<'a, 'b> {
     hits: Vec<Hit>,
     labels: Vec<Label>,
     box_depth: u32,
+    outlines: Vec<(u16, (usize, usize, usize, usize))>,
 }
 
 /// Draws the current folder as a `width × height` box map, nesting `box_depth` levels (1–6).
@@ -80,6 +81,7 @@ pub fn render(scene: &Scene, width: usize, height: usize, box_depth: u8, color: 
         hits: vec![Hit::NOTHING; width * height],
         labels: Vec::new(),
         box_depth: u32::from(box_depth.clamp(1, 6)),
+        outlines: Vec::new(),
     };
     if width >= 2 && height >= 2 {
         // Lines run through cell centers; vertical units are half cells.
@@ -97,14 +99,49 @@ pub fn render(scene: &Scene, width: usize, height: usize, box_depth: u8, color: 
             }
         }
     }
+    let mut label_top = vec![NONE; width * height];
     for label in &layout.labels {
-        layout.draw_label(&mut frame, label, color);
+        layout.draw_label(&mut frame, &mut label_top, label, color);
     }
     MapRender {
         frame,
         hits: layout.hits,
         hits_width: width,
+        pixels: Vec::new(),
+        label_top,
+        outlines: layout.outlines,
     }
+}
+
+/// The map with top-level box `selected` shown (spec 10 §5): its outline in the item's color and
+/// bold, its inside on `item_color × 2/9`, its labels bold. Without color only the bold remains.
+pub fn select(map: &MapRender, selected: u16, color: bool) -> Frame {
+    let mut frame = map.frame.clone();
+    let Some(&(_, (x0, y0, x1, y1))) = map.outlines.iter().find(|o| o.0 == selected) else {
+        return frame;
+    };
+    let w = frame.width();
+    let c = item_color(usize::from(selected));
+    for y in y0..=y1 {
+        for x in x0..=x1 {
+            let edge = x == x0 || x == x1 || y == y0 || y == y1;
+            let cell = frame.cell_mut(x, y);
+            if edge {
+                if color {
+                    cell.style.fg = Some(c);
+                }
+                cell.style.bold = true;
+            } else {
+                if color {
+                    cell.style.bg = Some(c.scale(2, 9));
+                }
+                if map.label_top[y * w + x] == selected {
+                    cell.style.bold = true;
+                }
+            }
+        }
+    }
+    frame
 }
 
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Clamped at 0; screens are small.
@@ -169,6 +206,9 @@ impl Layout<'_, '_> {
             return;
         }
         self.outline(x0, y0, x1, y1);
+        if depth == 1 {
+            self.outlines.push((top, (x0, y0, x1, y1)));
+        }
         let node = match kind {
             BoxKind::Node(id) => id,
             BoxKind::More { .. } => NodeId::MAX,
@@ -234,7 +274,7 @@ impl Layout<'_, '_> {
         }
     }
 
-    fn draw_label(&self, frame: &mut Frame, label: &Label, color: bool) {
+    fn draw_label(&self, frame: &mut Frame, label_top: &mut [u16], label: &Label, color: bool) {
         let (x0, y0, x1, y1) = label.grid;
         if x1 - x0 < 3 || y1 - y0 < 2 {
             return; // fewer than 2 inner columns or 1 inner row
@@ -278,7 +318,10 @@ impl Layout<'_, '_> {
             style = style.bold();
         }
         for (i, text) in lines.iter().enumerate() {
-            frame.put_str(x0 + 1, y0 + 1 + i, text, cols, style);
+            let y = y0 + 1 + i;
+            let used = frame.put_str(x0 + 1, y, text, cols, style);
+            let start = y * frame.width() + x0 + 1;
+            label_top[start..start + used].fill(label.top);
         }
     }
 }

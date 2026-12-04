@@ -18,7 +18,38 @@ const LONG_ABOUT: &str = "\
 TreeMap Disk Usage: shows what takes up the space in a folder as a cushion-shaded treemap drawn in
 the terminal, either as one printed picture or as an interactive explorer.";
 
-const AFTER_LONG_HELP: &str = "\
+/// The explorer's keys and mouse actions, shown by `--help` and by the `?` overlay (spec 11 §5).
+macro_rules! keys_help {
+    () => {
+        "\
+Keys in the explorer:
+  ↑ k / ↓ j           previous / next item
+  PgUp / PgDn         up / down a page
+  Home g / End G      first / last item
+  Enter → l           open the selected folder
+  Backspace ← h u     back to the parent folder
+  s                   shaded ⇄ boxes
+  + = / - _           more / fewer box levels (box style)
+  c                   color by item ⇄ by extension (shaded style)
+  a                   disk usage ⇄ apparent size
+  v Tab               map and list / map only / list only
+  ?                   this help
+  q Esc Ctrl-C        quit
+
+Mouse in the explorer:
+  move over the map   show the item under the pointer
+  click               select a tile or list row
+  double-click        open it
+  right-click         back
+  wheel               previous / next item"
+    };
+}
+
+/// The key and mouse tables, as text lines.
+pub const KEYS_HELP: &str = keys_help!();
+
+const AFTER_LONG_HELP: &str = concat!(
+    "\
 Sizes:
   By default tmdu shows disk usage: the space files take on the disk, as `du` does. With
   --apparent it shows apparent sizes: the length of each file, as `ls -l` does. Sparse,
@@ -42,7 +73,11 @@ Platform notes:
   by apps with Full Disk Access. To include them, allow your terminal app in System Settings >
   Privacy & Security > Full Disk Access.
   Windows: run tmdu from an elevated terminal (Run as administrator) to include folders that
-  only administrators can list. tmdu never asks for elevation itself.";
+  only administrators can list. tmdu never asks for elevation itself.
+
+",
+    keys_help!()
+);
 
 /// The command line.
 #[derive(Debug, Parser)]

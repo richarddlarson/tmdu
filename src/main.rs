@@ -1,15 +1,19 @@
 //! tmdu: TreeMap Disk Usage. The entry point parses the command line and picks the mode (spec 11 §2).
 
 use std::fs::File;
-use std::io::{self, BufWriter, Write};
+use std::io::{self, BufWriter, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::Parser;
-use tmdu::cli::Cli;
-use tmdu::print::PrintError;
+use tmdu::app::state::{Settings, View};
+use tmdu::app::{self, AppError};
+use tmdu::cli::{Cli, ColorBy, Style as CliStyle};
+use tmdu::print::{MapStyle, PrintError};
+use tmdu::render::scene::ColorMode;
 use tmdu::scan::tree::SizeMode;
 use tmdu::scan::{self, ScanOptions, display_path};
+use tmdu::term::caps::{self, ColorEnv};
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
@@ -34,7 +38,13 @@ fn main() -> ExitCode {
         return json_mode(&root, options, target, cli.json_depth);
     }
 
-    // Until the explorer exists (R-010), a terminal gets print mode too (D-046).
+    // The explorer needs a terminal on both ends, and on Windows a console that understands
+    // escape sequences; otherwise print mode (spec 11 §2, 12 §5).
+    let terminal = io::stdout().is_terminal() && io::stdin().is_terminal();
+    if !cli.print && terminal && caps::windows_vt() != Some(false) {
+        return explore(&cli, &root, options);
+    }
+
     match tmdu::print::run(&cli, &root, options) {
         Ok(()) => ExitCode::SUCCESS,
         Err(PrintError::Start(err)) => {
@@ -42,6 +52,49 @@ fn main() -> ExitCode {
             ExitCode::from(2)
         }
         Err(PrintError::Output(err)) => finish_output(Err(err)),
+    }
+}
+
+/// The interactive explorer (spec 11 §4).
+fn explore(cli: &Cli, root: &Path, options: ScanOptions) -> ExitCode {
+    let depth = caps::color_depth(
+        cli.color,
+        cli.color_depth,
+        true,
+        &ColorEnv::from_env(),
+        caps::windows_vt(),
+    );
+    let style = match tmdu::print::resolve_style(cli.style, depth) {
+        MapStyle::Shaded => app::state::MapStyle::Shaded,
+        MapStyle::Boxes | MapStyle::List => app::state::MapStyle::Boxes,
+    };
+    let settings = Settings {
+        style,
+        color_by: match cli.color_by {
+            ColorBy::Top => ColorMode::Top,
+            ColorBy::Ext => ColorMode::Ext,
+        },
+        // `--style list` starts with the list alone (D-050).
+        view: if cli.style == CliStyle::List {
+            View::List
+        } else {
+            View::MapAndList
+        },
+        box_depth: cli.box_depth,
+        shaded_depth: cli.depth.map(std::num::NonZeroU32::get),
+        si: cli.si,
+        depth,
+    };
+    match app::run(root, options, settings) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(AppError::Start(err)) => {
+            eprintln!("tmdu: {err}");
+            ExitCode::from(2)
+        }
+        Err(AppError::Terminal(err)) => {
+            eprintln!("tmdu: the terminal failed: {err}");
+            ExitCode::FAILURE
+        }
     }
 }
 

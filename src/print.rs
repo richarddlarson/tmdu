@@ -2,7 +2,7 @@
 
 use std::fmt::Write as _;
 use std::io::{self, BufWriter, IsTerminal, Write};
-use std::path::{MAIN_SEPARATOR, Path};
+use std::path::Path;
 use std::sync::mpsc::RecvTimeoutError;
 use std::time::{Duration, Instant};
 
@@ -10,10 +10,10 @@ use crate::cli::{Cli, ColorBy, Style as CliStyle};
 use crate::render::frame::{Depth, Frame, Style};
 use crate::render::list::{self, Row};
 use crate::render::palette::{Rgb, item_color};
-use crate::render::scene::{ColorMode, Scene, count_text, files_text};
-use crate::render::text::{format_count, sanitize_name, truncate, truncate_left, width};
+use crate::render::scene::{ColorMode, Scene, count_text, files_text, node_path};
+use crate::render::text::{format_count, truncate, truncate_left, width};
 use crate::render::{boxes, shaded};
-use crate::scan::tree::{NodeId, Tree};
+use crate::scan::tree::Tree;
 use crate::scan::{self, ScanEvent, ScanOptions, StartError, Summary, display_path};
 use crate::term::caps::{self, ColorEnv};
 
@@ -211,22 +211,6 @@ impl Progress {
             self.shown = 0;
         }
     }
-}
-
-/// The path of a node for display: the root as given, then the names below it.
-fn node_path(tree: &Tree, root: &str, node: NodeId) -> String {
-    let mut parts = Vec::new();
-    let mut at = node;
-    while let Some(parent) = tree.node(at).parent() {
-        parts.push(sanitize_name(tree.name(at)));
-        at = parent;
-    }
-    let mut path = root.trim_end_matches(MAIN_SEPARATOR).to_owned();
-    for part in parts.iter().rev() {
-        path.push(MAIN_SEPARATOR);
-        path.push_str(part);
-    }
-    path
 }
 
 /// Composes the whole picture: header, map, list, and the "more" line (spec 11 §3). Pure, so it

@@ -9,30 +9,27 @@ Status values: **Idea** (captured, not designed) · **Planned** (designed, sched
 **In progress** · **Done**.
 
 ## Where we left off (updated at the end of each working session)
-**2026-12-04 (session 2, continued; branch `session/2026-12-04-print-mode`, not pushed yet):**
-The owner had PR #3 (R-004) pushed and merged; CI, CodeQL, and Scorecard passed on `main` at
-`058b591`, including both macOS jobs, so R-003 is fully done (the Apple Silicon job of the earlier
-`main` run had been cancelled while queued, not failed). Then the owner asked to start R-005. Done:
-- **R-005 done** (D-046 to D-049): squarified layout (edge-based rectangles; property tests for
-  exact cover, proportional areas, determinism), the shaded canvas with cushion shading, seams,
-  half-block cells, and labels; the box style with junctions, nesting, "+N more", and labels; the
-  bar list; color detection (every rule of spec 12 §2 tested) and conversion; text width and
-  truncation by grapheme; print mode with the progress line. `tmdu [PATH]` now draws a picture (a
-  terminal gets print mode until the explorer exists). Snapshots of a synthetic home folder in
-  `tests/snapshots/` match the mockups' structure; rendered to images for review, the shaded, box,
-  and extension pictures look like `spec/img/`.
-- 256-color output now maps to the nearest color terminals really show (D-047): the formula in
-  spec 10 made the shaded style pale and too bright. Checking it on Terminal.app is now R-025.
-- New dependencies, all from the approved list (spec 05 §6): `crossterm` (its `windows` feature
-  only, for now), `unicode-width`, `unicode-segmentation`; for tests `insta` and `proptest`.
+**2026-12-04 (session 2, continued; branch `session/2026-12-04-explorer`, not pushed yet):**
+The owner accepted D-042 to D-049, made the check of D-047 on Terminal.app a to-do item (R-025),
+and had PR #4 (R-005) pushed and merged: all 11 checks passed, including the first real runs of the
+color and terminal code on macOS and Windows; CI, CodeQL, and Scorecard passed on `main` at
+`7b9fa79`. Then the owner asked to start R-010 while CI ran. Done:
+- **R-010 done** (D-050, D-051): `tmdu [PATH]` on a terminal now opens the explorer. Terminal
+  session (raw mode, alternate screen, mouse; restored on exit, Ctrl-C, and panic), the event loop
+  with progressive scanning, every key and mouse action of spec 11 §4, hover, views, both styles
+  with selection, the extension legend, the help overlay, row-diff redraws in synchronized
+  updates, and resize. Checked by driving the binary in a pseudo-terminal on `/usr` (1.8 million
+  entries): live drawing doesn't slow the scan (5.2 s, against 5.6 s for print mode).
+- 13 explorer snapshots (`tests/explorer_snapshots.rs`); CI's smoke test now also runs print and
+  JSON modes on every runner and the explorer in a pseudo-terminal on Linux and macOS.
+- `crossterm` gains its `events` feature (indirect: `mio`, `signal-hook`; `cargo deny` passes).
 
-- The owner accepted D-042 to D-049 and asked to push and open the PR. The check of D-047 on
-  macOS Terminal.app became a to-do item, R-025; the decision stands until then.
+- The owner accepted D-050 and D-051 and asked to push and open the PR.
 
-**Next:** the R-005 PR (CI on all platforms is the first real run of the macOS and Windows color
-and terminal code), merged when the owner asks. Then Phase 2 (R-006, the parallel engine and Linux
-backend) or R-010 (the explorer), as the owner prefers. Waiting on the owner: the go-ahead to merge,
-and R-025 when a Mac is at hand.
+**Next:** the R-010 PR (the explorer has only been run on Linux here; on Windows it is compiled and
+linted only, and CI can't run it in a console), merged when the owner asks. Then Phase 2 (R-006,
+the parallel engine and Linux backend). Waiting on the owner: the go-ahead to merge, a try of the
+explorer on Windows and macOS, and R-025 when a Mac is at hand.
 
 Earlier sessions are in [session-log.md](session-log.md). At the end of a session, the entry above
 moves there (newest first) and is replaced by the new one.
@@ -135,7 +132,8 @@ moves there (newest first) and is replaced by the new one.
 ## Phase 3: The explorer
 
 ### R-010 — Interactive explorer
-- **Status:** Planned
+- **Status:** Done (2026-12-04; D-050, D-051). Run only on Linux so far; on Windows it is compiled
+  and linted, and CI can't run it in a console.
 - **Scope:** terminal session handling, the event loop with progressive scanning, keys, mouse,
   hover, views, styles, help overlay, row-diff redraws, resize (spec 11 §4, 12).
 

@@ -51,8 +51,9 @@ In order; the first rule that applies wins (clarified by D-048):
 - At startup the explorer enables virtual-terminal processing (`ENABLE_VIRTUAL_TERMINAL_PROCESSING`)
   through `crossterm`; if that fails (a very old console), tmdu falls back to print mode with no
   color.
-- The output code page is set to UTF-8 (`SetConsoleOutputCP(65001)`) for the run and restored on
-  exit; the embedded manifest also declares UTF-8 as the active code page (spec 09 §10).
+- The output code page is left alone: Rust's standard output writes to a console as UTF-16
+  (`WriteConsoleW`), so every character shows whatever the code page (D-051). The embedded manifest
+  declares UTF-8 as the active code page (spec 09 §10).
 - Input (keys, mouse, resize) comes from the console input API through `crossterm`, which works in
   both Windows Terminal and conhost.
 
