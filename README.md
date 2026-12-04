@@ -15,7 +15,8 @@ each.
 ![Platforms: Linux | macOS | Windows](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-informational.svg)
 
 > **Status:** tmdu is in early development and has no release yet. The design is complete in
-> [`spec/`](spec/README.md); the pictures below are design mockups of the target.
+> [`spec/`](spec/README.md); the pictures below are design mockups of the target. So far, only
+> `tmdu --json [PATH]` works: it scans a folder and writes the result as JSON.
 
 ![tmdu's interactive explorer, shaded style (design mockup)](spec/img/mockup-shaded.png)
 

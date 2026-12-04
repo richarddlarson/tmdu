@@ -35,6 +35,9 @@ allows. Every technique marked **[measure]** is kept only if the benchmarks in s
 - **Network:** `nfs`, `nfs4`, `cifs`, `smb3`, `9p` (when not a local VM share), `ceph`,
   `glusterfs`, `fuse.sshfs`, `fuse.rclone`, `davfs`, `afs`.
 - Anything else is normal. `tmpfs` is normal: its files really use memory and swap.
+- **The portable backend** (D-044) has no mount ids: it looks at a directory only when its device
+  number changes, and looks its path up in the same table; a new device that is not a mount point
+  there (a btrfs subvolume) is part of its parent's mount.
 
 ## 3. Concurrency
 - Default threads: logical CPUs, capped at 32 (spec 05 §4).

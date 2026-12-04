@@ -92,7 +92,8 @@ explicitly.
 - **Children** of a directory are a contiguous slice of a `Vec<u32>`, sorted by the active size
   (descending), ties broken by name bytes (ascending), so output is deterministic. A directory's
   children are sorted once when it completes, and re-sorted only when the size mode changes.
-- **Budget:** about 48 bytes per node plus the name bytes plus 4 bytes of child index; target under
+- **Budget:** about 48 bytes per node plus the name bytes plus 4 bytes of child index (the first
+  version's node is 56 bytes; R-009 measures and tightens it); target under
   80 bytes per entry on average (spec 13 §2).
 - **Totals:** when a directory's record is merged, its files' sizes and counts are added to every
   ancestor (cost proportional to depth). Each directory tracks how many subdirectories are still

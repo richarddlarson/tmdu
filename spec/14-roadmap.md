@@ -9,28 +9,25 @@ Status values: **Idea** (captured, not designed) · **Planned** (designed, sched
 **In progress** · **Done**.
 
 ## Where we left off (updated at the end of each working session)
-**2026-12-04 (session 2, branch `session/2026-12-04-phase-0`, not pushed yet):** The owner said
-"start at step 0", gave the go-ahead for R-001, and then let the assistant make the remaining
-decisions alone overnight, to be reviewed afterwards. Done:
-- **R-001 done:** <https://github.com/richarddlarson/tmdu> is public with the README, license, and
-  community files; topics, wiki and projects off, discussions on; private vulnerability reporting,
-  Dependabot alerts and security updates, secret scanning with push protection; merge commits only
-  and merged branches deleted (D-039). `main` there holds only the bootstrap commit.
-- **R-002 done** (D-035 to D-038): the Cargo workspace, `src/` skeleton with the full command line
-  (`--help`, `--version`, `--credits` work; anything else says scanning isn't built yet),
-  `cargo xtask gate`, `deny.toml`, `about.toml`/`about.hbs`, `CODE_OF_CONDUCT.md`, and the
-  developer tools installed (versions in spec 16 §7). The gate passes locally.
-- **R-003 nearly done** (D-040): `ci.yml`, `scorecard.yml`, `dependabot.yml`, and README badges.
-  The first CI run on PR #1 passed all seven checks (the longest job, 2m26s, is the policy check,
-  which builds `cargo-deny`). The owner then had the rulesets created ("Protect main" with the
-  seven required checks; two for `v*` tags) and PR #1 merged.
+**2026-12-04 (session 2, continued; branch `session/2026-12-04-portable-core`, not pushed yet):**
+After PR #1 (skeleton, tooling, CI) and PR #2 (CodeQL advanced setup, D-041) were merged, the owner
+accepted D-036 and D-038 and asked to start Phase 1 with R-004. Done:
+- **R-003 done:** rulesets in place; CodeQL and Scorecard green on `main`, and CI green there except
+  the macOS Apple Silicon job, still queued for a runner at the time of writing.
+- **R-004 done** (D-042 to D-045): the arena tree, the single-threaded engine with the portable
+  backend on all three platforms, mount classification (Linux mountinfo, macOS `statfs`, the
+  `/System/Volumes/Data` duplicate view), name storage (bytes, or WTF-8 on Windows), sanitizing and
+  size formatting, and JSON output: `tmdu --json [PATH]` is the first mode that works. Fixture tests
+  for spec 18 §3 (all but the deep-path and privileged-mount fixtures, which wait for R-006).
+  Measured on this Linux machine: `/` (7.07 million entries) in about 30 s on one thread, at about
+  103 bytes per entry; totals match `du`.
+- New dependencies, all from the approved list (spec 05 §6): `windows-sys` (Windows), `rustix`
+  (macOS), `tempfile` (tests).
 
-- After the merge, GitHub's CodeQL default setup turned out not to support Rust; the owner chose
-  advanced setup (D-041), shipped as PR #2 from `session/2026-12-04-codeql`.
-
-**Next:** once `codeql.yml` and Scorecard have run green on `main`, mark R-003 done. Then Phase 1 (R-004).
-Waiting on the owner: a review of the **Proposed** decisions, especially the user-facing D-036
-(`--json=FILE`) and D-038 (help and version output).
+**Next:** push the branch and open its PR when the owner asks (the Windows and macOS code has only
+been compiled and linted here, so their first real test is CI). Then R-005 (renderers and print
+mode). Waiting on the owner: the go-ahead to push, and a review of the **Proposed** decisions
+D-042 to D-045 (D-043, the JSON layout, is user-facing).
 
 Earlier sessions are in [session-log.md](session-log.md). At the end of a session, the entry above
 moves there (newest first) and is replaced by the new one.
@@ -70,19 +67,28 @@ moves there (newest first) and is replaced by the new one.
 - **Done when:** the commit gate (spec 04) passes locally.
 
 ### R-003 — Continuous integration and repository protection
-- **Status:** In progress: the workflows, Dependabot, and badges are in (D-040); the first run on
-  PR #1 passed on all six runners; the rulesets exist (spec 04). CodeQL runs as advanced setup
-  (D-041), since default setup can't analyze Rust. Done once `codeql.yml` passes on `main`.
+- **Status:** Done (2026-12-04): the workflows, Dependabot, and badges (D-040); the rulesets (spec
+  04); CodeQL as advanced setup (D-041), since default setup can't analyze Rust. After PR #2,
+  CodeQL and Scorecard passed on `main`, and six of CI's seven jobs passed; the macOS Apple Silicon
+  job was still waiting for a runner when this was written (it passed on the same code in PR #2).
 - **Steps:** `.github/workflows/ci.yml` (spec 16 §5), `dependabot.yml` (Cargo and Actions, weekly,
   grouped), Actions pinned to full SHAs; after the first green run on a pull request, create the
-  rulesets of spec 04 §Repository protection with the real check names, enable CodeQL (advanced setup, D-041),
-  add the OpenSSF Scorecard workflow and badge.
+  rulesets of spec 04 §Repository protection with the real check names, enable CodeQL (advanced
+  setup, D-041), add the OpenSSF Scorecard workflow and badge.
 - **Done when:** a pull request shows all checks green on all six runners and `main` is protected.
 
 ## Phase 1: Portable core
 
 ### R-004 — Tree, portable scanner, and JSON
-- **Status:** Planned
+- **Status:** Done (2026-12-04; D-042 to D-045). `tmdu --json` works on all three platforms. Left
+  for later, on purpose:
+  - The 2,000-deep chain and the over-long path fixtures (spec 18 §3) need the relative
+    `openat`-style operations of the fast backends; the portable backend, which opens by full
+    path, records such folders as unreadable on Linux and macOS. They come with R-006.
+  - The privileged Linux mount fixtures (tmpfs, squashfs, proc under `sudo`) come with R-006;
+    mount classification is unit-tested on sample mount tables for now.
+  - Memory: about **103 bytes per entry** at peak on a 7.07-million-entry scan of `/` (target
+    P-3: 80). R-009 measures and tightens the node layout and vector growth.
 - **Scope:** the arena tree with merging, totals, completion, and sorting (spec 05 §3); the engine
   with the portable backend (spec 06 §7); sanitizing and size formatting (spec 10 §8); JSON output
   (spec 11 §6); scanner fixture tests on all platforms (spec 18 §3).
