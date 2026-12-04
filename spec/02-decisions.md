@@ -667,7 +667,7 @@ Template:
 
 ## D-050 — Explorer details
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-04)
 - Decision: The explorer (spec 11 §4) runs when standard input and output are both terminals and
   `--print` is not given (on Windows, also only when the console accepts escape sequences; otherwise
   print mode, spec 12 §5). Details chosen while building it:
@@ -699,7 +699,7 @@ Template:
 
 ## D-051 — Explorer internals and tests
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-04)
 - Decision:
   - **Event loop:** each turn merges scan records for at most 25 ms, redraws at once after input and
     at most 20 times a second otherwise, then waits for input (briefly while scanning, indefinitely

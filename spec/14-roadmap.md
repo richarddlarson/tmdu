@@ -24,11 +24,12 @@ color and terminal code on macOS and Windows; CI, CodeQL, and Scorecard passed o
   JSON modes on every runner and the explorer in a pseudo-terminal on Linux and macOS.
 - `crossterm` gains its `events` feature (indirect: `mio`, `signal-hook`; `cargo deny` passes).
 
-**Next:** push the branch and open its PR when the owner asks (the explorer has only been run on
-Linux here; on Windows it is compiled and linted only, and CI can't run it in a console). Then
-Phase 2 (R-006, the parallel engine and Linux backend). Waiting on the owner: the go-ahead to push,
-a review of D-050 (user-facing explorer details) and D-051, a try of the explorer on Windows and
-macOS, and R-025 when a Mac is at hand.
+- The owner accepted D-050 and D-051 and asked to push and open the PR.
+
+**Next:** the R-010 PR (the explorer has only been run on Linux here; on Windows it is compiled and
+linted only, and CI can't run it in a console), merged when the owner asks. Then Phase 2 (R-006,
+the parallel engine and Linux backend). Waiting on the owner: the go-ahead to merge, a try of the
+explorer on Windows and macOS, and R-025 when a Mac is at hand.
 
 Earlier sessions are in [session-log.md](session-log.md). At the end of a session, the entry above
 moves there (newest first) and is replaced by the new one.
