@@ -71,8 +71,10 @@ How the Windows backend (`scan/windows.rs`) produces the result defined in spec 
 The portable backend (spec 06 §7) uses `std::fs::read_dir` and `symlink_metadata`, and for disk
 usage and identity opens each file with access `FILE_READ_ATTRIBUTES` only (plus
 `FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS`), which reads no data and doesn't hydrate
-cloud files, then queries `FileStandardInfo` (`AllocationSize`, `EndOfFile`, `NumberOfLinks`) and
-`FileIdInfo`.
+cloud files, then queries `FileStandardInfo` (`AllocationSize`, `EndOfFile`, `NumberOfLinks`),
+`FileAttributeTagInfo` (attributes and reparse tag), and `FileIdInfo`. An entry it can't open even
+for attributes gets its listed size as both sizes and no identity; without `FileIdInfo` (FAT) there
+is no dedupe (D-045).
 
 ## 7. Filesystem notes
 | Filesystem | Notes |

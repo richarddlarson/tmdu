@@ -140,7 +140,8 @@ completions (bash, zsh, fish, PowerShell, elvish) are generated from the clap de
 xtask` and shipped in the release archives and packages (spec 16).
 
 ## 6. JSON output
-Written by a small streaming writer (no `serde`), UTF-8, one object:
+Written by a small streaming writer (no `serde`), UTF-8, one object on one line (D-043), shown
+formatted here:
 
 ```json
 {
@@ -152,7 +153,7 @@ Written by a small streaming writer (no `serde`), UTF-8, one object:
   "totals": { "entries": 5902, "files": 5866, "dirs": 36, "errors": 0, "mounts_skipped": 0 },
   "tree": {
     "name": "alex", "kind": "dir", "disk": 131072, "apparent": 130000,
-    "files": 5866, "dirs": 36, "flags": [],
+    "files": 5866, "dirs": 36,
     "children": [
       { "name": "notes.md", "kind": "file", "disk": 12288, "apparent": 12000 }
     ]
@@ -168,11 +169,19 @@ Written by a small streaming writer (no `serde`), UTF-8, one object:
 - A name that is not valid Unicode is written with `?` replacements in `name` plus `name_raw`: an
   array of its bytes (Linux, macOS) or UTF-16 code units (Windows), so nothing is lost.
 - `started` is UTC in RFC 3339, formatted without a date library.
+- `files` and `dirs` count everything below a directory, not the directory itself; `entries` is
+  their sum for the root. `errors` counts unreadable directories plus entries whose metadata could
+  not be read (D-042).
+- Every directory within `--json-depth` has `children`, even if empty; `--json-depth N` leaves out
+  the children of directories at depth N, the root being depth 0. The root's `name` is the last
+  component of the absolute starting path. Strings also escape DEL, C1 controls, and bidirectional
+  controls as `\uXXXX` (D-043).
 
 ## 7. Exit codes and errors
 | Code | Meaning |
 |------|---------|
 | 0 | Success, including scans with unreadable entries (they are reported, not failures) |
+| 1 | The output could not be written (for example `--json=FILE` in a folder that doesn't exist) (D-043) |
 | 2 | Usage error, or the starting path can't be read or isn't a folder |
 | 130 | Interrupted (Ctrl-C) in print or JSON mode |
 

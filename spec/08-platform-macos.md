@@ -52,6 +52,10 @@ How the macOS backend (`scan/macos.rs`) produces the result defined in spec 06. 
 - The System and Data volumes, and the other volumes of the same **APFS volume group** (Preboot, VM,
   Update), count as one filesystem for `-x`; anything else under `/Volumes` is another filesystem.
   `/Volumes/Macintosh HD` is a symlink to `/` and is never followed.
+- **The portable backend** (D-044) recognizes the volume group by where each volume is mounted
+  (`statfs` `f_mntonname`): `/` or anything under `/System/Volumes/` is part of `/`. It classifies
+  other volumes by `f_fstypename` and `MNT_LOCAL`: `devfs`, `autofs`, and `fdesc` are virtual;
+  `nfs`, `smbfs`, `afpfs`, `webdav`, `ftp`, `cifs`, and anything not local are network.
 - **Clones:** APFS clones share blocks; each clone counts in full (spec 06 §3). **Purgeable space**
   and local Time Machine snapshots are not visible to a directory scan and are not shown.
 

@@ -38,8 +38,20 @@ keywords = ["disk-usage", "treemap", "du", "tui", "cli"]
 categories = ["command-line-utilities", "filesystem"]
 exclude = ["/.github/", "/.claude/", "/spec/", "/xtask/", "/CLAUDE.md"]
 
+# Dependencies: only those of spec 05 §6 (D-022); each addition is a decision.
 [dependencies]
 clap = { version = "4", features = ["derive"] }
+
+[target.'cfg(windows)'.dependencies]
+# The portable backend's per-file attribute query (spec 09 §6).
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# statfs for mount classification (spec 08).
+rustix = { version = "1.1", default-features = false, features = ["std", "fs"] }
+
+[dev-dependencies]
+tempfile = "3.27"
 
 [lints]
 workspace = true

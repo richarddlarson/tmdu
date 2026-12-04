@@ -63,6 +63,10 @@ Template:
 - [D-039](#d-039--merge-settings-applied-when-the-repository-was-created) Merge settings applied when the repository was created
 - [D-040](#d-040--ci-installs-its-toolchain-with-rustup-only) CI installs its toolchain with rustup only
 - [D-041](#d-041--codeql-advanced-setup-so-rust-is-scanned) CodeQL advanced setup, so Rust is scanned
+- [D-042](#d-042--the-portable-scanner-and-the-first-working-mode) The portable scanner and the first working mode
+- [D-043](#d-043--json-layout-and-details) JSON layout and details
+- [D-044](#d-044--mount-classification-in-the-portable-backend) Mount classification in the portable backend
+- [D-045](#d-045--windows-portable-backend-fallbacks) Windows portable backend: fallbacks
 <!-- index:end -->
 
 ---
@@ -450,7 +454,7 @@ Template:
 
 ## D-036 — `--json` names its file only with `=`
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-04)
 - Decision: `--json` takes an output file only in the form `--json=FILE`. `tmdu --json ~/Music`
   scans `~/Music` and writes JSON to standard output; `tmdu --json=scan.json ~/Music` writes to
   `scan.json`. The help shows the option as `--json[=<FILE>]`.
@@ -471,7 +475,7 @@ Template:
 
 ## D-038 — Help and version output
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-04)
 - Decision: `-h` shows the short help and `--help` the long help, which adds a description and the
   notes on sizes, links, mounts, and platforms (spec 11 §1). Help text is lowercase, as in spec
   11 §1, with allowed values written inline (`auto | shaded | boxes | list [default: auto]`) and
@@ -517,3 +521,67 @@ Template:
   Java/Kotlin, JavaScript/TypeScript, Python, Ruby, and Swift, as of 2026-12-04), so it would have
   left all of tmdu's code unscanned. Default and advanced setup can't run together. The owner chose
   advanced setup over leaving Rust out.
+
+## D-042 — The portable scanner and the first working mode
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: R-004 builds the engine with one worker thread running the portable backend on every
+  platform; `--backend auto` means `portable` until the fast backends exist (R-006 to R-008), and
+  `-j` has no effect yet. The worker sends one record per directory before queueing its
+  subdirectories, as the parallel engine will. JSON mode (`--json`) is the first mode that works;
+  any other run says `tmdu: only --json works yet in this development version` and exits with code
+  1 until print mode exists (R-005). Counting rules, made explicit: a directory's file and directory
+  counts are of everything below it, not itself; the scan's error total is unreadable directories
+  plus entries whose metadata could not be read. Measured on Linux (ext4, 7.07 million entries):
+  the portable scan of `/` took about 35 s on one thread, and its disk-usage total matched `du -s -B1`
+  to the byte on smaller folders.
+- Why: The oracle has to exist before the fast backends it checks (spec 06 §7), and one thread keeps
+  it obviously right. JSON exercises the whole scanner without the renderer, so it can be tested
+  now.
+
+## D-043 — JSON layout and details
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: JSON is written as **one line** (no indentation) followed by a newline; tools such as
+  `jq` format it for reading. Keys come in the order of spec 11 §6. `flags` is left out when empty,
+  for the root too. Every directory within `--json-depth` has a `children` array, even an empty one;
+  `--json-depth N` leaves out the children of directories at depth N (the root is depth 0). The
+  root's `name` is the last component of the absolute starting path (`/` for the filesystem root).
+  Besides what JSON requires, strings escape DEL, C1 controls, and bidirectional controls as
+  `\uXXXX`, so printing the JSON to a terminal is safe (D-032). If the output file can't be written,
+  tmdu reports it and exits with code 1.
+- Why: Indentation roughly doubles the size of a large scan and every consumer is a program. The
+  extra escaping costs nothing for programs and protects people who `cat` the file. Exit code 1 is
+  for a failure that is neither a usage error nor an unreadable starting folder (spec 11 §7).
+
+## D-044 — Mount classification in the portable backend
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: A subdirectory is checked as a possible mount point only when its device number
+  differs from its parent's. **Linux:** `/proc/self/mountinfo` is read once per scan; a directory
+  whose path is a mount point there gets the class of its filesystem type (spec 07 §2), and one that
+  isn't (a btrfs subvolume) belongs to its parent's mount. If mountinfo can't be read, every new
+  device counts as a normal mount. **macOS:** `statfs` gives the filesystem type, whether it is
+  local, and where the volume is mounted: `devfs`, `autofs`, and `fdesc` are virtual; `nfs`,
+  `smbfs`, `afpfs`, `webdav`, `ftp`, `cifs`, and anything not local are network; a volume mounted at
+  `/` or under `/System/Volumes/` belongs to the system's volume group and counts as part of `/`
+  (so `-x` doesn't stop at firmlinked folders such as `/Users`); `/System/Volumes/Data` met below
+  the start is skipped as a duplicate view (spec 08 §4). **Windows:** another volume is never
+  entered (spec 09 §2). The fast backends (R-006, R-007) may refine this with mount ids and
+  volume-group attributes, and must classify the same way.
+- Why: Device numbers are what `std` offers on every Unix. Looking the path up in mountinfo avoids
+  treating btrfs subvolumes as boundaries, as spec 06 §4 requires. On macOS, the mount-on path is a
+  simple and reliable sign of the system volume group without `getattrlist`.
+
+## D-045 — Windows portable backend: fallbacks
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: The Windows portable backend opens each entry for attributes only and reads
+  `FileStandardInfo`, `FileAttributeTagInfo`, and, where supported, `FileIdInfo`. An entry is a
+  link only if it is a reparse point with a name-surrogate tag (spec 09 §2); other reparse points
+  are files or folders. If an entry can't be opened even for attributes (some locked system files),
+  its listed size is used for both sizes and it has no identity for hard-link dedupe; it is not
+  counted as an error. Without `FileIdInfo` (FAT), there is no dedupe, which is right on filesystems
+  without hard links. The fast backend (R-008) avoids opening files altogether.
+- Why: A file the scan can see but not open still uses space; showing its listed size is closer to
+  the truth than skipping it.
