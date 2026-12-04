@@ -9,25 +9,27 @@ Status values: **Idea** (captured, not designed) · **Planned** (designed, sched
 **In progress** · **Done**.
 
 ## Where we left off (updated at the end of each working session)
-**2026-12-04 (session 2, continued; branch `session/2026-12-04-portable-core`, not pushed yet):**
-After PR #1 (skeleton, tooling, CI) and PR #2 (CodeQL advanced setup, D-041) were merged, the owner
-accepted D-036 and D-038 and asked to start Phase 1 with R-004. Done:
-- **R-003 done:** rulesets in place; CodeQL and Scorecard green on `main`, and CI green there except
-  the macOS Apple Silicon job, still queued for a runner at the time of writing.
-- **R-004 done** (D-042 to D-045): the arena tree, the single-threaded engine with the portable
-  backend on all three platforms, mount classification (Linux mountinfo, macOS `statfs`, the
-  `/System/Volumes/Data` duplicate view), name storage (bytes, or WTF-8 on Windows), sanitizing and
-  size formatting, and JSON output: `tmdu --json [PATH]` is the first mode that works. Fixture tests
-  for spec 18 §3 (all but the deep-path and privileged-mount fixtures, which wait for R-006).
-  Measured on this Linux machine: `/` (7.07 million entries) in about 30 s on one thread, at about
-  103 bytes per entry; totals match `du`.
-- New dependencies, all from the approved list (spec 05 §6): `windows-sys` (Windows), `rustix`
-  (macOS), `tempfile` (tests).
+**2026-12-04 (session 2, continued; branch `session/2026-12-04-print-mode`, not pushed yet):**
+The owner had PR #3 (R-004) pushed and merged; CI, CodeQL, and Scorecard passed on `main` at
+`058b591`, including both macOS jobs, so R-003 is fully done (the Apple Silicon job of the earlier
+`main` run had been cancelled while queued, not failed). Then the owner asked to start R-005. Done:
+- **R-005 done** (D-046 to D-049): squarified layout (edge-based rectangles; property tests for
+  exact cover, proportional areas, determinism), the shaded canvas with cushion shading, seams,
+  half-block cells, and labels; the box style with junctions, nesting, "+N more", and labels; the
+  bar list; color detection (every rule of spec 12 §2 tested) and conversion; text width and
+  truncation by grapheme; print mode with the progress line. `tmdu [PATH]` now draws a picture (a
+  terminal gets print mode until the explorer exists). Snapshots of a synthetic home folder in
+  `tests/snapshots/` match the mockups' structure; rendered to images for review, the shaded, box,
+  and extension pictures look like `spec/img/`.
+- 256-color output now maps to the nearest color terminals really show (D-047): the formula in
+  spec 10 made the shaded style pale and too bright. **Worth a look on Terminal.app.**
+- New dependencies, all from the approved list (spec 05 §6): `crossterm` (its `windows` feature
+  only, for now), `unicode-width`, `unicode-segmentation`; for tests `insta` and `proptest`.
 
-**Next:** push the branch and open its PR when the owner asks (the Windows and macOS code has only
-been compiled and linted here, so their first real test is CI). Then R-005 (renderers and print
-mode). Waiting on the owner: the go-ahead to push, and a review of the **Proposed** decisions
-D-042 to D-045 (D-043, the JSON layout, is user-facing).
+**Next:** push the branch and open its PR when the owner asks. Then Phase 2 (R-006, the parallel
+engine and Linux backend) or R-010 (the explorer), as the owner prefers. Waiting on the owner: the
+go-ahead to push, and a review of the **Proposed** decisions D-042 to D-049; the user-facing ones
+are D-043 (JSON layout), D-046 (print mode details), and D-047 (256 colors).
 
 Earlier sessions are in [session-log.md](session-log.md). At the end of a session, the entry above
 moves there (newest first) and is replaced by the new one.
@@ -68,9 +70,8 @@ moves there (newest first) and is replaced by the new one.
 
 ### R-003 — Continuous integration and repository protection
 - **Status:** Done (2026-12-04): the workflows, Dependabot, and badges (D-040); the rulesets (spec
-  04); CodeQL as advanced setup (D-041), since default setup can't analyze Rust. After PR #2,
-  CodeQL and Scorecard passed on `main`, and six of CI's seven jobs passed; the macOS Apple Silicon
-  job was still waiting for a runner when this was written (it passed on the same code in PR #2).
+  04); CodeQL as advanced setup (D-041), since default setup can't analyze Rust. After PR #3, CI
+  (all seven jobs), CodeQL, and Scorecard passed on `main`.
 - **Steps:** `.github/workflows/ci.yml` (spec 16 §5), `dependabot.yml` (Cargo and Actions, weekly,
   grouped), Actions pinned to full SHAs; after the first green run on a pull request, create the
   rulesets of spec 04 §Repository protection with the real check names, enable CodeQL (advanced
@@ -94,7 +95,8 @@ moves there (newest first) and is replaced by the new one.
   (spec 11 §6); scanner fixture tests on all platforms (spec 18 §3).
 
 ### R-005 — Renderers and print mode
-- **Status:** Planned
+- **Status:** Done (2026-12-04; D-046 to D-049). Snapshots cover a representative set rather than
+  every combination (spec 18 §5).
 - **Scope:** squarify with property tests; the shaded canvas, cushion shading, labels; the box style;
   the bar list; color detection and conversion (spec 10, 12); print mode (spec 11 §3); snapshot tests
   that reproduce the mockups' structure on a synthetic tree.

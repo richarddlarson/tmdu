@@ -1,0 +1,18 @@
+---
+source: tests/print_snapshots.rs
+expression: "picture(&Case { style: MapStyle::List, si: true, ..BASE })"
+---
+/home/alex  ·  124 GB  ·  206 files  ·  20 dirs  ·  1.2s  ·  1 unreadable
+  Videos/                  42.8 GB  34.4% ██████████··················· 54 files
+  Photos/                  41.1 GB  33.0% █████████▋··················· 90 files
+  Projects/                 7.5 GB   6.0% █▊···························  2 files
+  Downloads/                7.5 GB   6.0% █▊···························   1 file
+  Games/                    7.5 GB   6.0% █▊···························  2 files
+  backup-2026-11.tar.zst    5.4 GB   4.3% █▎···························
+  Music/                    4.7 GB   3.8% █▏··························· 50 files
+  .local/                   4.3 GB   3.5% █····························   1 file
+  .cache/                   3.2 GB   2.6% ▊····························   1 file
+  Documents/                450 MB   0.4% ▏····························  2 files
+  notes.md                 12.3 kB   0.0% ·····························
+  .bashrc                   4.1 kB   0.0% ·····························
+  … 1 more item (4.1 kB)

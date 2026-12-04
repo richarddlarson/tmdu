@@ -3,6 +3,9 @@
 
 use std::fmt::Write as _;
 
+use unicode_segmentation::UnicodeSegmentation;
+use unicode_width::UnicodeWidthStr;
+
 /// Decodes a stored name (raw bytes on Linux and macOS, WTF-8 on Windows; spec 05 §3) into text.
 /// Every invalid sequence becomes one `?`; an encoded UTF-16 surrogate (WTF-8) counts as one
 /// sequence. Returns the text and whether anything was replaced.
@@ -63,6 +66,64 @@ pub fn sanitize_str(text: &str) -> String {
     } else {
         text.to_owned()
     }
+}
+
+/// The display width of one grapheme cluster: 0, 1, or 2 cells (spec 10 §8). East Asian
+/// ambiguous characters count as narrow (spec 12 §4).
+pub fn grapheme_width(grapheme: &str) -> usize {
+    grapheme.width().min(2)
+}
+
+/// The display width of text, in cells.
+pub fn width(text: &str) -> usize {
+    text.graphemes(true).map(grapheme_width).sum()
+}
+
+/// Cuts `text` at a grapheme boundary so that it, plus `…` when something was cut, fits in
+/// `max` cells (spec 10 §8). Text that already fits is returned unchanged.
+pub fn truncate(text: &str, max: usize) -> String {
+    if width(text) <= max {
+        return text.to_owned();
+    }
+    if max == 0 {
+        return String::new();
+    }
+    let mut out = String::new();
+    let mut used = 0;
+    for g in text.graphemes(true) {
+        let w = grapheme_width(g);
+        if used + w > max - 1 {
+            break;
+        }
+        out.push_str(g);
+        used += w;
+    }
+    out.push('…');
+    out
+}
+
+/// Like `truncate`, but keeps the end of the text and cuts from the left (`…/alex/Photos`), for
+/// paths.
+pub fn truncate_left(text: &str, max: usize) -> String {
+    if width(text) <= max {
+        return text.to_owned();
+    }
+    if max == 0 {
+        return String::new();
+    }
+    let mut kept = Vec::new();
+    let mut used = 0;
+    for g in text.graphemes(true).rev() {
+        let w = grapheme_width(g);
+        if used + w > max - 1 {
+            break;
+        }
+        kept.push(g);
+        used += w;
+    }
+    let mut out = String::from("…");
+    out.extend(kept.into_iter().rev());
+    out
 }
 
 /// Formats a size: `"<n> B"` below one unit, otherwise the value scaled below 1000 with one
@@ -142,6 +203,28 @@ mod tests {
             "evil?gpj.exe"
         );
         assert_eq!(sanitize_name("\u{2066}x\u{2069}".as_bytes()), "?x?");
+    }
+
+    #[test]
+    fn widths_follow_graphemes() {
+        assert_eq!(width("abc"), 3);
+        assert_eq!(width("写真"), 4);
+        assert_eq!(width("e\u{301}"), 1); // e + combining acute
+        assert_eq!(width("📷"), 2);
+        assert_eq!(width("👨‍👩‍👧"), 2); // one ZWJ cluster
+    }
+
+    #[test]
+    fn truncation_keeps_whole_graphemes() {
+        assert_eq!(truncate("notes.md", 8), "notes.md");
+        assert_eq!(truncate("notes.md", 7), "notes.…");
+        assert_eq!(truncate("写真写真", 5), "写真…");
+        assert_eq!(truncate("写真写真", 4), "写…");
+        assert_eq!(truncate("e\u{301}e\u{301}e\u{301}", 2), "e\u{301}…");
+        assert_eq!(truncate("abc", 1), "…");
+        assert_eq!(truncate("abc", 0), "");
+        assert_eq!(truncate_left("/home/alex/Photos", 10), "…ex/Photos");
+        assert_eq!(truncate_left("/home", 10), "/home");
     }
 
     #[test]

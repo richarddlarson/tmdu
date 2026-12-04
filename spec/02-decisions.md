@@ -67,6 +67,10 @@ Template:
 - [D-043](#d-043--json-layout-and-details) JSON layout and details
 - [D-044](#d-044--mount-classification-in-the-portable-backend) Mount classification in the portable backend
 - [D-045](#d-045--windows-portable-backend-fallbacks) Windows portable backend: fallbacks
+- [D-046](#d-046--print-mode-details) Print mode details
+- [D-047](#d-047--256-color-output-uses-the-colors-terminals-really-show) 256-color output uses the colors terminals really show
+- [D-048](#d-048--color-detection-edge-cases) Color detection edge cases
+- [D-049](#d-049--renderer-internals-and-rendering-tests) Renderer internals and rendering tests
 <!-- index:end -->
 
 ---
@@ -530,7 +534,7 @@ Template:
   `-j` has no effect yet. The worker sends one record per directory before queueing its
   subdirectories, as the parallel engine will. JSON mode (`--json`) is the first mode that works;
   any other run says `tmdu: only --json works yet in this development version` and exits with code
-  1 until print mode exists (R-005). Counting rules, made explicit: a directory's file and directory
+  1 until print mode exists (R-005; that message is gone since D-046). Counting rules, made explicit: a directory's file and directory
   counts are of everything below it, not itself; the scan's error total is unreadable directories
   plus entries whose metadata could not be read. Measured on Linux (ext4, 7.07 million entries):
   the portable scan of `/` took about 35 s on one thread, and its disk-usage total matched `du -s -B1`
@@ -585,3 +589,76 @@ Template:
   without hard links. The fast backend (R-008) avoids opening files altogether.
 - Why: A file the scan can see but not open still uses space; showing its listed size is closer to
   the truth than skipping it.
+
+## D-046 — Print mode details
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: Print mode (spec 11 §3) is the first picture tmdu draws. Until the explorer exists
+  (R-010), a run on a terminal gets print mode too, instead of an error. Details chosen while
+  building it:
+  - With no color, the output has **no escape sequences at all**, not even bold, and no trailing
+    spaces, so it can be saved or pasted as plain text.
+  - **Header:** the path is shortened from the left with `…` when the line is too wide, so the
+    totals stay; seconds have one decimal (`1.2s`); counts are singular when 1 (`1 file`, `1 dir`,
+    `1 mount skipped`).
+  - **List:** one blank column separates the percent from the bar; the swatch is left out without
+    color (it would be the same block on every row); the count column says `1 file` for one file,
+    `unreadable` for unreadable folders, the reason for skipped mount points (`network`, `virtual`,
+    `image`, `other filesystem`, `duplicate view`), and `scanning…` while a folder is still being
+    scanned (explorer). The "more" line is singular for one (`… 1 more item (4.0 KiB)`).
+  - **Extension mode** lists the top extensions; files without an extension are ranked together as
+    `(none)`.
+  - An empty folder, or one whose size is 0, prints `(empty)` in place of the map.
+  - The progress line on standard error uses only carriage returns and spaces, so it works on any
+    console, including one without escape-sequence support.
+  - `-W` accepts 20 to 1,000 columns, `-H` 2 to 1,000 rows, and `-d` at least 1; other values are
+    usage errors (exit code 2).
+  - Ctrl-C during the scan ends tmdu through the default signal handling for now (code 130 in Unix
+    shells); a handler that erases the progress line comes with the explorer's terminal session
+    (R-010).
+- Why: These are the small choices spec 10 and 11 left open. Plain output without escapes is what
+  `| less`, files, and bug reports need. Shortening the path keeps the numbers people look for.
+  Showing the reason for a skipped mount answers "why is this folder empty?" where it is asked.
+
+## D-047 — 256-color output uses the colors terminals really show
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: In 256-color mode each color becomes the **nearest** color of the 256-color palette:
+  per channel, the nearest of the cube levels 0, 95, 135, 175, 215, 255 that terminals actually
+  display; for nearly neutral colors (channels within 24 of each other), the 24-step gray ramp when
+  it is nearer. This replaces the even-step formula `round(c / 255 × 5)` of spec 10 §9.
+- Why: The cube's levels are not evenly spaced, so the even-step formula picked colors far brighter
+  and paler than intended (a dark blue tile came out sky blue). Nearest-level mapping keeps the
+  shaded style close to its 24-bit look on Terminal.app, checked by rendering both snapshots side by
+  side. Gray is used only for near-grays, so dim tinted tiles keep their hue.
+
+## D-048 — Color detection edge cases
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: Two clarifications of spec 12 §2: `TERM=dumb` gives no color only with `--color auto`
+  (with `--color always`, detection falls through to 256 colors); and on Windows, if
+  virtual-terminal processing can't be enabled on a console, tmdu uses no color unless `--color
+  always` is given. Print mode enables virtual-terminal processing (through `crossterm`) only when
+  standard output is a console.
+- Why: `--color always` is an explicit request and should not be overridden by a guess. A console
+  that can't interpret escape sequences would print them as garbage (spec 12 §5).
+
+## D-049 — Renderer internals and rendering tests
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: The squarified layout stores rectangles by their **edges** rather than position and
+  size, so neighbors share the same floating-point edge exactly and rounding never leaves a gap or
+  an overlap (spec 10 §1). A frame cell holds one grapheme (a character, or a longer cluster kept in
+  a side list) plus the second half of wide graphemes. Renderers draw from a shared `Scene` (tree,
+  current folder, color mode, extension ranking) and return their cells plus a hit map for the
+  explorer. In the shaded style the depth-1 rest tile gets the darker top-level seam like other
+  depth-1 tiles. `scan::synthetic` builds trees in memory for tests and benchmarks. Print snapshots
+  (spec 18 §5) cover a representative set instead of every combination: box style without color at
+  40 × 12, 80 × 24, 120 × 40, and 200 × 60; nested boxes (depths 2, 3); boxes with color; the list
+  in both unit systems; shaded in 24-bit at two sizes, in 256 colors, and by extension; boxes by
+  extension; and JSON of the same tree. Dependencies added, all from spec 05 §6: `crossterm` (only
+  its `windows` feature until the explorer needs events), `unicode-width`, `unicode-segmentation`,
+  and, for tests, `insta` and `proptest`.
+- Why: Every combination at every size would be over a hundred snapshots, up to about 400 KB each
+  in 24-bit color at 200 × 60, too large to review; the chosen set exercises each code path. Keeping
+  `crossterm` minimal until R-010 avoids pulling in its event stack early.
