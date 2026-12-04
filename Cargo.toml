@@ -41,6 +41,9 @@ exclude = ["/.github/", "/.claude/", "/spec/", "/xtask/", "/CLAUDE.md"]
 # Dependencies: only those of spec 05 §6 (D-022); each addition is a decision.
 [dependencies]
 clap = { version = "4", features = ["derive"] }
+crossterm = { version = "0.29", default-features = false, features = ["windows"] }
+unicode-segmentation = "1.13"
+unicode-width = "0.2"
 
 [target.'cfg(windows)'.dependencies]
 # The portable backend's per-file attribute query (spec 09 §6).
@@ -51,6 +54,8 @@ windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Storag
 rustix = { version = "1.1", default-features = false, features = ["std", "fs"] }
 
 [dev-dependencies]
+insta = "1.49"
+proptest = "1.12"
 tempfile = "3.27"
 
 [lints]

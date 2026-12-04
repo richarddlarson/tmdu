@@ -7,6 +7,7 @@ use std::process::ExitCode;
 
 use clap::Parser;
 use tmdu::cli::Cli;
+use tmdu::print::PrintError;
 use tmdu::scan::tree::SizeMode;
 use tmdu::scan::{self, ScanOptions, display_path};
 
@@ -33,9 +34,15 @@ fn main() -> ExitCode {
         return json_mode(&root, options, target, cli.json_depth);
     }
 
-    // Print mode and the explorer arrive with R-005 and R-010.
-    eprintln!("tmdu: only --json works yet in this development version");
-    ExitCode::FAILURE
+    // Until the explorer exists (R-010), a terminal gets print mode too (D-046).
+    match tmdu::print::run(&cli, &root, options) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(PrintError::Start(err)) => {
+            eprintln!("tmdu: {err}");
+            ExitCode::from(2)
+        }
+        Err(PrintError::Output(err)) => finish_output(Err(err)),
+    }
 }
 
 /// JSON mode (spec 11 §6): scan to completion, then write the tree to a file or standard output.

@@ -50,9 +50,11 @@ with a readable diff of the first mismatches. On Linux and macOS, the disk-usage
 root is also compared with `du -sk` (both count hard links once).
 
 ## 5. Rendering snapshots (`insta`)
-- Print mode on fixed synthetic trees (built in memory, no filesystem) at several sizes (40 × 12,
-  80 × 24, 120 × 40, 200 × 60), in every style, color depth (24-bit, 256, none), color mode, and size
-  unit. Snapshots store the exact text, with escape sequences made visible.
+- Print mode on a fixed synthetic tree (built in memory by `scan::synthetic`, no filesystem;
+  `tests/print_snapshots.rs`), on a representative set (D-049): the box style without color at
+  40 × 12, 80 × 24, 120 × 40, and 200 × 60; nested boxes; boxes with color; the list in both unit
+  systems; the shaded style in 24-bit at 40 × 12 and 80 × 24, in 256 colors, and by extension; and
+  boxes by extension. Snapshots store the exact text, with escape sequences made visible as `␛`.
 - Explorer frames from `view::compose` after scripted key and mouse sequences: selection, drilling in
   and back, style switch, depth changes, views, help overlay, hover, small terminals, and a partial
   tree during scanning.

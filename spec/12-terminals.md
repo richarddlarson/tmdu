@@ -14,7 +14,7 @@ this document lists what tmdu needs, how it detects it, and what it falls back t
 | Synchronized updates (mode 2026) | Flicker-free redraws | Ignored harmlessly where unsupported |
 
 ## 2. Color depth detection (`--color-depth auto`)
-In order; the first rule that applies wins:
+In order; the first rule that applies wins (clarified by D-048):
 1. `--color never`, or `NO_COLOR` set (and not `--color always`) → **none**.
 2. `--color auto` and output not a terminal → **none** (print mode then uses the box style).
 3. `COLORTERM` is `truecolor` or `24bit` → **24-bit**.
@@ -22,9 +22,9 @@ In order; the first rule that applies wins:
    `WT_SESSION` is set (Windows Terminal), or `TERM` is `xterm-kitty` or `alacritty` → **24-bit**.
 5. `TERM_PROGRAM` is `Apple_Terminal` → **256** (macOS Terminal.app has no 24-bit color).
 6. On Windows with virtual-terminal processing enabled (§5) → **24-bit** (the Windows 10 1809+
-   console supports it).
+   console supports it). If it can't be enabled on a console → **none**, unless `--color always`.
 7. `TERM` contains `256color` → **256**.
-8. Otherwise, on a terminal → **256** (nearly universal today); `TERM=dumb` → **none**.
+8. Otherwise → **256** (nearly universal today); `TERM=dumb` with `--color auto` → **none**.
 
 `--color-depth truecolor|256` overrides steps 3–8.
 

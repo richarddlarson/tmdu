@@ -2,7 +2,8 @@
 
 How a folder becomes characters on screen. Everything here is identical on every platform; only the
 color depth differs by terminal (spec 12). The mockups in `img/` show the target. Decisions: D-016
-(shaded), D-017 (boxes), D-018 (list), D-019 (color), D-032 (text safety).
+(shaded), D-017 (boxes), D-018 (list), D-019 (color), D-032 (text safety), D-046 (print details),
+D-047 (256 colors), D-049 (internals).
 
 All rendering produces a **frame**: a grid of cells, each with a grapheme, a foreground color, a
 background color, and a bold flag. Colors are 24-bit RGB inside the renderer and are converted to the
@@ -17,7 +18,7 @@ Used by both styles (Bruls, Huizing, and van Wijk's squarified treemap).
   Lay the row along the shorter side: if `w ≥ h`, as a column at the left of width `sum / h`, items
   stacked top to bottom; otherwise as a row at the top of height `sum / w`, items left to right. Then
   shrink the rectangle and continue.
-- **Exact edges:** each item's size within a row is `extent × area / row_sum`, except the last item,
+- **Exact edges:** rectangles are stored by their edges (D-049). Each item's size within a row is `extent × area / row_sum`, except the last item,
   which takes whatever remains (`start + extent − position`), and the last row takes the whole
   remaining rectangle. Neighbors therefore share exactly the same floating-point edge, so rounding
   both sides gives the same pixel and tiles never overlap or leave gaps.
@@ -43,7 +44,8 @@ Used by both styles (Bruls, Huizing, and van Wijk's squarified treemap).
   5. Otherwise take children in size order while `child.size × scale ≥ 0.5` pixels (where `scale =
      w × h / total`). The remaining children are lumped into one **rest tile** placed last. Lay out
      the kept children plus the rest tile (§1) and recurse into each kept child at depth `d + 1`.
-     Paint the rest tile as a leaf with its own ridge.
+     Paint the rest tile as a leaf with its own ridge; at depth 1 it also gets the top-level seam
+  (§3).
 - **Colors by mode (§7):**
   - *Top-level mode:* each depth-1 item `i` takes `PALETTE[i]` for `i < 12`, otherwise `OTHER`;
     everything below inherits its top-level color. The depth-1 rest tile is `OTHER`.
@@ -143,12 +145,12 @@ One row per item of the current folder, in size order. Columns, left to right:
 
 | Column | Width | Content |
 |--------|-------|---------|
-| swatch | 2 | `█ ` in the item's color (top-level mode) or `OTHER` (extension mode) |
+| swatch | 2 | `█ ` in the item's color (top-level mode) or `OTHER` (extension mode); blank without color |
 | name | longest name, capped at 40, at least 8 | name, folders ending in `/`, truncated with `…` |
 | size | 1 + 9, right-aligned | formatted size (§8) |
 | percent | 7 | `" %5.1f%"` of the current folder, in gray `(170, 170, 170)` |
-| bar | the rest, at least 12 (the name narrows to keep it) | the bar, in the item's color, on a track of `(45, 45, 45)` |
-| count | 1 + widest count, right-aligned | `"1,234 files"` for folders, `unreadable` if flagged, empty for files; gray `(140, 140, 140)` |
+| bar | the rest, at least 12 (the name narrows to keep it) | one blank column, then the bar, in the item's color, on a track of `(45, 45, 45)` |
+| count | 1 + widest count, right-aligned | `"1,234 files"` (`"1 file"`) for folders, `unreadable` if flagged, the reason for a skipped mount point (`network`, `virtual`, `image`, `other filesystem`, `duplicate view`), `scanning…` while scanning, empty for files; gray `(140, 140, 140)` |
 
 - If the terminal is too narrow for a 4-column bar, the count column is dropped.
 - **Bars** are `fraction × width × 8` eighths, rounded: full blocks `█`, then one of
@@ -190,9 +192,13 @@ One row per item of the current folder, in size order. Columns, left to right:
   `PB`, `EB`. Counts use thousands separators (`1,234`).
 
 ## 9. Writing frames
-- **Color conversion** at write time: 24-bit as `38;2;r;g;b` / `48;2;r;g;b`; 256-color as the 6×6×6
-  cube index `16 + 36·R + 6·G + B` with each channel `round(c / 255 × 5)`; no color writes no color
-  codes (and the box style is used, spec 12).
+- **Color conversion** at write time: 24-bit as `38;2;r;g;b` / `48;2;r;g;b`; 256-color as the
+  nearest palette color (D-047): the cube index `16 + 36·R + 6·G + B`, each channel the nearest of
+  the levels 0, 95, 135, 175, 215, 255 (boundaries at 48, 115, 155, 195, 235), or for nearly
+  neutral colors (channels within 24 of each other) the gray `232 + i` (level `8 + 10i`) when it is
+  nearer. No color writes no escape sequences at all, not even bold (D-046), and the box style is
+  used (spec 12).
+- **Trailing spaces** with no background are not written, so lines end where their content does.
 - **Minimal escape sequences:** within a row, an SGR sequence is written only when the style changes;
   a space's foreground is ignored for that comparison.
 - **Explorer redraws** keep the previous frame and rewrite only rows that changed, each row

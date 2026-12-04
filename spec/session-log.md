@@ -4,6 +4,26 @@ What each working session did, newest first. The latest session is at the top of
 [14-roadmap.md](14-roadmap.md) ("Where we left off"); it moves here when the next session ends.
 Never edited after the fact, like the decision log.
 
+**2026-12-04 (session 2, continued; branch `session/2026-12-04-portable-core`, not pushed yet):**
+After PR #1 (skeleton, tooling, CI) and PR #2 (CodeQL advanced setup, D-041) were merged, the owner
+accepted D-036 and D-038 and asked to start Phase 1 with R-004. Done:
+- **R-003 done:** rulesets in place; CodeQL and Scorecard green on `main`, and CI green there except
+  the macOS Apple Silicon job, still queued for a runner at the time of writing.
+- **R-004 done** (D-042 to D-045): the arena tree, the single-threaded engine with the portable
+  backend on all three platforms, mount classification (Linux mountinfo, macOS `statfs`, the
+  `/System/Volumes/Data` duplicate view), name storage (bytes, or WTF-8 on Windows), sanitizing and
+  size formatting, and JSON output: `tmdu --json [PATH]` is the first mode that works. Fixture tests
+  for spec 18 §3 (all but the deep-path and privileged-mount fixtures, which wait for R-006).
+  Measured on this Linux machine: `/` (7.07 million entries) in about 30 s on one thread, at about
+  103 bytes per entry; totals match `du`.
+- New dependencies, all from the approved list (spec 05 §6): `windows-sys` (Windows), `rustix`
+  (macOS), `tempfile` (tests).
+
+**Next:** push the branch and open its PR when the owner asks (the Windows and macOS code has only
+been compiled and linted here, so their first real test is CI). Then R-005 (renderers and print
+mode). Waiting on the owner: the go-ahead to push, and a review of the **Proposed** decisions
+D-042 to D-045 (D-043, the JSON layout, is user-facing).
+
 **2026-12-04 (session 2, branch `session/2026-12-04-phase-0`, not pushed yet):** The owner said
 "start at step 0", gave the go-ahead for R-001, and then let the assistant make the remaining
 decisions alone overnight, to be reviewed afterwards. Done:

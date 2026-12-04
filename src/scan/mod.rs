@@ -6,6 +6,7 @@ pub mod engine;
 pub mod mounts;
 pub mod names;
 pub mod portable;
+pub mod synthetic;
 pub mod tree;
 #[cfg(windows)]
 pub mod windows;

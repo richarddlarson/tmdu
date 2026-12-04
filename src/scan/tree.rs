@@ -139,6 +139,14 @@ impl Tree {
         &self.children[start..start + node.children_len as usize]
     }
 
+    /// The node of a scan directory id (from a record), if its parent's record has been merged.
+    pub fn dir_node(&self, dir: u32) -> Option<NodeId> {
+        self.dir_nodes
+            .get(dir as usize)
+            .copied()
+            .filter(|&n| n != NO_PARENT)
+    }
+
     pub fn size_mode(&self) -> SizeMode {
         self.mode
     }

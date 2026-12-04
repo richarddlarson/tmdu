@@ -34,6 +34,7 @@ tmdu/
 │   │   ├── list.rs       the bar list
 │   │   ├── palette.rs    palette, 256-color quantization, dimming, luminance
 │   │   ├── frame.rs      cell grid, row diff, ANSI serialization
+│   │   ├── scene.rs      what renderers draw from: folder, color mode, extension ranking, hit maps
 │   │   └── text.rs       sanitizing, display width, truncation, size formatting
 │   ├── scan/             the scanner (spec 06–09)
 │   │   ├── mod.rs        public API: ScanOptions, start(), ScanEvent
@@ -41,6 +42,7 @@ tmdu/
 │   │   ├── engine.rs     worker pool, work stealing, termination, cancellation, dedupe sets
 │   │   ├── backend.rs    the Backend trait and the entry record
 │   │   ├── portable.rs   std::fs backend: fallback and correctness oracle (D-012)
+│   │   ├── synthetic.rs  trees built in memory, for tests and benchmarks
 │   │   ├── linux.rs      Linux fast backend (spec 07)
 │   │   ├── macos.rs      macOS fast backend (spec 08)
 │   │   ├── windows.rs    Windows fast backend (spec 09)

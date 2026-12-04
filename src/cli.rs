@@ -1,7 +1,7 @@
 //! Command-line definitions (spec 11 §1). The names, defaults, and help text here are the user-facing
 //! contract: change them only together with spec 11.
 
-use std::num::NonZeroUsize;
+use std::num::{NonZeroU32, NonZeroUsize};
 use std::path::PathBuf;
 
 use clap::{ArgAction, Parser, ValueEnum};
@@ -111,18 +111,30 @@ pub struct Cli {
 
     /// nesting levels drawn in the shaded style [default: all]
     #[arg(short, long, value_name = "N", help_heading = "Display")]
-    pub depth: Option<u32>,
+    pub depth: Option<NonZeroU32>,
 
     /// decimal units (kB, MB, GB) instead of KiB, MiB, GiB
     #[arg(long, help_heading = "Display")]
     pub si: bool,
 
     /// print mode: width [default: terminal width, or 100]
-    #[arg(short = 'W', long, value_name = "COLS", help_heading = "Display")]
+    #[arg(
+        short = 'W',
+        long,
+        value_name = "COLS",
+        value_parser = clap::value_parser!(u16).range(20..=1000),
+        help_heading = "Display"
+    )]
     pub width: Option<u16>,
 
     /// print mode: map height [default: fits the terminal, or 24]
-    #[arg(short = 'H', long, value_name = "ROWS", help_heading = "Display")]
+    #[arg(
+        short = 'H',
+        long,
+        value_name = "ROWS",
+        value_parser = clap::value_parser!(u16).range(2..=1000),
+        help_heading = "Display"
+    )]
     pub height: Option<u16>,
 
     /// print mode: rows in the list

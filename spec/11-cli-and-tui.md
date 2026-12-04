@@ -46,7 +46,9 @@ Other
 - `-h` gives the short help above; `--help` adds a description and the notes below. Help lines are
   at most 100 columns wide. `-V` prints `tmdu <version> (<target triple>, <backend> backend)`
   (D-038).
-- `--style auto` means shaded with color, boxes without color.
+- `--style auto` means shaded with color, boxes without color; with no color, `--style shaded`
+  draws boxes too.
+- `-W` accepts 20 to 1,000, `-H` 2 to 1,000, and `-d` at least 1 (D-046).
 - `--json` and `--print` together are an error; `--json` implies no explorer.
 - Environment: `NO_COLOR` (any non-empty value) acts as `--color never` unless `--color always` is
   given; `COLORTERM`, `TERM`, and the others in spec 12 §2 inform `--color-depth auto`.
@@ -56,22 +58,27 @@ Other
 ## 2. Choosing the mode
 1. `--json` → JSON mode (§6).
 2. `--print`, or standard output is not a terminal, or standard input is not a terminal → print mode.
-3. Otherwise → the explorer.
+3. Otherwise → the explorer. (Until the explorer exists, R-010, this is print mode too; D-046.)
 
 ## 3. Print mode
 - While scanning, if standard error is a terminal, a one-line progress indicator is written there
   (`scanning… 123,456 entries  <recent path>`), refreshed 10 times a second, and erased at the end.
 - Output, top to bottom:
   1. **Header** (bold): `<path>  ·  <size>  ·  <files> files  ·  <dirs> dirs  ·  <seconds>s`, plus
-     `  ·  <n> unreadable` and `  ·  <n> mounts skipped` when non-zero.
-  2. **Map** in the chosen style, unless `--style list`. Height: `-H`, otherwise
+     `  ·  <n> unreadable` and `  ·  <n> mounts skipped` when non-zero. Seconds have one decimal;
+     counts of 1 are singular (`1 file`, `1 dir`); a path too long for the width is shortened from
+     the left with `…` (D-046).
+  2. **Map** in the chosen style, unless `--style list`; `(empty)` instead for an empty folder or
+     one of size 0. Height: `-H`, otherwise
      `max(8, min(terminal rows − list rows − 4, ⌊width × 0.42⌋))` on a terminal, or 24 when not.
   3. **List** of the top `-n` items (spec 10 §6), or in extension mode the top extensions with their
-     file counts.
-  4. `  … <n> more items (<size>)` (or `extensions`) in gray, when the list was cut.
+     file counts (files without an extension together as `(none)`).
+  4. `  … <n> more items (<size>)` (or `extensions`; singular for one) in gray, when the list was
+     cut.
 - Width: `-W`, otherwise the terminal width, or 100 when not a terminal.
 - When the output is piped, the picture is written once with no cursor movement, so it can be saved
   or pasted. A closed pipe (for example `| head`) ends tmdu quietly with exit code 0.
+- The progress line uses only carriage returns and spaces, so it works on any console (D-046).
 
 ## 4. The explorer
 
