@@ -61,6 +61,7 @@ Template:
 - [D-037](#d-037--build-paths-removed-with---remap-path-prefix) Build paths removed with `--remap-path-prefix`
 - [D-038](#d-038--help-and-version-output) Help and version output
 - [D-039](#d-039--merge-settings-applied-when-the-repository-was-created) Merge settings applied when the repository was created
+- [D-040](#d-040--ci-installs-its-toolchain-with-rustup-only) CI installs its toolchain with rustup only
 <!-- index:end -->
 
 ---
@@ -489,3 +490,17 @@ Template:
   repository was created, instead of waiting for R-003. The rulesets still wait for R-003.
 - Why: These settings don't depend on CI check names, and applying them early means the first pull
   request can't be squashed by accident.
+
+## D-040 — CI installs its toolchain with rustup only
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: CI jobs install the pinned toolchain with `rustup toolchain install` (reading
+  `rust-toolchain.toml`), installing `rustup` first on a runner image that lacks it, and build
+  `cargo-deny` with `cargo install --locked`. No third-party Actions for toolchains or caching:
+  the only Actions are `actions/checkout`, and in the Scorecard workflow `ossf/scorecard-action`,
+  `actions/upload-artifact`, and `github/codeql-action/upload-sarif`. Every checkout sets
+  `persist-credentials: false`. A cache can be added later as its own decision if CI time
+  becomes a problem.
+- Why: Each Action is code that runs with the repository's token; fewer of them means less to pin,
+  update, and trust (D-028). `rust-toolchain.toml` already says exactly what to install, so a
+  toolchain Action would add nothing.

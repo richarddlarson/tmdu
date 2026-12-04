@@ -88,6 +88,12 @@ runs, `cargo` always with `--locked`.
 
 CodeQL uses GitHub's default setup (no workflow file).
 
+**Toolchain in CI (D-040):** every job installs the toolchain pinned in `rust-toolchain.toml` with
+`rustup toolchain install`, after installing `rustup` itself on a runner image that lacks it. No
+third-party toolchain or cache action is used; `cargo-deny` is built with `cargo install --locked`
+at the version in §7. The test job's smoke test runs `--version`, `--help`, and `--credits` until
+print mode exists (R-005), when the print-mode runs of the table above are added.
+
 **Runners:** `ubuntu-latest` (x64), `ubuntu-24.04-arm`, `macos-15` (Apple Silicon), `macos-15-intel`,
 `windows-latest` (x64), `windows-11-arm`. Linux musl builds install `musl-tools` from the runner's
 package manager.
@@ -117,6 +123,10 @@ Recorded here when installed (R-002), and updated with each change. Install them
 | cargo-generate-rpm | 0.21.1 | MIT | `.rpm` packages |
 | hyperfine | 2.0.0 | MIT OR Apache-2.0 | Benchmarks |
 | wingetcreate | (R-012) | MIT | winget manifests |
+| `actions/checkout` | v7.0.1 | MIT | Checking out the code in every workflow |
+| `ossf/scorecard-action` | v2.6.0 | Apache-2.0 | OpenSSF Scorecard |
+| `actions/upload-artifact` | v7.0.2 | MIT | Keeping the Scorecard results file |
+| `github/codeql-action` (`upload-sarif`) | v4.39.5 | MIT | Sending Scorecard results to code scanning |
 
 ## 8. Versioning and the release process (D-029)
 1. On the session branch, bump `version` in `Cargo.toml` (and `Cargo.lock`), update `CHANGELOG.md`

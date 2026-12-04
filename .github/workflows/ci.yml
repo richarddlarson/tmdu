@@ -1,0 +1,83 @@
+# Continuous integration (spec 16 §5, D-026). Every action is pinned to a full commit SHA.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    name: Check (format, policy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain
+        shell: bash
+        run: rustup toolchain install
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Install cargo-deny
+        run: cargo install --locked cargo-deny@0.22.3
+      - name: Licenses, advisories, bans, sources
+        run: cargo deny check
+
+  test:
+    name: Test (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux x86_64, os: ubuntu-latest }
+          - { name: Linux ARM64, os: ubuntu-24.04-arm }
+          - { name: macOS Apple Silicon, os: macos-15 }
+          - { name: macOS Intel, os: macos-15-intel }
+          - { name: Windows x64, os: windows-latest }
+          - { name: Windows ARM64, os: windows-11-arm }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install rustup if the runner lacks it
+        shell: bash
+        run: |
+          if command -v rustup >/dev/null; then exit 0; fi
+          if [ "$RUNNER_OS" = Windows ]; then
+            case "$RUNNER_ARCH" in ARM64) triple=aarch64-pc-windows-msvc ;; *) triple=x86_64-pc-windows-msvc ;; esac
+            curl --proto '=https' --tlsv1.2 -sSfLo rustup-init.exe "https://static.rust-lang.org/rustup/dist/$triple/rustup-init.exe"
+            ./rustup-init.exe -y --default-toolchain none --profile minimal
+            rm rustup-init.exe
+            echo "$USERPROFILE\.cargo\bin" >> "$GITHUB_PATH"
+          else
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain none --profile minimal
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          fi
+      - name: Install the pinned toolchain
+        shell: bash
+        run: rustup toolchain install && rustc --version --verbose
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Tests
+        run: cargo test --workspace --locked
+      - name: Release build
+        run: cargo build --release --locked
+      - name: Smoke test
+        shell: bash
+        run: |
+          ./target/release/tmdu --version
+          ./target/release/tmdu --help >/dev/null
+          ./target/release/tmdu --credits >/dev/null

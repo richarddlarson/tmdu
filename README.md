@@ -8,7 +8,9 @@ Explore it interactively with the keyboard and mouse, or print a one-shot pictur
 self-contained binary for **Linux, macOS, and Windows** (x64 and ARM64), with the same experience on
 each.
 
+[![CI](https://github.com/richarddlarson/tmdu/actions/workflows/ci.yml/badge.svg)](https://github.com/richarddlarson/tmdu/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/richarddlarson/tmdu/badge)](https://scorecard.dev/viewer/?uri=github.com/richarddlarson/tmdu)
 ![Status: early development](https://img.shields.io/badge/status-early%20development-orange.svg)
 ![Platforms: Linux | macOS | Windows](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-informational.svg)
 
