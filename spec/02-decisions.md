@@ -73,6 +73,7 @@ Template:
 - [D-049](#d-049--renderer-internals-and-rendering-tests) Renderer internals and rendering tests
 - [D-050](#d-050--explorer-details) Explorer details
 - [D-051](#d-051--explorer-internals-and-tests) Explorer internals and tests
+- [D-052](#d-052--parallel-engine-and-linux-backend-details) Parallel engine and Linux backend details
 <!-- index:end -->
 
 ---
@@ -726,3 +727,57 @@ Template:
   the scan in 5.2 s while redrawing about 18 times a second, against 5.6 s for print mode, so live
   drawing does not slow the scan. A pseudo-terminal test is the only way to check the terminal is
   restored; Python's `pty` module avoids a new Rust dependency or `unsafe` code.
+
+## D-052 — Parallel engine and Linux backend details
+- Date: 2026-12-04
+- Status: Proposed
+- Decision:
+  - **Engine** (spec 05 §4) as designed: per-worker LIFO queues, a global injector for the root,
+    stealing, an atomic count of outstanding jobs, a 64-way sharded hard-link set (`rustc-hash`).
+    Idle workers wait on a condition variable with a 2 ms timeout, which bounds the cost of a missed
+    wake-up. A worker that panics cancels the scan so the others don't wait forever.
+  - **Not yet:** sending very large directories in 64K-entry chunks, and checking cancellation inside
+    a directory (it is checked before each one). Both need the tree to accept a directory in several
+    records; they move to R-026. A directory of 100,000 entries is listed in tens of milliseconds.
+  - **Backend choice:** `--backend auto` is the Linux backend on Linux and the portable one
+    elsewhere until R-007 and R-008. The portable backend always runs on one thread, whatever `-j`
+    says, so the oracle stays obviously right. `--version` names the `auto` backend.
+  - **Linux backend** (spec 07): `openat` + `getdents64` (128 KiB per-thread buffer) + `statx`
+    relative to the open directory, all through `rustix`'s safe wrappers, so `scan/linux.rs` has no
+    `unsafe` code. Differences from spec 07 §1–3:
+    - Every entry is measured with `statx`, since its sizes are needed anyway, so `d_type` is not
+      used; `STATX_MNT_ID` is asked for every entry (it costs nothing extra).
+    - The starting folder's metadata comes from `statx` on its path (nothing is open yet).
+    - The `fstatat` fallback for kernels without `statx` is chosen per call on `ENOSYS`;
+      `rustix` remembers the answer, so it costs one failed call.
+    - `RLIMIT_NOFILE` is not raised: a worker holds one directory open at a time, so at most
+      32 descriptors are open.
+    - Paths longer than the kernel accepts (`ENAMETOOLONG`) are opened a piece of under 3,800
+      bytes at a time, each relative to the last.
+    - A mount id missing from the table read at startup (mounted during the scan) counts as a
+      normal mount.
+  - **Not yet ([measure], R-009):** more threads on network filesystems, the spinning-disk rules of
+    spec 07 §4, and `mimalloc`.
+  - **Tests** (spec 18 §3–4): every scanner fixture is scanned by the portable backend, by the
+    fast backend on one thread (trees must be identical, hard-link choice included), and on eight
+    threads (identical except which name of a hard-linked file carries its size), and its total is
+    compared with `du -sk` on Linux and macOS. New fixtures: a wide tree with hard links across 60
+    folders, a 2,000-deep chain whose path is about 24,000 bytes (Linux; built with `mkdirat` and
+    `openat`), and cancellation. The privileged mount fixtures (tmpfs, overlay, proc) are built by
+    `.github/scripts/make-mounts.sh` under `sudo` on the Linux runners and checked with both
+    backends, by default and with `-x` and `--all-mounts`; overlay replaces squashfs, which would
+    need `squashfs-tools` on the runner. The `realistic` corpus comparison comes with the corpus
+    generator in R-009.
+- Why: Measured on an Intel i7-6700K (4 cores, 8 threads), ext4 on NVMe, Linux 6.8, warm cache,
+  release build, `--json` to `/dev/null`:
+
+  | Folder (entries) | portable | linux `-j1` | linux `-j4` | linux (8 threads) | `du -s` |
+  |---|---|---|---|---|---|
+  | `/usr` (1.81 M) | 6.00 s | 5.44 s | 1.69 s | **1.36 s** | 5.67 s |
+  | `/` (7.09 M) | 25.98 s | | | **6.14 s** | |
+
+  4.4× faster than the oracle on `/usr` and 4.2× on `/`. Peak memory is unchanged within 5%
+  (764 MB against 733 MB on `/`). Both backends gave the same totals on `/usr`, to the byte. On
+  `/` the JSON output of the first run (one 589 MB file, written to the scanned disk) accounted for
+  the only difference. Mount ids make `-x` stop at bind mounts and ignore btrfs subvolumes, as
+  spec 06 §4 asks.

@@ -1,8 +1,9 @@
 # 07 — Linux: Fast Path and Filesystems
 
 How the Linux backend (`scan/linux.rs`) produces the result defined in spec 06 as fast as the kernel
-allows. Every technique marked **[measure]** is kept only if the benchmarks in spec 13 show a gain
-(D-024); the others are baseline.
+allows. Built in R-006; where the code differs from this page, D-052 says how and why. Every
+technique marked **[measure]** is kept only if the benchmarks in spec 13 show a gain (D-024); the
+others are baseline.
 
 ## 1. Baseline system calls
 - **Open directories** with `openat(AT_FDCWD, path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW |
@@ -39,13 +40,15 @@ allows. Every technique marked **[measure]** is kept only if the benchmarks in s
   number changes, and looks its path up in the same table; a new device that is not a mount point
   there (a btrfs subvolume) is part of its parent's mount.
 
+- **Long paths:** a path the kernel rejects as too long (`ENAMETOOLONG`) is opened a piece of
+  under 3,800 bytes at a time, each relative to the last (D-052).
+
 ## 3. Concurrency
 - Default threads: logical CPUs, capped at 32 (spec 05 §4).
 - **Network filesystems** (when entered with `--network`, or as the starting filesystem) are
   latency-bound, not CPU-bound: jobs on them may use up to 4× the CPU count of threads, up to 64,
   **[measure]**.
-- Raise the soft `RLIMIT_NOFILE` to the hard limit at startup, so many workers can each hold a
-  directory open.
+- `RLIMIT_NOFILE` is left alone: a worker holds one directory open at a time (D-052).
 
 ## 4. Spinning disks
 - Detect rotational devices from `/sys/dev/block/<major>:<minor>/queue/rotational` (following the

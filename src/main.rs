@@ -8,11 +8,11 @@ use std::process::ExitCode;
 use clap::Parser;
 use tmdu::app::state::{Settings, View};
 use tmdu::app::{self, AppError};
-use tmdu::cli::{Cli, ColorBy, Style as CliStyle};
+use tmdu::cli::{BackendChoice, Cli, ColorBy, Style as CliStyle};
 use tmdu::print::{MapStyle, PrintError};
 use tmdu::render::scene::ColorMode;
 use tmdu::scan::tree::SizeMode;
-use tmdu::scan::{self, ScanOptions, display_path};
+use tmdu::scan::{self, BackendKind, ScanOptions, display_path};
 use tmdu::term::caps::{self, ColorEnv};
 
 fn main() -> ExitCode {
@@ -32,6 +32,11 @@ fn main() -> ExitCode {
         } else {
             SizeMode::Disk
         },
+        backend: match cli.backend {
+            BackendChoice::Auto => BackendKind::Auto,
+            BackendChoice::Portable => BackendKind::Portable,
+        },
+        threads: cli.threads,
     };
 
     if let Some(target) = &cli.json {

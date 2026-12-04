@@ -1,9 +1,18 @@
-//! The scan engine (spec 05 §4). This version runs the backend on one worker thread; the parallel
-//! work-stealing engine replaces its loop in R-006 without changing what it sends.
+//! The scan engine (spec 05 §4): worker threads list directories through a backend, each keeping
+//! a local depth-first queue and stealing from the others when it runs dry. Every directory's
+//! record is sent before its subdirectories are queued, so the tree owner always merges a parent
+//! before its children.
 
 use std::collections::HashSet;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::hash::{BuildHasher, Hash};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::mpsc::Sender;
+use std::sync::{Condvar, Mutex};
+use std::thread;
+use std::time::Duration;
+
+use crossbeam_deque::{Injector, Stealer, Worker};
+use rustc_hash::FxBuildHasher;
 
 use super::ScanOptions;
 use super::backend::{
@@ -11,7 +20,7 @@ use super::backend::{
 };
 use super::names;
 
-/// What the worker sends to the tree owner.
+/// What the workers send to the tree owner.
 #[derive(Debug)]
 pub enum ScanEvent {
     /// One directory's listing. A directory's record always comes before its subdirectories'.
@@ -20,91 +29,255 @@ pub enum ScanEvent {
     Finished,
 }
 
-/// Lists every directory below `root` depth-first and sends one record per directory.
+/// Shards of the hard-link set, to keep lock contention low (spec 05 §4).
+const SHARDS: usize = 64;
+
+/// The set of files with several hard links seen so far (spec 06 §3).
+struct Linked {
+    shards: Vec<Mutex<HashSet<FileId, FxBuildHasher>>>,
+}
+
+impl Linked {
+    fn new() -> Linked {
+        Linked {
+            shards: (0..SHARDS)
+                .map(|_| Mutex::new(HashSet::with_hasher(FxBuildHasher)))
+                .collect(),
+        }
+    }
+
+    /// True if this is the first sighting of the file.
+    fn first(&self, id: FileId) -> bool {
+        let mut hasher = FxBuildHasher.build_hasher();
+        id.hash(&mut hasher);
+        let shard =
+            usize::try_from(std::hash::Hasher::finish(&hasher) % SHARDS as u64).unwrap_or(0);
+        let mut set = self.shards[shard]
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        set.insert(id)
+    }
+}
+
+/// What the workers share.
+struct Shared<'a> {
+    backend: &'a dyn Backend,
+    options: ScanOptions,
+    cancel: &'a AtomicBool,
+    events: Sender<ScanEvent>,
+    injector: Injector<DirJob>,
+    stealers: Vec<Stealer<DirJob>>,
+    /// Jobs queued or being listed. The scan is over when it reaches zero.
+    outstanding: AtomicUsize,
+    next_id: AtomicU32,
+    linked: Linked,
+    /// Idle workers wait here for new jobs or the end of the scan.
+    idle: Mutex<()>,
+    wake: Condvar,
+    sleepers: AtomicUsize,
+}
+
+/// Lists every directory below `root` with `threads` workers and sends one record per directory,
+/// then `Finished`.
 pub fn run(
     backend: &dyn Backend,
     root: DirJob,
     options: &ScanOptions,
+    threads: usize,
     cancel: &AtomicBool,
     events: &Sender<ScanEvent>,
 ) {
-    let mut stack = vec![root];
-    let mut next_id: u32 = 1;
-    let mut linked: HashSet<FileId> = HashSet::new();
-    let mut builder = RecordBuilder::default();
-
-    while let Some(job) = stack.pop() {
-        if cancel.load(Ordering::Relaxed) {
-            break;
+    let threads = threads.max(1);
+    let workers: Vec<Worker<DirJob>> = (0..threads).map(|_| Worker::new_lifo()).collect();
+    let shared = Shared {
+        backend,
+        options: *options,
+        cancel,
+        events: events.clone(),
+        injector: Injector::new(),
+        stealers: workers.iter().map(Worker::stealer).collect(),
+        outstanding: AtomicUsize::new(1),
+        next_id: AtomicU32::new(1),
+        linked: Linked::new(),
+        idle: Mutex::new(()),
+        wake: Condvar::new(),
+        sleepers: AtomicUsize::new(0),
+    };
+    shared.injector.push(root);
+    thread::scope(|scope| {
+        let mut started = 0;
+        for (index, local) in workers.into_iter().enumerate() {
+            let shared = &shared;
+            let spawned = thread::Builder::new()
+                .name(format!("tmdu-scan-{index}"))
+                .spawn_scoped(scope, move || work(shared, &local));
+            started += usize::from(spawned.is_ok());
         }
-        builder.clear();
-        let error = backend.read_dir(&job, &mut builder).err();
-        let mut record = Record {
-            dir: job.id,
-            error,
-            names: builder.names.clone(),
-            entries: Vec::with_capacity(builder.entries.len()),
-            skipped: builder.skipped,
-        };
-        let first_child = stack.len();
-
-        for &(name_start, name_len, meta) in &builder.entries {
-            let name = &builder.names[name_start as usize..(name_start + name_len) as usize];
-            let mut flags = meta.flags;
-            let (mut disk, mut apparent) = (meta.disk, meta.apparent);
-
-            // Hard links: count a file once, where the scan first meets it (spec 06 §3).
-            if meta.kind != Kind::Dir
-                && meta.links.is_some_and(|links| links > 1)
-                && let Some(id) = meta.id
-                && !linked.insert(id)
-            {
-                flags.insert(Flags::HARD_LINK);
-                disk = 0;
-                apparent = 0;
-            }
-
-            let mut child = None;
-            if meta.kind == Kind::Dir {
-                let path = job.path.join(names::to_os(name));
-                let skip = if meta.mount == job.mount {
-                    None
-                } else {
-                    skip_reason(backend.classify_mount(&path), *options)
-                };
-                if let Some(reason) = skip {
-                    flags.insert(reason);
-                } else {
-                    let id = next_id;
-                    next_id = next_id.saturating_add(1);
-                    child = Some(id);
-                    stack.push(DirJob {
-                        id,
-                        path,
-                        depth: job.depth + 1,
-                        mount: meta.mount,
-                    });
-                }
-            }
-
-            record.entries.push(RecordEntry {
-                name_start,
-                name_len,
-                kind: meta.kind,
-                flags,
-                disk,
-                apparent,
-                child,
-            });
+        if started == 0 {
+            // Not even one thread could start: list on this one instead.
+            work(&shared, &Worker::new_lifo());
         }
+    });
+    let _ = events.send(ScanEvent::Finished);
+}
 
-        // Pop subdirectories in listing order.
-        stack[first_child..].reverse();
-        if events.send(ScanEvent::Record(record)).is_err() {
-            return; // Nobody is listening any more.
+/// One worker: take a job (own queue, then the injector, then other workers), list it, repeat
+/// until every job is done or the scan is cancelled.
+fn work(shared: &Shared, local: &Worker<DirJob>) {
+    // If this worker panics, its job never finishes: stop the others instead of leaving them
+    // waiting. (Release builds abort on panic; this matters in tests and debug builds.)
+    struct StopOnPanic<'a, 'b>(&'a Shared<'b>);
+    impl Drop for StopOnPanic<'_, '_> {
+        fn drop(&mut self) {
+            if thread::panicking() {
+                self.0.cancel.store(true, Ordering::Relaxed);
+                self.0.wake.notify_all();
+            }
         }
     }
-    let _ = events.send(ScanEvent::Finished);
+    let _stop = StopOnPanic(shared);
+    let mut builder = RecordBuilder::default();
+    loop {
+        if shared.cancel.load(Ordering::Relaxed) {
+            break;
+        }
+        let Some(job) = find_job(shared, local) else {
+            if shared.outstanding.load(Ordering::Acquire) == 0 {
+                break;
+            }
+            wait(shared);
+            continue;
+        };
+        if !list(shared, local, &mut builder, &job) {
+            // Nobody is listening any more: stop everyone.
+            shared.cancel.store(true, Ordering::Relaxed);
+            break;
+        }
+        if shared.outstanding.fetch_sub(1, Ordering::AcqRel) == 1 {
+            // That was the last job: wake everyone so they can exit.
+            let _guard = shared.idle.lock();
+            shared.wake.notify_all();
+        }
+    }
+    let _guard = shared.idle.lock();
+    shared.wake.notify_all();
+}
+
+fn find_job(shared: &Shared, local: &Worker<DirJob>) -> Option<DirJob> {
+    local.pop().or_else(|| {
+        std::iter::repeat_with(|| {
+            shared
+                .injector
+                .steal_batch_and_pop(local)
+                .or_else(|| shared.stealers.iter().map(Stealer::steal).collect())
+        })
+        .find(|steal| !steal.is_retry())
+        .and_then(crossbeam_deque::Steal::success)
+    })
+}
+
+/// Waits briefly for work. The timeout bounds the cost of a missed wake-up.
+fn wait(shared: &Shared) {
+    let guard = shared
+        .idle
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    shared.sleepers.fetch_add(1, Ordering::AcqRel);
+    let _ = shared
+        .wake
+        .wait_timeout(guard, Duration::from_millis(2))
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    shared.sleepers.fetch_sub(1, Ordering::AcqRel);
+}
+
+/// Lists one directory, sends its record, then queues its subdirectories. Returns false if the
+/// tree owner has gone.
+fn list(
+    shared: &Shared,
+    local: &Worker<DirJob>,
+    builder: &mut RecordBuilder,
+    job: &DirJob,
+) -> bool {
+    builder.clear();
+    let error = shared.backend.read_dir(job, builder).err();
+    let mut record = Record {
+        dir: job.id,
+        error,
+        names: builder.names.clone(),
+        entries: Vec::with_capacity(builder.entries.len()),
+        skipped: builder.skipped,
+    };
+    let mut children: Vec<DirJob> = Vec::new();
+
+    for &(name_start, name_len, meta) in &builder.entries {
+        let name = &builder.names[name_start as usize..(name_start + name_len) as usize];
+        let mut flags = meta.flags;
+        let (mut disk, mut apparent) = (meta.disk, meta.apparent);
+
+        // Hard links: count a file once, where the scan first meets it (spec 06 §3).
+        if meta.kind != Kind::Dir
+            && meta.links.is_some_and(|links| links > 1)
+            && let Some(id) = meta.id
+            && !shared.linked.first(id)
+        {
+            flags.insert(Flags::HARD_LINK);
+            disk = 0;
+            apparent = 0;
+        }
+
+        let mut child = None;
+        if meta.kind == Kind::Dir {
+            let path = job.path.join(names::to_os(name));
+            let skip = if meta.mount == job.mount {
+                None
+            } else {
+                skip_reason(
+                    shared.backend.classify_mount(&path, meta.mount),
+                    shared.options,
+                )
+            };
+            if let Some(reason) = skip {
+                flags.insert(reason);
+            } else {
+                let id = shared.next_id.fetch_add(1, Ordering::Relaxed);
+                child = Some(id);
+                children.push(DirJob {
+                    id,
+                    path,
+                    depth: job.depth + 1,
+                    mount: meta.mount,
+                });
+            }
+        }
+
+        record.entries.push(RecordEntry {
+            name_start,
+            name_len,
+            kind: meta.kind,
+            flags,
+            disk,
+            apparent,
+            child,
+        });
+    }
+
+    // The record goes first, so the owner knows the parent before any child (spec 05 §4).
+    if shared.events.send(ScanEvent::Record(record)).is_err() {
+        return false;
+    }
+    if !children.is_empty() {
+        shared
+            .outstanding
+            .fetch_add(children.len(), Ordering::AcqRel);
+        // Last in, first out: push in reverse so subdirectories are listed in listing order.
+        for child in children.into_iter().rev() {
+            local.push(child);
+        }
+        if shared.sleepers.load(Ordering::Acquire) > 0 {
+            shared.wake.notify_all();
+        }
+    }
+    true
 }
 
 /// Whether to skip a mount point, and the flag that says why (spec 06 §4).

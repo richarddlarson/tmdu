@@ -42,6 +42,8 @@ exclude = ["/.github/", "/.claude/", "/spec/", "/xtask/", "/CLAUDE.md"]
 [dependencies]
 clap = { version = "4", features = ["derive"] }
 crossterm = { version = "0.29", default-features = false, features = ["events", "windows"] }
+crossbeam-deque = "0.8"
+rustc-hash = "2"
 unicode-segmentation = "1.13"
 unicode-width = "0.2"
 
@@ -49,8 +51,9 @@ unicode-width = "0.2"
 # The portable backend's per-file attribute query (spec 09 §6).
 windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
 
-[target.'cfg(target_os = "macos")'.dependencies]
-# statfs for mount classification (spec 08).
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+# Linux: openat, getdents64, and statx for the fast backend (spec 07). macOS: statfs for mount
+# classification (spec 08).
 rustix = { version = "1.1", default-features = false, features = ["std", "fs"] }
 
 [dev-dependencies]
