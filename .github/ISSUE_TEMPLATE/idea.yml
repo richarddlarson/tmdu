@@ -1,0 +1,25 @@
+name: Idea or request
+description: A feature or a change you'd like.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      description: In your own words; we keep the original wording when it goes on the roadmap.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why would it make tmdu better?
+  - type: dropdown
+    id: platforms
+    attributes:
+      label: Which platforms does it concern?
+      multiple: true
+      options:
+        - All
+        - Linux
+        - macOS
+        - Windows

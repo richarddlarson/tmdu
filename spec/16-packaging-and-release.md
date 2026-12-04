@@ -1,0 +1,127 @@
+# 16 — Packaging, Installation, and Releases
+
+How tmdu gets from a tag to a user's machine, cleanly and easily on each OS. Decisions: D-007
+(single binary), D-026 (CI), D-027 (artifacts and routes), D-028 (supply chain), D-029 (versioning).
+
+## 1. Release artifacts
+Every release `vX.Y.Z` attaches:
+
+| File | For |
+|------|-----|
+| `tmdu-X.Y.Z-x86_64-linux.tar.gz` | Linux x86_64, any distribution (static musl) |
+| `tmdu-X.Y.Z-aarch64-linux.tar.gz` | Linux ARM64, any distribution (static musl) |
+| `tmdu_X.Y.Z-1_amd64.deb`, `tmdu_X.Y.Z-1_arm64.deb` | Debian, Ubuntu, Mint, and derivatives |
+| `tmdu-X.Y.Z-1.x86_64.rpm`, `tmdu-X.Y.Z-1.aarch64.rpm` | Fedora, RHEL, openSUSE, and derivatives |
+| `tmdu-X.Y.Z-universal-macos.tar.gz` | macOS 11+, Apple Silicon and Intel (one universal binary) |
+| `tmdu-X.Y.Z-x86_64-windows.zip` | Windows 10 1809+ on x64 |
+| `tmdu-X.Y.Z-aarch64-windows.zip` | Windows on ARM64 |
+| `install.sh`, `install.ps1` | The install scripts (§3) |
+| `SHA256SUMS` | SHA-256 of every other file |
+| `tmdu-X.Y.Z.cdx.json` | SBOM (spec 15 §4) |
+| `THIRD_PARTY_LICENSES.md`, `LICENSE` | License texts |
+
+- **Archive contents:** the binary (`tmdu` or `tmdu.exe`), `LICENSE`, `README.md`,
+  `THIRD_PARTY_LICENSES.md`, the man page `tmdu.1` (not on Windows), and `completions/` (bash, zsh,
+  fish, PowerShell, elvish).
+- **Linux packages** install `/usr/bin/tmdu`, the man page, and completions in their standard places;
+  built with `cargo-deb` and `cargo-generate-rpm` from the musl binaries, so they have no dependencies.
+- Every artifact has a GitHub **build-provenance attestation** (`actions/attest-build-provenance`).
+
+## 2. Install routes per OS
+| OS | Route (recommended first) | Command |
+|----|---------------------------|---------|
+| macOS | Homebrew tap (R-012) | `brew install richarddlarson/tap/tmdu` |
+| macOS, Linux | Install script | `curl --proto '=https' --tlsv1.2 -LsSf https://github.com/richarddlarson/tmdu/releases/latest/download/install.sh \| sh` |
+| Linux (Debian family) | `.deb` | `sudo apt install ./tmdu_X.Y.Z-1_amd64.deb` |
+| Linux (Fedora family) | `.rpm` | `sudo dnf install ./tmdu-X.Y.Z-1.x86_64.rpm` |
+| Linux | Homebrew tap | `brew install richarddlarson/tap/tmdu` |
+| Windows | winget (R-012) | `winget install richarddlarson.tmdu` |
+| Windows | Scoop (R-012) | `scoop bucket add tmdu https://github.com/richarddlarson/scoop-bucket` then `scoop install tmdu` |
+| Windows | Install script | `powershell -ExecutionPolicy Bypass -c "irm https://github.com/richarddlarson/tmdu/releases/latest/download/install.ps1 \| iex"` |
+| Any, with Rust | crates.io (R-012) | `cargo install --locked tmdu`, or `cargo binstall tmdu` (prebuilt) |
+
+Each route installs the same binary and gives the same experience (N-5). Updating is the same route
+again (or the package manager's upgrade command).
+
+## 3. Install scripts
+Both scripts are in `install/`, attached to each release, and kept short enough to read before
+running.
+- **`install.sh`** (POSIX `sh`; Linux and macOS): detects the OS (`uname -s`) and architecture
+  (`uname -m`: `x86_64`/`amd64`, `aarch64`/`arm64`); downloads the archive and `SHA256SUMS` over HTTPS
+  only (`curl --proto '=https' --tlsv1.2`, or `wget --https-only`); verifies the checksum
+  (`sha256sum` or `shasum -a 256`) and stops on any mismatch; installs to `$XDG_BIN_HOME`, else
+  `~/.local/bin`, plus the man page to `~/.local/share/man/man1`; says how to add the folder to `PATH`
+  if it isn't there. Options: `--version X.Y.Z`, `--to DIR`. Never uses `sudo`.
+- **`install.ps1`** (Windows PowerShell 5.1 and PowerShell 7): detects x64 or ARM64
+  (`$env:PROCESSOR_ARCHITECTURE`, accounting for emulation); downloads the zip and `SHA256SUMS`;
+  verifies with `Get-FileHash`; extracts to `%LOCALAPPDATA%\Programs\tmdu`; adds that folder to the
+  **user** `PATH` if missing; never needs administrator rights. Options: `-Version`, `-InstallDir`.
+- Both print what they did and how to uninstall (delete the binary; on Windows also the `PATH` entry).
+
+## 4. Package-manager channels (R-012)
+Updated by the `publish` workflow when the owner publishes a release (§5), never before:
+- **Homebrew:** the tap repository `richarddlarson/homebrew-tap`, formula `tmdu.rb` installing the
+  prebuilt binaries (macOS universal, Linux musl) with their SHA-256s, the man page, and completions.
+  The workflow pushes the updated formula with a fine-grained token limited to that repository.
+  Submission to homebrew-core is Q2.
+- **Scoop:** the bucket repository `richarddlarson/scoop-bucket`, manifest `tmdu.json` (x64 and ARM64
+  URLs and hashes, `bin`, `checkver`, `autoupdate`).
+- **winget:** a pull request to `microsoft/winget-pkgs` for `richarddlarson.tmdu` (installer type
+  zip, nested portable `tmdu.exe`), created with `wingetcreate`.
+- **crates.io:** `cargo publish` through crates.io **trusted publishing** (GitHub OIDC), so no
+  long-lived token is stored. `Cargo.toml` has `[package.metadata.binstall]` pointing at the release
+  archives.
+- Later, if asked for: AUR (`tmdu-bin`), nixpkgs, an apt/dnf repository.
+
+## 5. Workflows
+All workflows: `permissions: contents: read` by default (a job raises only what it needs), every
+action pinned to a full commit SHA with the version in a comment, `concurrency` cancelling outdated
+runs, `cargo` always with `--locked`.
+
+| Workflow | Trigger | Jobs |
+|----------|---------|------|
+| `ci.yml` | pull request, push to `main`, manual | **Check** (Linux): `cargo fmt --check`, `cargo deny check`. **Test** on six runners: `cargo clippy --all-targets -- -D warnings` (per OS, because platform modules only compile there), `cargo test`, then build release and smoke-test the binary (`--version`; print mode on a fixture with `--color never` and `--color always`). Linux also runs the privileged scanner tests (tmpfs and other mounts) with `sudo`. |
+| `release.yml` | tag `v*` | **Build** on native runners for the six targets (macOS builds both architectures on `macos-15`, joins them with `lipo`, ad-hoc signs, and checks with `lipo -archs` and `codesign --verify`); packages (`.deb`, `.rpm`, archives); **smoke test** each artifact on its own runner kind (the macOS archive on both `macos-15` and `macos-15-intel`); **Release**: check the tag equals `Cargo.toml`'s version, generate notices and SBOM, write `SHA256SUMS`, create attestations, and create a **draft** release with `.github/release-header.md` prepended to the generated notes; `0.x` marked as pre-release. |
+| `publish.yml` | release published | Update the Homebrew tap, the Scoop bucket, open the winget PR, publish to crates.io (R-012). |
+| `bench.yml` | weekly, manual | Benchmarks on six runners (spec 13 §4). |
+| `scorecard.yml` | weekly, push to `main` | OpenSSF Scorecard, results to code scanning and the README badge. |
+
+CodeQL uses GitHub's default setup (no workflow file).
+
+**Runners:** `ubuntu-latest` (x64), `ubuntu-24.04-arm`, `macos-15` (Apple Silicon), `macos-15-intel`,
+`windows-latest` (x64), `windows-11-arm`. Linux musl builds install `musl-tools` from the runner's
+package manager.
+
+## 6. Signing
+- **macOS:** the universal binary is ad-hoc signed (required on Apple Silicon). It is not notarized
+  (Q1). Binaries installed with Homebrew, `curl`, or the install script are not quarantined, so
+  Gatekeeper does not block them. If a user downloads the archive with a browser, the release header
+  explains `xattr -d com.apple.quarantine ./tmdu`.
+- **Windows:** unsigned (Q1). A console program started from a terminal rarely triggers SmartScreen;
+  the release header explains "More info → Run anyway" for anyone who starts it from Explorer.
+- **Integrity for everyone:** `SHA256SUMS` and attestations (`gh attestation verify <file> --repo
+  richarddlarson/tmdu`), described in SECURITY.md.
+
+## 7. Tools and versions
+Recorded here when installed (R-002), and updated with each change:
+
+| Tool | Version | License | Used for |
+|------|---------|---------|----------|
+| Rust toolchain | 1.100.1 | MIT OR Apache-2.0 | Building (pinned in `rust-toolchain.toml`) |
+| cargo-deny | (R-002) | MIT OR Apache-2.0 | Policy checks |
+| cargo-about | (R-002) | MIT OR Apache-2.0 | Third-party notices |
+| cargo-cyclonedx | (R-002) | Apache-2.0 | SBOM |
+| cargo-deb | (R-002) | MIT | `.deb` packages |
+| cargo-generate-rpm | (R-002) | MIT | `.rpm` packages |
+| hyperfine | (R-002) | MIT OR Apache-2.0 | Benchmarks |
+| wingetcreate | (R-012) | MIT | winget manifests |
+
+## 8. Versioning and the release process (D-029)
+1. On the session branch, bump `version` in `Cargo.toml` (and `Cargo.lock`), update `CHANGELOG.md`
+   (a section for the version, in "Keep a Changelog" form), and update the README if needed.
+2. The PR is merged with a merge commit after CI passes.
+3. The owner tags the merge commit `vX.Y.Z` and pushes the tag (or asks the assistant, which hands
+   it to `ci-shipper`).
+4. `release.yml` builds and creates the **draft** release. The owner reviews the files and notes and
+   publishes it.
+5. Publishing triggers `publish.yml` for the package-manager channels.

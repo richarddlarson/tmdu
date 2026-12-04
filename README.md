@@ -1,0 +1,125 @@
+# tmdu
+
+**TreeMap Disk Usage** — see what's eating your disk, right in the terminal.
+
+tmdu scans a folder as fast as your operating system allows and shows what takes up the space as a
+WinDirStat-style **cushion-shaded treemap** drawn with terminal characters, plus a ranked list.
+Explore it interactively with the keyboard and mouse, or print a one-shot picture. One small,
+self-contained binary for **Linux, macOS, and Windows** (x64 and ARM64), with the same experience on
+each.
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Status: early development](https://img.shields.io/badge/status-early%20development-orange.svg)
+![Platforms: Linux | macOS | Windows](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-informational.svg)
+
+> **Status:** tmdu is in early development and has no release yet. The design is complete in
+> [`spec/`](spec/README.md); the pictures below are design mockups of the target.
+
+![tmdu's interactive explorer, shaded style (design mockup)](spec/img/mockup-shaded.png)
+
+## Features (planned for 1.0)
+
+- **Two treemap styles.** *Shaded*: cushion-shaded tiles in 24-bit color, two pixels per character
+  cell, showing every level of nesting. *Boxes*: clean box-drawing outlines with nested levels, no
+  color needed.
+- **Interactive explorer.** Drill into folders, go back, hover to see what's under the pointer,
+  switch styles, color by item or by file extension, and switch between disk usage and apparent
+  size, without rescanning. Results appear while the scan is still running.
+- **Print mode** for a one-shot picture, and **JSON output** for scripts.
+- **Fast on every OS.** A parallel scanner with a native fast path for each platform: `statx` on
+  Linux, `getattrlistbulk` on macOS, and directory information classes on Windows, so sizes come
+  with the listing instead of one call per file.
+- **Accurate.** Disk usage by default (sparse files and compression included), hard links counted
+  once, no link following, virtual and duplicate mounts skipped, unreadable folders flagged.
+- **Safe.** Strictly read-only and offline: never writes, deletes, or reads file contents, never
+  downloads cloud placeholders, and never connects to the network.
+
+## A taste of the box style
+
+```text
+┌─────────────────────────┬─────────────────────────┬────────────┬───────────┐
+│Videos/                  │Photos/                  │Projects/   │Games/     │
+│41.9 GiB 34%             │40.1 GiB 33%             │7.6 GiB 6%  │7.1 GiB 6% │
+│                         │                         │            │           │
+│                         │                         │            │           │
+│                         │                         │            │           │
+│                         │                         ├───────────┬┴───────────┤
+│                         │                         │Downloads/ │Music/      │
+│                         │                         │7.0 GiB 6% │4.4 GiB 4%  │
+│                         │                         │           ├─────┬──────┤
+│                         │                         │           │.loc…│.cach…│
+│                         │                         ├───────────┤     │      │
+│                         │                         │backup-202…│     │      │
+│                         │                         │5.2 GiB 4% │     │      │
+│                         │                         │           │     ├──────┤
+└─────────────────────────┴─────────────────────────┴───────────┴─────┴──────┘
+  Videos/                 41.9 GiB  34.4% ████████▎···············    65 files
+  Photos/                 40.1 GiB  33.0% ███████▉················ 1,731 files
+  Projects/                7.6 GiB   6.3% █▌······················ 1,271 files
+  Games/                   7.1 GiB   5.8% █▍······················    31 files
+  Downloads/               7.0 GiB   5.7% █▍······················    26 files
+  backup-2026-11.tar.zst   5.2 GiB   4.3% █·······················            
+```
+
+More mockups: [box style](spec/img/mockup-boxes.png) ·
+[colored by file extension](spec/img/mockup-extensions.png).
+
+## Install
+
+No release yet. When 0.1.0 ships, tmdu will install with:
+
+| Platform | Command |
+|----------|---------|
+| macOS, Linux (Homebrew) | `brew install richarddlarson/tap/tmdu` |
+| macOS, Linux (script) | `curl --proto '=https' --tlsv1.2 -LsSf https://github.com/richarddlarson/tmdu/releases/latest/download/install.sh \| sh` |
+| Debian, Ubuntu, Fedora | the `.deb` or `.rpm` from the release page |
+| Windows | `winget install richarddlarson.tmdu` or `scoop install tmdu` |
+| Rust users | `cargo install --locked tmdu` |
+
+Every release will include SHA-256 checksums and GitHub build-provenance attestations. See
+[SECURITY.md](SECURITY.md).
+
+## Usage
+
+```sh
+tmdu                 # explore the current folder
+tmdu ~/Downloads     # explore a folder
+tmdu -p /var         # print one picture and exit
+tmdu -p -s boxes .   # print the box style
+tmdu --json . > scan.json
+```
+
+| Key | Action |
+|-----|--------|
+| `↑` `↓` / `k` `j` | Select |
+| `Enter` `→` | Open folder |
+| `Backspace` `←` | Back |
+| `s` | Shaded ⇄ boxes |
+| `+` `-` | Box nesting depth |
+| `c` | Color by item ⇄ by extension |
+| `a` | Disk usage ⇄ apparent size |
+| `v` | Map + list / map / list |
+| `?` | Help |
+| `q` | Quit |
+
+Mouse: hover shows the item under the pointer, click selects, double-click opens, right-click goes
+back.
+
+## How it's built
+
+tmdu is written in Rust and developed **spec-first**: every decision about how it looks, behaves,
+scans, builds, and ships is recorded in [`spec/`](spec/README.md), complete enough to rebuild the
+project from. Good places to start: [requirements](spec/01-requirements.md),
+[decisions](spec/02-decisions.md), [rendering](spec/10-rendering.md), and the per-OS fast paths for
+[Linux](spec/07-platform-linux.md), [macOS](spec/08-platform-macos.md), and
+[Windows](spec/09-platform-windows.md).
+
+## Contributing
+
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first. To report a
+security problem, use [private reporting](https://github.com/richarddlarson/tmdu/security/advisories/new)
+rather than a public issue.
+
+## License
+
+[MIT](LICENSE) © 2026 The tmdu Contributors.

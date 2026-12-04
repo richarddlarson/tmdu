@@ -1,0 +1,51 @@
+name: Bug report
+description: Something in tmdu doesn't work or shows the wrong numbers.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Thanks for the report! For a security problem, please use [private reporting](https://github.com/richarddlarson/tmdu/security/advisories/new) instead."
+  - type: input
+    id: version
+    attributes:
+      label: tmdu version
+      description: The output of `tmdu --version`.
+      placeholder: "tmdu 0.1.0 (x86_64-linux, backend linux)"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Linux (x64)
+        - Linux (ARM64)
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Windows (x64)
+        - Windows (ARM64)
+    validations:
+      required: true
+  - type: input
+    id: terminal
+    attributes:
+      label: Terminal
+      description: Which terminal app, and over SSH or tmux if so.
+      placeholder: "Windows Terminal, iTerm2, GNOME Terminal, Terminal.app over SSH, …"
+  - type: input
+    id: filesystem
+    attributes:
+      label: Filesystem (for scanning problems)
+      placeholder: "ext4, btrfs, APFS, NTFS, network share, …"
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: For wrong sizes, please include what `du -sh` (Linux, macOS) or Explorer's Properties (Windows) shows for the same folder.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we make it happen again?
+      description: The exact command, and a screenshot if the display looks wrong.

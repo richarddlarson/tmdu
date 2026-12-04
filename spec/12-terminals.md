@@ -1,0 +1,66 @@
+# 12 — Terminals Across Platforms
+
+tmdu must look and behave the same everywhere (N-5). Terminals are where platforms really differ, so
+this document lists what tmdu needs, how it detects it, and what it falls back to. Decision: D-019.
+
+## 1. What tmdu needs
+| Feature | Used for | Fallback |
+|---------|----------|----------|
+| 24-bit color | Shaded style at full quality | 256 colors (§2) |
+| 256 colors | Shaded style, slightly banded | No color → box style |
+| Unicode `▀`, box drawing, `▏…█`, `…`, `■` | All styles | Required (all supported terminals and default fonts have them) |
+| Alternate screen, cursor movement | Explorer | Print mode only |
+| Mouse reporting (SGR) | Hover, click | Keyboard only (always works) |
+| Synchronized updates (mode 2026) | Flicker-free redraws | Ignored harmlessly where unsupported |
+
+## 2. Color depth detection (`--color-depth auto`)
+In order; the first rule that applies wins:
+1. `--color never`, or `NO_COLOR` set (and not `--color always`) → **none**.
+2. `--color auto` and output not a terminal → **none** (print mode then uses the box style).
+3. `COLORTERM` is `truecolor` or `24bit` → **24-bit**.
+4. `TERM` ends in `-direct`, or `TERM_PROGRAM` is `iTerm.app`, `WezTerm`, `ghostty`, `vscode`, or
+   `WT_SESSION` is set (Windows Terminal), or `TERM` is `xterm-kitty` or `alacritty` → **24-bit**.
+5. `TERM_PROGRAM` is `Apple_Terminal` → **256** (macOS Terminal.app has no 24-bit color).
+6. On Windows with virtual-terminal processing enabled (§5) → **24-bit** (the Windows 10 1809+
+   console supports it).
+7. `TERM` contains `256color` → **256**.
+8. Otherwise, on a terminal → **256** (nearly universal today); `TERM=dumb` → **none**.
+
+`--color-depth truecolor|256` overrides steps 3–8.
+
+## 3. Known terminals
+| Terminal | Platform | Depth | Notes |
+|----------|----------|-------|-------|
+| Windows Terminal | Windows | 24-bit | Full support, including mouse and synchronized updates |
+| Console host (conhost) | Windows | 24-bit | Windows 10 1809+; no synchronized updates |
+| Terminal.app | macOS | 256 | No 24-bit color; the shaded style is slightly banded, or users may prefer boxes |
+| iTerm2, WezTerm, Ghostty, kitty, Alacritty | macOS, Linux | 24-bit | Full support |
+| GNOME Terminal / VTE, Konsole, xterm | Linux | 24-bit | Full support (xterm: 24-bit since patch 331) |
+| tmux, screen | any | as configured | tmux passes 24-bit color with `Tc`/`RGB` set; detection reads its `TERM` |
+| VS Code, JetBrains terminals | any | 24-bit | Full support |
+| SSH sessions | any | the local terminal's | Over slow links, the box style sends far less data (spec 13 §2) |
+
+## 4. Unicode and width
+- All output is UTF-8.
+- Width follows `unicode-width` (spec 10 §8). East Asian ambiguous-width characters are treated as
+  narrow; tmdu's own drawing characters are all unambiguous in common fonts.
+- The default fonts of each platform (Cascadia Mono and Consolas on Windows, SF Mono and Menlo on
+  macOS, DejaVu Sans Mono and Ubuntu Mono on Linux) contain every character tmdu draws.
+
+## 5. Windows console specifics
+- At startup the explorer enables virtual-terminal processing (`ENABLE_VIRTUAL_TERMINAL_PROCESSING`)
+  through `crossterm`; if that fails (a very old console), tmdu falls back to print mode with no
+  color.
+- The output code page is set to UTF-8 (`SetConsoleOutputCP(65001)`) for the run and restored on
+  exit; the embedded manifest also declares UTF-8 as the active code page (spec 09 §10).
+- Input (keys, mouse, resize) comes from the console input API through `crossterm`, which works in
+  both Windows Terminal and conhost.
+
+## 6. Platform differences users can see
+These are the only intended differences; everything else must match (N-5).
+- **Colors:** Terminal.app shows 256 colors instead of 24-bit.
+- **Paths:** shown in each platform's form (`C:\Users\…` vs `/home/…`).
+- **Messages that only apply on one platform:** macOS Full Disk Access (spec 08 §3), Windows
+  elevation (spec 09 §5).
+- **What can be measured:** alternate data streams on Windows (spec 09 §3) and btrfs compression on
+  Linux (spec 07 §5) are not visible.

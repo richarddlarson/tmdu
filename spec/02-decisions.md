@@ -1,0 +1,423 @@
+# 02 — Decision Log
+
+One entry per decision, numbered `D-NNN`, newest at the bottom. Entries are never deleted. When a later
+decision overrides one, the earlier entry is marked **Superseded by D-xxx**.
+
+Status values: **Accepted** (the owner chose it, or it follows directly from the brief) ·
+**Proposed** (the assistant chose a sensible default; the owner may change it) · **Superseded by
+D-xxx**.
+
+Template:
+
+```
+## D-NNN — Title
+- Date: YYYY-MM-DD
+- Status: Accepted | Proposed | Superseded by D-xxx
+- Decision: what was decided
+- Why: the reasoning and the alternatives considered
+```
+
+---
+
+## Index
+
+<!-- index:start -->
+- [D-001](#d-001--project-name-location-and-version-control) Project name, location, and version control
+- [D-002](#d-002--the-spec-folder-is-the-source-of-truth) The spec folder is the source of truth
+- [D-003](#d-003--target-platforms-and-minimum-versions) Target platforms and minimum versions
+- [D-004](#d-004--rust-with-a-pinned-toolchain) Rust, with a pinned toolchain
+- [D-005](#d-005--public-github-repository-and-commit-identity) Public GitHub repository and commit identity
+- [D-006](#d-006--mit-license-and-permissive-dependencies-only) MIT license and permissive dependencies only
+- [D-007](#d-007--one-self-contained-executable-per-platform) One self-contained executable per platform
+- [D-008](#d-008--interactive-by-default-on-a-terminal-print-mode-otherwise) Interactive by default on a terminal; print mode otherwise
+- [D-009](#d-009--disk-usage-by-default-binary-units) Disk usage by default, binary units
+- [D-010](#d-010--strictly-read-only-and-offline) Strictly read-only and offline
+- [D-011](#d-011--scanner-architecture-parallel-workers-one-tree-owner) Scanner architecture: parallel workers, one tree owner
+- [D-012](#d-012--platform-backends-with-a-portable-oracle) Platform backends, with a portable oracle
+- [D-013](#d-013--compact-tree-in-arenas) Compact tree in arenas
+- [D-014](#d-014--links-mounts-and-special-filesystems) Links, mounts, and special filesystems
+- [D-015](#d-015--hard-links-counted-once-clones-counted-per-file) Hard links counted once; clones counted per file
+- [D-016](#d-016--shaded-style-cushion-treemap-in-half-block-pixels) Shaded style: cushion treemap in half-block pixels
+- [D-017](#d-017--box-style-box-drawing-treemap-with-title-rows) Box style: box-drawing treemap with title rows
+- [D-018](#d-018--bar-list-with-18-character-bars) Bar list with 1/8-character bars
+- [D-019](#d-019--color-depth-detection-and-fallbacks) Color depth detection and fallbacks
+- [D-020](#d-020--own-renderer-on-crossterm-no-tui-framework) Own renderer on crossterm, no TUI framework
+- [D-021](#d-021--progressive-scanning-in-the-explorer) Progressive scanning in the explorer
+- [D-022](#d-022--initial-dependency-set) Initial dependency set
+- [D-023](#d-023--release-build-profile) Release build profile
+- [D-024](#d-024--performance-targets-measured-not-assumed) Performance targets measured, not assumed
+- [D-025](#d-025--test-strategy) Test strategy
+- [D-026](#d-026--continuous-integration-on-all-six-targets) Continuous integration on all six targets
+- [D-027](#d-027--release-artifacts-and-install-routes) Release artifacts and install routes
+- [D-028](#d-028--supply-chain-and-repository-protection) Supply-chain and repository protection
+- [D-029](#d-029--versioning-and-releases) Versioning and releases
+- [D-030](#d-030--development-process) Development process
+- [D-031](#d-031--developer-tasks-in-cargo-xtask) Developer tasks in `cargo xtask`
+- [D-032](#d-032--text-safety-for-file-names) Text safety for file names
+- [D-033](#d-033--windows-backup-privilege-when-elevated) Windows: backup privilege when elevated
+- [D-034](#d-034--bootstrap-the-first-commit-goes-directly-to-main) Bootstrap: the first commit goes directly to `main`
+<!-- index:end -->
+
+---
+
+## D-001 — Project name, location, and version control
+- Date: 2026-12-04
+- Status: Accepted
+- Decision: The project and its command are named **tmdu** ("TreeMap Disk Usage"), all lowercase.
+  The files live in `~/dev/proj/tmdu`, a git repository with `main` as the default branch.
+- Why: The brief named the app "tdu". The owner then asked: "let's consider looking at all the
+  registries for the name "tdu" and seeing how clear it is for our usage. Also, how clear is the
+  slightly more specific name "tmdu" relative to tdu?" On 2026-12-04 both names were free on
+  crates.io, Homebrew (formulae and casks), Debian, Ubuntu, Arch and the AUR, Scoop's Main and
+  Extras buckets, winget, and nixpkgs. But "tdu" already names two small GitHub disk-usage tools:
+  `dse/tdu` (a text-mode disk usage visualizer, still active) and `josephpaul0/tdu` ("Top Disk
+  Usage", whose `tdu.exe` is in at least six community Scoop buckets). "tmdu" had no software of
+  note anywhere: only an unrelated university acronym and an unfinished, star-less "Time Machine +
+  ncdu" repository. The owner chose tmdu: a name that is clear in every registry and on GitHub, at
+  the cost of one more letter. Claiming the crates.io name early is part of R-012.
+
+## D-002 — The spec folder is the source of truth
+- Date: 2026-12-04
+- Status: Accepted
+- Decision: `/spec` holds every decision about look, feel, behavior, build, packaging, install,
+  performance, and process, complete enough to rebuild tmdu from it alone. The kick-off brief is
+  kept unedited in `00-provenance.md`. The rules for keeping it that way are in spec 04.
+- Why: The owner's way of working: the spec survives any loss of code and keeps decisions explicit.
+
+## D-003 — Target platforms and minimum versions
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: Six builds: Linux x86_64 and ARM64; macOS Apple Silicon and Intel (one universal
+  binary); Windows x64 and ARM64. Minimum versions:
+  - **Linux:** kernel 3.2 or later (Rust's own minimum), any distribution, any C library (the binary
+    is fully static). The fastest path needs kernel 4.11 (`statx`) and falls back on older kernels.
+  - **macOS:** 11 Big Sur or later.
+  - **Windows:** Windows 10 version 1809 or later, or Windows Server 2019 or later.
+- Why: These cover practically every machine still in use and match what the Rust toolchain
+  supports well. Windows 10 1809 is the first version whose console reliably supports 24-bit
+  color, mouse input, and UTF-8 output. Older systems would cost testing effort for very few users.
+
+## D-004 — Rust, with a pinned toolchain
+- Date: 2026-12-04
+- Status: Accepted (language); Proposed (version and edition)
+- Decision: tmdu is written in Rust, **edition 2024**, built with a stable toolchain pinned exactly
+  in `rust-toolchain.toml` (**1.100.1** at kick-off, with `rustfmt` and `clippy`). The pin moves
+  forward deliberately, in its own commit, after the gate (spec 04) passes on every platform.
+- Why: The owner chose Rust for speed. It also gives safe, data-race-free parallelism, a single
+  self-contained binary, first-class support for all six targets, and direct access to each OS's
+  native APIs. Go was the main alternative: equally portable, but with a garbage collector and less
+  control over memory layout. C, C++, and Zig can match Rust's speed but make safety and packaging
+  harder. Pinning the toolchain makes builds repeatable and keeps local and CI results identical.
+
+## D-005 — Public GitHub repository and commit identity
+- Date: 2026-12-04
+- Status: Accepted
+- Decision: The repository is public at `https://github.com/richarddlarson/tmdu`, remote `origin`,
+  branch `main`, from the first push. Commits use the owner's GitHub no-reply address
+  (`49679068+richarddlarson@users.noreply.github.com`), set in the repository's own git config, so
+  no personal email appears in public history.
+- Why: Owner's choice in the brief: free and open source on GitHub, with CI building the releases.
+
+## D-006 — MIT license and permissive dependencies only
+- Date: 2026-12-04
+- Status: Accepted
+- Decision: tmdu is MIT-licensed: "Copyright (c) 2026 The tmdu Contributors". Everything compiled
+  into tmdu must be under a permissive license from the allow-list in spec 15 §2, enforced in CI by
+  `cargo-deny`.
+- Why: Owner's choice in the brief. Permissive-only dependencies keep tmdu simple to reuse and to
+  package for any distribution.
+
+## D-007 — One self-contained executable per platform
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: Each build is one executable, `tmdu` (`tmdu.exe` on Windows), with nothing else needed at
+  run time. Linux builds target musl and are fully static; Windows builds link the C runtime
+  statically (`+crt-static`), so no Visual C++ redistributable is needed; macOS ships one universal
+  binary (Apple Silicon and Intel), linked only to the system libraries every Mac has.
+- Why: The brief asks for clean, easy installation everywhere. A single file installs by copying,
+  works on every Linux distribution regardless of its C library, and is simple to package.
+
+## D-008 — Interactive by default on a terminal; print mode otherwise
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: `tmdu [PATH]` opens the interactive explorer when both standard input and standard output
+  are terminals. `tmdu -p [PATH]` prints one picture and exits, and print mode is automatic when
+  output is redirected or piped. `--json` writes JSON instead (spec 11).
+- Why: The brief allows either; the explorer is the full experience and what people expect from a
+  WinDirStat-like tool, while print mode keeps tmdu scriptable and good over a plain pipe.
+
+## D-009 — Disk usage by default, binary units
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: Sizes are **disk usage** (space allocated on disk, which accounts for sparse files,
+  compression, and cluster rounding where the OS reports them) by default; `--apparent` switches to
+  apparent size (the file length). Sizes are shown in binary (IEC) units, `B`, `KiB`, `MiB`, `GiB`,
+  `TiB`, `PiB`, `EiB`, the same on every platform; `--si` switches to decimal units (`kB`, `MB`,
+  `GB`, …).
+- Why: Disk usage answers "what fills my disk", which is the purpose of the tool, and is what `du`
+  and WinDirStat report. One unit system on every OS keeps the experience the same (N-5); macOS
+  users who prefer Finder's decimal units have `--si`.
+
+## D-010 — Strictly read-only and offline
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: tmdu 1.x never creates, changes, deletes, renames, or opens a file for reading. It only
+  lists directories and reads metadata. It never makes a network connection: no telemetry, no update
+  check, no crash reporting. It has no configuration file in 1.0.
+- Why: A disk-usage tool is pointed at sensitive places, often with administrator rights. Read-only
+  and offline makes it safe to run anywhere and simple to audit. Opening files could also wake cloud
+  placeholders and download them (OneDrive, iCloud). Deleting files is a separate question (Q4).
+
+## D-011 — Scanner architecture: parallel workers, one tree owner
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: A pool of worker threads lists directories in parallel, with per-thread work-stealing
+  queues (`crossbeam-deque`). A worker that finds a subdirectory gives it an id from a shared atomic
+  counter and queues it at once. Workers send one compact record per finished directory over a
+  channel to a single **tree owner** (the explorer's event loop, or the main thread in print mode),
+  which merges records into the tree and updates ancestors' totals. There are no locks on the tree.
+  Details in spec 05 §4.
+- Why: Listing directories is the expensive part, and it parallelizes almost perfectly. Giving out
+  ids with an atomic counter lets workers queue subdirectories without waiting on the tree owner.
+  A single owner keeps the tree simple and lock-free and makes progressive display (D-021) natural.
+
+## D-012 — Platform backends, with a portable oracle
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: The scanner has one **portable backend** built only on Rust's `std::fs`, and one **fast
+  backend per platform** (Linux, macOS, Windows) using the native APIs in spec 07–09. The fast
+  backend is the default on its platform. The portable backend is the fallback (`--backend
+  portable`) and the correctness **oracle**: CI checks that each fast backend produces exactly the
+  same tree on the same test folders (spec 18).
+- Why: The brief asks for every platform-specific performance trick. Native APIs are where those
+  tricks live, but they are also where bugs hide; a simple, obviously correct reference catches any
+  difference.
+
+## D-013 — Compact tree in arenas
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: The tree is stored in flat arrays indexed by `u32`: one array of fixed-size nodes, one
+  byte arena holding all names, and one array of children lists sorted by size. No per-node heap
+  allocation. Names keep the platform's raw form (bytes on Linux and macOS, UTF-16-derived WTF-8 on
+  Windows) and are converted for display only. Details in spec 05 §3.
+- Why: Memory and cache locality matter at tens of millions of entries (N-2). `u32` indices allow
+  4 billion entries, far beyond any real filesystem tree a terminal can show.
+
+## D-014 — Links, mounts, and special filesystems
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: tmdu never follows symbolic links, junctions, or other reparse points, and counts a link
+  as the link itself. It does cross into other mounted filesystems by default, except:
+  - **virtual filesystems** (for example procfs, sysfs, devtmpfs, cgroup, devfs), always skipped;
+  - **image-backed mounts** whose backing file is already counted elsewhere (Linux squashfs, such as
+    snaps, and overlay mounts, such as container roots), skipped unless `--all-mounts`;
+  - **network filesystems** (NFS, SMB/CIFS, SSHFS, AFP, WebDAV), skipped unless `--network`.
+  `-x` / `--one-file-system` stays on the starting filesystem. "Same filesystem" means the same
+  mount, not the same device number, so btrfs subvolumes and APFS volume groups behave as people
+  expect (spec 06 §4, 07, 08). Skipped mount points appear in the tree as empty, flagged folders so
+  the user can see what was left out.
+- Why: Following links risks loops and double counting. Virtual and image-backed filesystems would
+  show phantom or double-counted space when scanning `/`. Network shares can be huge and slow; the
+  user should opt in.
+
+## D-015 — Hard links counted once; clones counted per file
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: A file with more than one hard link is counted once per scan, at the first place the
+  scan meets it, identified by (device, inode) on Linux and macOS and by (volume, file id) on
+  Windows. Files that share blocks without being the same file (APFS clones, btrfs and XFS reflinks,
+  ReFS block clones, snapshots) are counted in full for each file, as `du` does; spec 06 §3
+  documents this limitation.
+- Why: Hard links are one file, and counting them twice (for example in Windows' `WinSxS` folder)
+  would badly overstate usage. Exact shared-block accounting needs filesystem-specific and often
+  privileged queries; it is R-022.
+
+## D-016 — Shaded style: cushion treemap in half-block pixels
+- Date: 2026-12-04
+- Status: Accepted
+- Decision: The shaded style draws a squarified treemap in a pixel grid twice as tall as the text
+  area, encodes each pair of vertical pixels as one `▀` cell (foreground = upper pixel, background =
+  lower pixel), and shades every tile as a cushion (van Wijk and van de Wetering), with tone mapping,
+  1-pixel seams on larger tiles, and a darker border around top-level tiles. Exact formulas,
+  parameters, palette, and label rules are in spec 10.
+- Why: Owner-approved look. Half-blocks double the vertical resolution and make pixels nearly
+  square, so the layout keeps true proportions. Cushions show nesting without spending scarce pixels
+  on borders. Tone mapping keeps large tiles colorful, and seams separate same-colored neighbors at
+  terminal resolution.
+
+## D-017 — Box style: box-drawing treemap with title rows
+- Date: 2026-12-04
+- Status: Accepted
+- Decision: The box style lays the treemap out on the character grid in half-cell units and draws
+  it with box-drawing lines that join correctly at every junction. A box that is subdivided puts its
+  title on its first inner row, over its children's top border, so nesting costs one row per level.
+  Items too small to show are gathered into one "+N more" box. Nesting depth 1 to 6 is chosen by
+  the user. The selected item gets a colored frame and a tint. Spec 10 §5.
+- Why: Owner-approved ("looks very clean"). It needs no color, so it works in any terminal and in
+  plain text; it is also far lighter to draw over slow connections.
+
+## D-018 — Bar list with 1/8-character bars
+- Date: 2026-12-04
+- Status: Accepted
+- Decision: Under the map, a ranked list shows each item's color swatch, name, size, percent of the
+  current folder, a bar drawn with `▏▎▍▌▋▊▉█` (1/8-character precision), and the file count of
+  folders. Spec 10 §6.
+- Why: Owner-approved. The list names every item, including those too small to label on the map,
+  and its colors connect it to the map.
+
+## D-019 — Color depth detection and fallbacks
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: tmdu detects 24-bit color support and falls back to the 256-color palette, then to no
+  color. With no color, the box style is used. `NO_COLOR` is honored. `--color auto|always|never` and
+  `--color-depth auto|truecolor|256` override detection. Rules in spec 12 §2.
+- Why: Terminals differ (macOS Terminal.app has no 24-bit color), and the same command must give
+  the best picture each terminal can show (N-5).
+
+## D-020 — Own renderer on crossterm, no TUI framework
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: tmdu draws into its own grid of cells (character, foreground, background, bold) and
+  writes only the rows that changed, inside synchronized-update markers. `crossterm` provides raw
+  mode, the alternate screen, input events (keys, mouse, resize), and Windows console support. No
+  TUI framework (such as ratatui) is used.
+- Why: The treemap is a custom pixel picture, not a layout of widgets; a framework would add
+  dependencies and indirection without helping. `crossterm` is the most widely used portable
+  terminal layer and handles the Windows console differences.
+
+## D-021 — Progressive scanning in the explorer
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: The explorer opens before the scan finishes and redraws as results arrive (at most 20
+  times a second). The header shows progress (entries, bytes, elapsed time, rate). Folders still
+  being scanned are marked, and their totals grow live. The user can navigate while the scan runs.
+  Spec 11 §4.
+- Why: A cold scan of a large disk can take many seconds, especially on encrypted or network
+  filesystems where the scan waits on I/O. Showing results at once makes the wait useful.
+
+## D-022 — Initial dependency set
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: The dependencies allowed at the start are listed in spec 05 §6, each with its purpose
+  and license. Adding any other dependency is a decision recorded here, with the license checked
+  (spec 15).
+- Why: Lean (N-8). Every dependency is code to trust, update, and audit.
+
+## D-023 — Release build profile
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: Release builds use `opt-level = 3`, `lto = "fat"`, `codegen-units = 1`,
+  `panic = "abort"` (with a panic hook that restores the terminal first), `strip = "symbols"`, and
+  no CPU-specific tuning (`target-cpu` stays the default). Build-machine paths are removed from the
+  binary. A faster global allocator (`mimalloc`) is adopted only if the benchmarks in spec 13 show a
+  gain on that platform, which is most likely on musl. Profile-guided optimization is R-015.
+- Why: Whole-program optimization helps a tight scanning loop; panic-abort shrinks the binary.
+  Scanning is limited by system calls, not CPU features, so CPU tuning would cost compatibility for
+  nothing. musl's default allocator is known to be slow under many threads.
+
+## D-024 — Performance targets measured, not assumed
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: Performance claims are backed by the benchmark method in spec 13: deterministic
+  synthetic corpora, warm-cache and cold-cache runs, a "floor" benchmark (a bare parallel walk with
+  the same backend) to measure tmdu's overhead, and comparison with `du` and well-known tools. Every
+  optimization that adds complexity must show a measured gain on at least one platform.
+- Why: The brief asks for every performance trick; measurement keeps the ones that work and drops
+  the ones that only add code.
+
+## D-025 — Test strategy
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: Unit tests, snapshot tests of rendered output (`insta`), property tests of the layout
+  (`proptest`), scanner integration tests on real temporary folders on all six CI runners, and
+  oracle-equivalence tests (D-012). Spec 18.
+- Why: Rendering is easiest to check by its output; scanning is easiest to get subtly wrong per
+  platform, so it is tested on each platform against a reference.
+
+## D-026 — Continuous integration on all six targets
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: Every pull request runs: format check, Clippy with warnings as errors, `cargo-deny`, and
+  the test suite on native GitHub runners for Linux x86_64 and ARM64, macOS Apple Silicon and Intel,
+  and Windows x64 and ARM64. Workflows are in spec 16 §5.
+- Why: The parity requirement (N-5) and per-OS fast paths can only be trusted if every target is
+  tested on real hardware of its kind.
+
+## D-027 — Release artifacts and install routes
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: Each release attaches archives for all six builds, `.deb` and `.rpm` packages for Linux,
+  install scripts for macOS/Linux (`install.sh`) and Windows (`install.ps1`) that verify checksums and
+  need no administrator rights, shell completions, a man page, checksums, build-provenance
+  attestations, and an SBOM. Package-manager channels follow in this order: Homebrew tap (macOS and
+  Linux), Scoop and winget (Windows), crates.io. Spec 16.
+- Why: The brief asks for clean, easy installation on each OS. Each route here is the one users of
+  that OS reach for first, and none needs administrator rights.
+
+## D-028 — Supply-chain and repository protection
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: `Cargo.lock` is committed and every build uses `--locked`. `cargo-deny` checks licenses,
+  security advisories (RustSec), banned crates, and that every crate comes from crates.io. Actions are
+  pinned to full commit SHAs. Dependabot updates Cargo and Actions weekly. CodeQL, secret scanning
+  with push protection, private vulnerability reporting, and OpenSSF Scorecard are on. Rulesets
+  protect `main` and the `v*` tags. Details in spec 04 §Repository protection and spec 17.
+- Why: The brief asks tmdu to do "all the right things to make it secure". These are the current
+  well-established practices for an open-source Rust project on GitHub, and they cost little to keep.
+
+## D-029 — Versioning and releases
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: Semantic Versioning. `0.x` releases are marked as pre-releases. A release starts when
+  the owner pushes a tag `vX.Y.Z` that must equal the version in `Cargo.toml`. CI builds everything
+  and creates a **draft** GitHub Release; the owner reviews and publishes it. `CHANGELOG.md` is
+  updated in the release's pull request.
+- Why: Predictable versions for package managers, and a person always checks a release before
+  anyone can download it.
+
+## D-030 — Development process
+- Date: 2026-12-04
+- Status: Accepted
+- Decision: Spec discipline, one branch and one pull request per working session, merge commits,
+  pushes and merges only when the owner asks, a background agent for CI waits, and a commit gate
+  that must pass before every commit. Spec 04.
+- Why: The owner's established way of working; it keeps `main` always releasable and every decision
+  traceable.
+
+## D-031 — Developer tasks in `cargo xtask`
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: Tasks beyond plain `cargo` commands (the full gate, generating benchmark corpora,
+  running benchmarks, packaging, generating completions, the man page, and the third-party notices)
+  are subcommands of an `xtask` binary in the workspace, written in Rust, so they run identically on
+  every OS. There are no shell scripts in the build, apart from the two user-facing install scripts.
+- Why: Shell scripts differ between Linux, macOS, and Windows; Rust code doesn't. `xtask` is the
+  common Rust convention.
+
+## D-032 — Text safety for file names
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: Every file name is sanitized before it reaches the terminal: control characters, escape
+  sequences, and Unicode bidirectional controls are shown as `?`, and names that are not valid
+  Unicode are shown with `?` in place of the invalid parts. Spec 10 §8.
+- Why: File names are untrusted input. A crafted name could otherwise move the cursor, change
+  colors, reorder text on screen, or, in some terminals, send input back.
+
+## D-033 — Windows: backup privilege when elevated
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: When tmdu runs elevated on Windows, it enables `SeBackupPrivilege` and opens directories
+  with backup semantics, so it can list folders whose permissions would otherwise block an
+  administrator. It never asks for elevation itself. Reading the NTFS master file table directly is
+  a later, optional fast path (R-013).
+- Why: Administrators scanning a whole drive expect a complete answer, as other Windows disk tools
+  give. Requesting elevation automatically would be surprising for a command-line tool.
+
+## D-034 — Bootstrap: the first commit goes directly to `main`
+- Date: 2026-12-04
+- Status: Accepted
+- Decision: The first commit (this spec, the repository files, and the assistant's project setup) is
+  made directly on `main` before the repository exists on GitHub, and is pushed when the repository
+  is created (R-001). Every later change follows the pull-request process in spec 04.
+- Why: A new repository needs a first commit on its default branch before branch protection and
+  pull requests can exist.

@@ -1,0 +1,109 @@
+# 09 — Windows: Fast Path and Filesystems
+
+How the Windows backend (`scan/windows.rs`) produces the result defined in spec 06. Techniques marked
+**[measure]** are kept only if benchmarks show a gain (D-024).
+
+## 1. One call lists names and sizes together
+- Windows can return each entry's sizes and attributes **in the directory listing itself**, so the
+  fast backend never opens or queries individual files.
+- Open each directory once with `CreateFileW` on its extended-length path (`\\?\C:\…`, or
+  `\\?\UNC\server\share\…`), access `FILE_LIST_DIRECTORY | SYNCHRONIZE`, share mode read, write,
+  and delete (so tmdu never blocks other programs), and flags `FILE_FLAG_BACKUP_SEMANTICS |
+  FILE_FLAG_OPEN_REPARSE_POINT` (the second makes a directory that turned into a link open as the
+  link, not its target).
+- List it with `GetFileInformationByHandleEx` and the **`FileIdExtdDirectoryRestartInfo`** /
+  **`FileIdExtdDirectoryInfo`** classes into a large reusable per-thread buffer (256 KiB,
+  **[measure]** 64 KiB to 1 MiB). Each `FILE_ID_EXTD_DIR_INFO` entry has the name, attributes,
+  `EndOfFile` (apparent size), `AllocationSize` (disk usage, already accounting for NTFS compression,
+  sparse files, and data stored inside the MFT record), the reparse tag, and the 128-bit file id.
+- **Fallbacks**, chosen once per volume: `FileIdBothDirectoryInfo` (64-bit file ids) where the
+  extended class is not supported, then `FindFirstFileExW` with `FindExInfoBasic` (skips the 8.3
+  short-name lookup) and `FIND_FIRST_EX_LARGE_FETCH`.
+- Extended-length paths avoid the 260-character `MAX_PATH` limit and the cost of Win32 path
+  normalization. Paths are shown without the `\\?\` prefix.
+- **Later [measure]:** opening subdirectories relative to the parent's handle (`NtCreateFile` with
+  a root directory) instead of by full path, the Windows equivalent of `openat`.
+
+## 2. Reparse points: which are links
+- An entry with `FILE_ATTRIBUTE_REPARSE_POINT` is treated as a **link** (kind `symlink`, never
+  followed) only if its reparse tag is a **name surrogate** (`IsReparseTagNameSurrogate`): symbolic
+  links, junctions, and volume mount points. Volume mount points are therefore never entered; each
+  volume is scanned on its own.
+- Reparse points that are **not** name surrogates are ordinary files or folders with special storage,
+  and are counted normally: cloud files (`IO_REPARSE_TAG_CLOUD_*`, OneDrive), Data Deduplication
+  (`IO_REPARSE_TAG_DEDUP`), Windows Overlay Filter compression (`IO_REPARSE_TAG_WOF`, used by
+  CompactOS), and app execution aliases are reported as what they are.
+
+## 3. Sizes and their quirks
+- `AllocationSize` is the space NTFS has allocated for the file's main data stream. Tiny files whose
+  data fits inside the MFT record show 0, which is correct: they use no extra clusters.
+- **Alternate data streams** (for example `Zone.Identifier` on downloads) are not included: listing
+  them needs a call per file. They are usually tiny; this is documented in the help text.
+- NTFS updates the sizes in directory entries lazily: for a file with several hard links, only the
+  entry the file was last changed through is current, and a file being written may show its old size
+  until it is closed. The oracle (§6) reads the file's own record and may differ in those cases;
+  the oracle tests create their fixtures before scanning so they are unaffected.
+- **[measure]** What the listing reports for WOF-compressed (CompactOS) files compared with the
+  oracle, and document it here.
+
+## 4. Hard links
+- The listing has no link count, so on volumes that support hard links (`FILE_SUPPORTS_HARD_LINKS`
+  from `GetVolumeInformationByHandleW`) every file's id goes into the dedupe set (spec 05 §4). NTFS
+  file ids are 64-bit and used as they are; ReFS 128-bit ids are folded to 64 bits with a strong
+  hash. The set costs about 12 bytes per file (spec 13 §2).
+- This matters on system drives: `C:\Windows\WinSxS` hard-links many gigabytes into
+  `C:\Windows\System32`, and counting both would badly overstate usage.
+- FAT, FAT32, and exFAT have no hard links, so the set is not used there.
+
+## 5. Privileges and protected places
+- **Elevated runs (D-033):** if the process token is elevated, enable `SeBackupPrivilege` with
+  `AdjustTokenPrivileges`. Together with `FILE_FLAG_BACKUP_SEMANTICS`, this lets tmdu list folders
+  whose permissions exclude administrators (such as `System Volume Information`). tmdu never asks for
+  elevation itself.
+- `pagefile.sys`, `hiberfil.sys`, and `swapfile.sys` are locked, but directory listings still
+  report their sizes, so they are shown correctly.
+- `$Recycle.Bin` contents are listed under their per-user folder names.
+- **Cloud files:** OneDrive placeholders (`FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS`,
+  `FILE_ATTRIBUTE_RECALL_ON_OPEN`, `FILE_ATTRIBUTE_OFFLINE`) are flagged `cloud placeholder`. Listing a
+  folder never hydrates its files, and tmdu never opens them, so nothing is downloaded.
+
+## 6. The oracle on Windows
+The portable backend (spec 06 §7) uses `std::fs::read_dir` and `symlink_metadata`, and for disk
+usage and identity opens each file with access `FILE_READ_ATTRIBUTES` only (plus
+`FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS`), which reads no data and doesn't hydrate
+cloud files, then queries `FileStandardInfo` (`AllocationSize`, `EndOfFile`, `NumberOfLinks`) and
+`FileIdInfo`.
+
+## 7. Filesystem notes
+| Filesystem | Notes |
+|------------|-------|
+| **NTFS** | All of the above. Compressed and sparse files show their real allocation. |
+| **ReFS** (including Dev Drive) | 128-bit file ids (`FileIdExtdDirectoryInfo` is required). Block cloning shares blocks between files; each counts in full (spec 06 §3). |
+| **exFAT, FAT32** | No file ids or hard links; allocation is rounded to the cluster size by the filesystem. Uses the `FindFirstFileExW` fallback if needed. |
+| **Network drives and UNC paths** | The starting path may be a network share; it is scanned like any volume, with more threads **[measure]**. |
+
+## 8. Concurrency
+- Default threads: logical CPUs, capped at 32. Directory listing on NTFS scales with threads on
+  SSDs; **[measure]** the best default for NTFS and for network shares.
+
+## 9. Later: reading the NTFS master file table (R-013)
+The fastest Windows disk tools read the NTFS **master file table** (`$MFT`) directly instead of
+listing directories: one long sequential read gives every file's name, parent, sizes, and links.
+When tmdu runs elevated and scans a whole local NTFS volume (or a large part of one), it could:
+1. open the volume (`\\.\C:`), read `FSCTL_GET_NTFS_VOLUME_DATA`, and find the `$MFT`'s extents
+   with `FSCTL_GET_RETRIEVAL_POINTERS`;
+2. read the MFT in large sequential chunks, apply each record's update-sequence fixups, and skip
+   records not in use;
+3. parse `$FILE_NAME` (parent reference and name; skip DOS-only 8.3 names), unnamed `$DATA` (resident
+   or allocated and real sizes), `$ATTRIBUTE_LIST` (records spread over extension records), and
+   `$REPARSE_POINT`; several `$FILE_NAME`s are hard links of one file;
+4. rebuild the tree from parent references and run the normal merge.
+It must produce the same tree as the oracle on the test fixtures and fall back to the normal backend
+on any inconsistency. It is a large, separate piece of work, done only after 1.0.
+
+## 10. Build
+- Targets `x86_64-pc-windows-msvc` and `aarch64-pc-windows-msvc`, with the C runtime linked
+  statically (`-C target-feature=+crt-static`, D-007).
+- An application manifest is embedded through the linker (`/MANIFEST:EMBED /MANIFESTINPUT:…`, no
+  extra crate), declaring `longPathAware`, the UTF-8 active code page, and Windows 10 compatibility.
+- Console handling (UTF-8 output, virtual-terminal sequences, mouse input) is in spec 12 §5.

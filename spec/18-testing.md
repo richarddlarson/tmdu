@@ -1,0 +1,73 @@
+# 18 — Testing
+
+Decisions: D-012 (oracle), D-025 (strategy), D-026 (CI). Every test runs in CI on all six runners
+unless marked otherwise, and locally with `cargo test`.
+
+## 1. Unit tests
+Next to the code they test (`#[cfg(test)]`):
+- `render/text.rs`: sanitizing (every control and bidi character, invalid UTF-8 and WTF-8), width of
+  wide and combining characters, truncation at grapheme boundaries, size formatting at every unit
+  boundary in both unit systems.
+- `render/squarify.rs`: known layouts for small inputs; edge cases (one item, equal sizes, zero-size
+  rectangle).
+- `render/shaded.rs`: shading of a single tile matches reference values; seams; half-block encoding;
+  label placement rules (fits, doesn't fit, size never truncated).
+- `render/boxes.rs`: the junction table for all 16 combinations; nesting and "+N more"; ownership.
+- `render/list.rs`: bars at every eighth; column narrowing.
+- `render/palette.rs` and `term/caps.rs`: 256-color quantization; every detection rule of spec 12 §2.
+- `scan/tree.rs`: merging out of order within the ordering guarantee, totals, completion, sorting
+  ties, saturating sums.
+- Platform parsers: `getattrlistbulk` buffers and `FILE_ID_EXTD_DIR_INFO` buffers (captured from
+  real calls, plus hand-made malformed ones) parse correctly or fail safely.
+
+## 2. Property tests (`proptest`)
+- Squarify: total area preserved within rounding; no overlaps; exact cover; deterministic.
+- Shaded canvas: every pixel assigned; each top-level item's pixel count is proportional to its
+  size within one pixel per edge.
+- Text: sanitized output never contains a control or bidi character; truncated width never exceeds
+  the limit.
+
+## 3. Scanner fixture tests (`tests/scan_*.rs`)
+Real folders built in a temporary directory on each runner:
+- nested folders, empty folders, zero-byte and large sparse files;
+- hard links (several per file, across folders), symlinks to files and folders, a symlink loop,
+  Windows junctions and directory symlinks (where the runner allows creating them);
+- unreadable folders (Unix permissions; Windows ACLs);
+- Unicode names (CJK, emoji, combining marks), names with control characters, and invalid names
+  (non-UTF-8 bytes on Linux; unpaired surrogates on Windows);
+- a 2,000-deep chain and a path longer than 4,096 bytes (Linux, macOS) or 32,000 characters
+  (Windows), built with relative operations;
+- a folder with 100,000 entries;
+- **Linux, privileged** (CI only, with `sudo`): a tmpfs mount (normal class, `-x` boundary), a
+  squashfs or overlay mount (image class), and a proc mount (virtual class).
+Each test checks the full tree against expected values: names, kinds, both sizes (where predictable
+on that filesystem), counts, flags, and totals.
+
+## 4. Oracle equivalence (D-012)
+For every fixture of §3 and for the `realistic` corpus at 100,000 entries: scan with the fast backend
+and with the portable backend, sort both, and compare node by node (spec 06 §7). Any difference fails
+with a readable diff of the first mismatches. On Linux and macOS, the disk-usage total of the scan
+root is also compared with `du -sk` (both count hard links once).
+
+## 5. Rendering snapshots (`insta`)
+- Print mode on fixed synthetic trees (built in memory, no filesystem) at several sizes (40 × 12,
+  80 × 24, 120 × 40, 200 × 60), in every style, color depth (24-bit, 256, none), color mode, and size
+  unit. Snapshots store the exact text, with escape sequences made visible.
+- Explorer frames from `view::compose` after scripted key and mouse sequences: selection, drilling in
+  and back, style switch, depth changes, views, help overlay, hover, small terminals, and a partial
+  tree during scanning.
+- JSON output for the same trees, including invalid names.
+- Snapshot changes are reviewed like code (`cargo insta review`), never accepted blindly.
+
+## 6. Fuzzing (not in the per-PR CI)
+`cargo fuzz` targets for the sanitizer, the platform buffer parsers, and the layout, run by the
+weekly `bench` workflow for a few minutes each and locally before releases.
+
+## 7. Smoke and end-to-end tests
+- CI builds the release binary on every runner and runs it: `--version`, `--help`, print mode on a
+  fixture with and without color, JSON mode, and the explorer in a pseudo-terminal (Linux and macOS)
+  with scripted keys, checking it exits cleanly and restores the terminal.
+- The release workflow repeats the smoke test on every artifact on its own runner kind (spec 16 §5).
+
+## 8. Benchmarks
+Covered by spec 13: performance regressions are reported, not gated, apart from memory and size.

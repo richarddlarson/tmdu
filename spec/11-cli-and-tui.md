@@ -1,0 +1,174 @@
+# 11 — Command Line, Print Mode, and the Explorer
+
+The same on every platform (N-5). Decisions: D-008 (modes), D-009 (sizes), D-021 (progressive
+scanning). Rendering details are in spec 10.
+
+## 1. Command line
+
+```
+tmdu [OPTIONS] [PATH]
+
+  PATH                        folder to scan (default: the current folder)
+
+Mode
+  -p, --print                 print one picture and exit (automatic when output is not a terminal)
+      --json [FILE]           write the scan as JSON to FILE, or to standard output if FILE is - or omitted
+      --json-depth <N>        in JSON, leave out children below depth N (totals are kept)
+
+Display
+  -s, --style <STYLE>         auto | shaded | boxes | list            [default: auto]
+  -c, --color-by <MODE>       top | ext                               [default: top]
+      --color <WHEN>          auto | always | never                   [default: auto]
+      --color-depth <DEPTH>   auto | truecolor | 256                  [default: auto]
+      --box-depth <N>         nesting levels in the box style, 1–6    [default: 1]
+  -d, --depth <N>             nesting levels drawn in the shaded style [default: all]
+      --si                    decimal units (kB, MB, GB) instead of KiB, MiB, GiB
+  -W, --width <COLS>          print mode: width            [default: terminal width, or 100]
+  -H, --height <ROWS>         print mode: map height       [default: fits the terminal, or 24]
+  -n, --top <N>               print mode: rows in the list [default: 12]
+
+Scanning
+      --apparent              apparent sizes instead of disk usage
+  -x, --one-file-system       stay on the starting filesystem
+      --network               also scan network filesystems met below PATH
+      --all-mounts            also scan image-backed mounts (squashfs, overlay)
+  -j, --threads <N>           worker threads               [default: logical CPUs, at most 32]
+      --backend <BACKEND>     auto | portable              [default: auto]
+
+Other
+      --credits               show third-party licenses and exit
+  -h, --help                  show help (--help shows more than -h)
+  -V, --version               show the version, target, and backend
+```
+
+- `--style auto` means shaded with color, boxes without color.
+- `--json` and `--print` together are an error; `--json` implies no explorer.
+- Environment: `NO_COLOR` (any non-empty value) acts as `--color never` unless `--color always` is
+  given; `COLORTERM`, `TERM`, and the others in spec 12 §2 inform `--color-depth auto`.
+- The long help explains disk usage vs. apparent size, hard links, clones and shared blocks, mount
+  handling, and the platform notes users ask about (macOS Full Disk Access, Windows elevation).
+
+## 2. Choosing the mode
+1. `--json` → JSON mode (§6).
+2. `--print`, or standard output is not a terminal, or standard input is not a terminal → print mode.
+3. Otherwise → the explorer.
+
+## 3. Print mode
+- While scanning, if standard error is a terminal, a one-line progress indicator is written there
+  (`scanning… 123,456 entries  <recent path>`), refreshed 10 times a second, and erased at the end.
+- Output, top to bottom:
+  1. **Header** (bold): `<path>  ·  <size>  ·  <files> files  ·  <dirs> dirs  ·  <seconds>s`, plus
+     `  ·  <n> unreadable` and `  ·  <n> mounts skipped` when non-zero.
+  2. **Map** in the chosen style, unless `--style list`. Height: `-H`, otherwise
+     `max(8, min(terminal rows − list rows − 4, ⌊width × 0.42⌋))` on a terminal, or 24 when not.
+  3. **List** of the top `-n` items (spec 10 §6), or in extension mode the top extensions with their
+     file counts.
+  4. `  … <n> more items (<size>)` (or `extensions`) in gray, when the list was cut.
+- Width: `-W`, otherwise the terminal width, or 100 when not a terminal.
+- When the output is piped, the picture is written once with no cursor movement, so it can be saved
+  or pasted. A closed pipe (for example `| head`) ends tmdu quietly with exit code 0.
+
+## 4. The explorer
+
+### Layout (top to bottom)
+| Row(s) | Content |
+|--------|---------|
+| 1 | **Header** (background `(35, 38, 52)`, bold): the current path on the left (shortened from the left with `…` if needed); on the right, while scanning, `scanning… <entries> · <size> · <elapsed>s · <rate>/s`, and after, `<size> · <files> files`. |
+| map rows | The map (shaded or boxes). |
+| 1, optional | Extension legend (extension mode, shaded style). |
+| list rows | The bar list, scrolled to keep the selection visible. |
+| 1 | **Status line** (background `(35, 38, 52)`): the hovered tile's path, else the selected item's: `<relative path>  <size>  <percent>%  <files> files  <dirs> dirs`, plus flags; or a short message. |
+| 1 | **Key hints** in gray: `↑↓ select  ⏎/→ open  ⌫/← back  s style:<style>  c color:<mode>  v view:<view>  ? help  q quit` (`+/- depth:<n>` replaces the color hint in the box style), cut to the width. |
+
+- **Views** (`v` or Tab cycles): *map + list* (list rows = `min(items, max(4, body ÷ 3))`, the map
+  takes the rest), *map only*, *list only*.
+- A terminal smaller than 30 × 8 shows only "terminal too small".
+- If the current folder is empty or has size 0, the map area says `(empty)`.
+
+### Keys
+| Key | Action |
+|-----|--------|
+| `↑` `k` / `↓` `j` | Previous / next item |
+| `PgUp` / `PgDn` | Up / down by a page of list rows |
+| `Home` `g` / `End` `G` | First / last item |
+| `Enter` `→` `l` | Open the selected folder |
+| `Backspace` `←` `h` `u` | Back to the parent folder, with the previous selection restored |
+| `s` | Switch style: shaded ⇄ boxes (switching to boxes sets the color mode to top-level) |
+| `+` `=` / `-` `_` | Box style: more / fewer nesting levels (1–6) |
+| `c` | Shaded style: color by top-level item ⇄ by extension (in the box style: a message to press `s`) |
+| `a` | Disk usage ⇄ apparent size (both are always recorded, so no rescan) |
+| `v` `Tab` | Cycle views |
+| `?` | Help overlay listing keys and mouse actions; any key closes it |
+| `q` `Esc` `Ctrl-C` | Quit (also cancels a running scan) |
+
+Opening a file, an empty folder, or an unreadable folder shows a message instead ("not a folder",
+"empty folder", "unreadable folder"). Going back from the scan root shows "at the starting folder".
+
+### Mouse
+| Action | Result |
+|--------|--------|
+| Move over the map | The status line shows the deepest item under the pointer |
+| Click a tile or list row | Select its top-level item |
+| Double-click (two clicks on the same item within 400 ms) | Open it |
+| Right-click | Back |
+| Wheel | Previous / next item |
+
+A click on a "+N more" or rest tile, or on a box outline, does nothing.
+
+### Progressive scanning (D-021)
+- The explorer appears as soon as the terminal is set up, before any results, and redraws at most
+  20 times a second while records arrive.
+- Folders still being scanned show `scanning…` in the list's count column, and their sizes grow
+  live. The selection follows the selected item (not the row number) as the order changes.
+- Navigation works throughout. When the scan finishes, the header switches to totals.
+
+### Behavior details
+- Layouts are cached per (folder, size, style, mode, depth) and rebuilt only when one of those changes
+  or the folder's data changes; selection and hover only re-encode the cells.
+- Resizing redraws at the new size at once.
+- The terminal is always restored (raw mode off, main screen, cursor and mouse reporting reset) on
+  exit, on Ctrl-C, and on panic.
+
+## 5. Help text
+`tmdu --help` and the `?` overlay use the same key and mouse tables as above. Man page and shell
+completions (bash, zsh, fish, PowerShell, elvish) are generated from the clap definitions by `cargo
+xtask` and shipped in the release archives and packages (spec 16).
+
+## 6. JSON output
+Written by a small streaming writer (no `serde`), UTF-8, one object:
+
+```json
+{
+  "tmdu": "0.1.0",
+  "root": "/home/alex",
+  "started": "2026-12-04T10:15:00Z",
+  "duration_ms": 1234,
+  "backend": "linux",
+  "totals": { "entries": 5902, "files": 5866, "dirs": 36, "errors": 0, "mounts_skipped": 0 },
+  "tree": {
+    "name": "alex", "kind": "dir", "disk": 131072, "apparent": 130000,
+    "files": 5866, "dirs": 36, "flags": [],
+    "children": [
+      { "name": "notes.md", "kind": "file", "disk": 12288, "apparent": 12000 }
+    ]
+  }
+}
+```
+
+- `kind` is `dir`, `file`, `symlink`, or `other`. `flags` (omitted when empty) uses the flag names
+  of spec 06: `unreadable`, `privacy`, `hard link`, `cloud placeholder`, `virtual`, `image`,
+  `network`, `other filesystem`, `duplicate view`.
+- Children are ordered by the active size (disk usage, or apparent with `--apparent`), descending,
+  ties by name.
+- A name that is not valid Unicode is written with `?` replacements in `name` plus `name_raw`: an
+  array of its bytes (Linux, macOS) or UTF-16 code units (Windows), so nothing is lost.
+- `started` is UTC in RFC 3339, formatted without a date library.
+
+## 7. Exit codes and errors
+| Code | Meaning |
+|------|---------|
+| 0 | Success, including scans with unreadable entries (they are reported, not failures) |
+| 2 | Usage error, or the starting path can't be read or isn't a folder |
+| 130 | Interrupted (Ctrl-C) in print or JSON mode |
+
+Errors go to standard error as `tmdu: <message>`, with the path, in plain language.
