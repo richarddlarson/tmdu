@@ -67,9 +67,10 @@ Set on GitHub (Settings → Rules, Code security, Actions), not in files, once C
   no one may bypass).
 - **Dependabot** alerts and security updates are on, with weekly grouped version updates for Cargo
   and the pinned Actions. Every Dependabot PR goes through the same gate, including `cargo deny`.
-- **Code scanning:** CodeQL default setup (Rust and the Actions workflows). GitHub offers a language
-  in default setup only once its code is on `main`, so it is turned on after the first merge that
-  brings Rust and the workflows there.
+- **Code scanning:** CodeQL **advanced setup**, the workflow `.github/workflows/codeql.yml`, for Rust,
+  the Actions workflows, and Python (the assistant's hook script), on pull requests, on `main`, and
+  weekly (D-041). Default setup stays off: GitHub's default setup can't analyze Rust, and the two
+  can't run together.
 - **Secret scanning** with push protection is on. **Private vulnerability reporting** is on.
 - **Actions:** every action must be pinned to a full commit SHA (enforced by GitHub), workflows get a
   read-only token by default, and pull requests from outside contributors need approval before their
