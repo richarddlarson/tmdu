@@ -50,16 +50,27 @@ fn draw(state: &mut State, cache: &mut MapCache, width: usize, height: usize) ->
     screen.frame
 }
 
+/// Paths are shown in the platform's form (spec 12 §6); snapshots use `/` so they are the same
+/// everywhere. Nothing else in these frames contains a backslash.
+fn row(frame: &Frame, y: usize) -> String {
+    frame.row_text(y).replace('\\', "/")
+}
+
 fn plain(frame: &Frame) -> String {
     (0..frame.height())
-        .map(|y| frame.row_text(y).trim_end().to_owned())
+        .map(|y| row(frame, y).trim_end().to_owned())
         .collect::<Vec<_>>()
         .join("\n")
 }
 
 fn styled(frame: &Frame, depth: Depth) -> String {
     (0..frame.height())
-        .map(|y| frame.row_ansi(y, depth, true).replace('\x1b', "␛"))
+        .map(|y| {
+            frame
+                .row_ansi(y, depth, true)
+                .replace('\x1b', "␛")
+                .replace('\\', "/")
+        })
         .collect::<Vec<_>>()
         .join("\n")
 }
@@ -104,7 +115,7 @@ fn messages() {
     let mut lines = Vec::new();
     // Back from the start, a file, an unreadable folder, then the box-style-only keys.
     keys(&mut s, &[Action::Back]);
-    lines.push(draw(&mut s, &mut cache, 80, 24).row_text(22));
+    lines.push(row(&draw(&mut s, &mut cache, 80, 24), 22));
     let names = |s: &State| -> Vec<String> {
         s.items()
             .iter()
@@ -118,12 +129,12 @@ fn messages() {
             s.key(Action::Down);
         }
         s.key(Action::Open);
-        lines.push(draw(&mut s, &mut cache, 80, 24).row_text(22));
+        lines.push(row(&draw(&mut s, &mut cache, 80, 24), 22));
     }
     keys(&mut s, &[Action::MoreDepth]);
-    lines.push(draw(&mut s, &mut cache, 80, 24).row_text(22));
+    lines.push(row(&draw(&mut s, &mut cache, 80, 24), 22));
     keys(&mut s, &[Action::SwitchStyle, Action::SwitchColor]);
-    lines.push(draw(&mut s, &mut cache, 80, 24).row_text(22));
+    lines.push(row(&draw(&mut s, &mut cache, 80, 24), 22));
     insta::assert_snapshot!(lines.join("\n"));
 }
 
@@ -192,12 +203,12 @@ fn hover_and_click() {
     // Over the map, in the second-largest item (Photos, to the right of Videos).
     let over = target(&s, &cache, &screen.geometry, 40, 5);
     s.hover(over);
-    let hovered = draw(&mut s, &mut cache, 80, 24).row_text(22);
+    let hovered = row(&draw(&mut s, &mut cache, 80, 24), 22);
     let now = Instant::now();
     s.click(over, now);
     let clicked = draw(&mut s, &mut cache, 80, 24);
     s.click(over, now + Duration::from_millis(200));
-    let opened = draw(&mut s, &mut cache, 80, 24).row_text(0);
+    let opened = row(&draw(&mut s, &mut cache, 80, 24), 0);
     insta::assert_snapshot!(format!("{hovered}\n{}\n{opened}", plain(&clicked)));
 }
 
