@@ -20,14 +20,15 @@ decisions alone overnight, to be reviewed afterwards. Done:
   (`--help`, `--version`, `--credits` work; anything else says scanning isn't built yet),
   `cargo xtask gate`, `deny.toml`, `about.toml`/`about.hbs`, `CODE_OF_CONDUCT.md`, and the
   developer tools installed (versions in spec 16 §7). The gate passes locally.
-- **R-003 started** (D-040): `ci.yml`, `scorecard.yml`, `dependabot.yml`, and README badges are
-  written but have **never run**: they run for the first time when the branch is pushed.
+- **R-003 nearly done** (D-040): `ci.yml`, `scorecard.yml`, `dependabot.yml`, and README badges.
+  The first CI run on PR #1 passed all seven checks (the longest job, 2m26s, is the policy check,
+  which builds `cargo-deny`). The owner then had the rulesets created ("Protect main" with the
+  seven required checks; two for `v*` tags) and PR #1 merged.
 
-**Next:** when the owner asks, push the branch and open the session's PR through `ci-shipper`, fix
-whatever the first CI run finds, then finish R-003 (rulesets with the real check names, CodeQL
-default setup). Then Phase 1 (R-004). Waiting on the owner: the go-ahead to push, and a review of
-the **Proposed** decisions, especially the user-facing D-036 (`--json=FILE`) and D-038 (help and
-version output).
+**Next:** turn on CodeQL default setup (Rust and Actions; it can't be turned on before the merge),
+check that the Scorecard workflow ran on `main`, and mark R-003 done. Then Phase 1 (R-004).
+Waiting on the owner: a review of the **Proposed** decisions, especially the user-facing D-036
+(`--json=FILE`) and D-038 (help and version output).
 
 Earlier sessions are in [session-log.md](session-log.md). At the end of a session, the entry above
 moves there (newest first) and is replaced by the new one.
@@ -67,8 +68,9 @@ moves there (newest first) and is replaced by the new one.
 - **Done when:** the commit gate (spec 04) passes locally.
 
 ### R-003 — Continuous integration and repository protection
-- **Status:** In progress: the workflow files, Dependabot, and badges are written (D-040); still to
-  do: the first green run, the rulesets, and CodeQL default setup.
+- **Status:** In progress: the workflows, Dependabot, and badges are in (D-040); the first run on
+  PR #1 passed on all six runners; the rulesets exist (spec 04). Still to do: CodeQL default setup
+  once PR #1 is merged, and the Scorecard workflow's first run on `main`.
 - **Steps:** `.github/workflows/ci.yml` (spec 16 §5), `dependabot.yml` (Cargo and Actions, weekly,
   grouped), Actions pinned to full SHAs; after the first green run on a pull request, create the
   rulesets of spec 04 §Repository protection with the real check names, enable CodeQL default setup,

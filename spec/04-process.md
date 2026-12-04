@@ -56,11 +56,20 @@ Set on GitHub (Settings → Rules, Code security, Actions), not in files, once C
   commit** (squash and rebase are turned off for the repository); every CI check must pass first; no
   force-pushes and no deletion. The owner's admin role may bypass **only through a pull request**
   (to merge in an emergency with a check failing), never by pushing. Merged branches are deleted
-  automatically.
-- **Release tags `v*`:** only the owner can create them, and nobody can move or delete one.
+  automatically. The required checks are the jobs of `ci.yml`: `Check (format, policy)`,
+  `Test (Linux x86_64)`, `Test (Linux ARM64)`, `Test (macOS Apple Silicon)`, `Test (macOS Intel)`,
+  `Test (Windows x64)`, and `Test (Windows ARM64)`. A pull request needs no approving review (the
+  owner works alone); a branch need not be up to date with `main` before merging. Renaming a CI job
+  means updating this list and the ruleset in the same pull request.
+- **Release tags `v*`:** only the owner can create them, and nobody can move or delete one. This is
+  two rulesets: "Release tags: only the owner creates them" (creation restricted; the admin role
+  may always bypass) and "Release tags: never moved or deleted" (update and deletion restricted;
+  no one may bypass).
 - **Dependabot** alerts and security updates are on, with weekly grouped version updates for Cargo
   and the pinned Actions. Every Dependabot PR goes through the same gate, including `cargo deny`.
-- **Code scanning:** CodeQL default setup (Rust and the Actions workflows).
+- **Code scanning:** CodeQL default setup (Rust and the Actions workflows). GitHub offers a language
+  in default setup only once its code is on `main`, so it is turned on after the first merge that
+  brings Rust and the workflows there.
 - **Secret scanning** with push protection is on. **Private vulnerability reporting** is on.
 - **Actions:** every action must be pinned to a full commit SHA (enforced by GitHub), workflows get a
   read-only token by default, and pull requests from outside contributors need approval before their
