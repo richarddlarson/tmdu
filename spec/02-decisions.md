@@ -528,7 +528,7 @@ Template:
 
 ## D-042 — The portable scanner and the first working mode
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-04)
 - Decision: R-004 builds the engine with one worker thread running the portable backend on every
   platform; `--backend auto` means `portable` until the fast backends exist (R-006 to R-008), and
   `-j` has no effect yet. The worker sends one record per directory before queueing its
@@ -545,7 +545,7 @@ Template:
 
 ## D-043 — JSON layout and details
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-04)
 - Decision: JSON is written as **one line** (no indentation) followed by a newline; tools such as
   `jq` format it for reading. Keys come in the order of spec 11 §6. `flags` is left out when empty,
   for the root too. Every directory within `--json-depth` has a `children` array, even an empty one;
@@ -560,7 +560,7 @@ Template:
 
 ## D-044 — Mount classification in the portable backend
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-04)
 - Decision: A subdirectory is checked as a possible mount point only when its device number
   differs from its parent's. **Linux:** `/proc/self/mountinfo` is read once per scan; a directory
   whose path is a mount point there gets the class of its filesystem type (spec 07 §2), and one that
@@ -579,7 +579,7 @@ Template:
 
 ## D-045 — Windows portable backend: fallbacks
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-04)
 - Decision: The Windows portable backend opens each entry for attributes only and reads
   `FileStandardInfo`, `FileAttributeTagInfo`, and, where supported, `FileIdInfo`. An entry is a
   link only if it is a reparse point with a name-surrogate tag (spec 09 §2); other reparse points
@@ -592,7 +592,7 @@ Template:
 
 ## D-046 — Print mode details
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-04)
 - Decision: Print mode (spec 11 §3) is the first picture tmdu draws. Until the explorer exists
   (R-010), a run on a terminal gets print mode too, instead of an error. Details chosen while
   building it:
@@ -622,19 +622,19 @@ Template:
 
 ## D-047 — 256-color output uses the colors terminals really show
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-04)
 - Decision: In 256-color mode each color becomes the **nearest** color of the 256-color palette:
   per channel, the nearest of the cube levels 0, 95, 135, 175, 215, 255 that terminals actually
   display; for nearly neutral colors (channels within 24 of each other), the 24-step gray ramp when
   it is nearer. This replaces the even-step formula `round(c / 255 × 5)` of spec 10 §9.
+  Still to be checked on macOS Terminal.app itself (R-025); the decision stands until then.
 - Why: The cube's levels are not evenly spaced, so the even-step formula picked colors far brighter
   and paler than intended (a dark blue tile came out sky blue). Nearest-level mapping keeps the
-  shaded style close to its 24-bit look on Terminal.app, checked by rendering both snapshots side by
-  side. Gray is used only for near-grays, so dim tinted tiles keep their hue.
+  shaded style close to its 24-bit look, checked by rendering both snapshots side by side. Gray is used only for near-grays, so dim tinted tiles keep their hue.
 
 ## D-048 — Color detection edge cases
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-04)
 - Decision: Two clarifications of spec 12 §2: `TERM=dumb` gives no color only with `--color auto`
   (with `--color always`, detection falls through to 256 colors); and on Windows, if
   virtual-terminal processing can't be enabled on a console, tmdu uses no color unless `--color
@@ -645,7 +645,7 @@ Template:
 
 ## D-049 — Renderer internals and rendering tests
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-04)
 - Decision: The squarified layout stores rectangles by their **edges** rather than position and
   size, so neighbors share the same floating-point edge exactly and rounding never leaves a gap or
   an overlap (spec 10 §1). A frame cell holds one grapheme (a character, or a longer cluster kept in

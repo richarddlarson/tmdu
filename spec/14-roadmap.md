@@ -22,14 +22,17 @@ The owner had PR #3 (R-004) pushed and merged; CI, CodeQL, and Scorecard passed 
   `tests/snapshots/` match the mockups' structure; rendered to images for review, the shaded, box,
   and extension pictures look like `spec/img/`.
 - 256-color output now maps to the nearest color terminals really show (D-047): the formula in
-  spec 10 made the shaded style pale and too bright. **Worth a look on Terminal.app.**
+  spec 10 made the shaded style pale and too bright. Checking it on Terminal.app is now R-025.
 - New dependencies, all from the approved list (spec 05 §6): `crossterm` (its `windows` feature
   only, for now), `unicode-width`, `unicode-segmentation`; for tests `insta` and `proptest`.
 
-**Next:** push the branch and open its PR when the owner asks. Then Phase 2 (R-006, the parallel
-engine and Linux backend) or R-010 (the explorer), as the owner prefers. Waiting on the owner: the
-go-ahead to push, and a review of the **Proposed** decisions D-042 to D-049; the user-facing ones
-are D-043 (JSON layout), D-046 (print mode details), and D-047 (256 colors).
+- The owner accepted D-042 to D-049 and asked to push and open the PR. The check of D-047 on
+  macOS Terminal.app became a to-do item, R-025; the decision stands until then.
+
+**Next:** the R-005 PR (CI on all platforms is the first real run of the macOS and Windows color
+and terminal code), merged when the owner asks. Then Phase 2 (R-006, the parallel engine and Linux
+backend) or R-010 (the explorer), as the owner prefers. Waiting on the owner: the go-ahead to merge,
+and R-025 when a Mac is at hand.
 
 Earlier sessions are in [session-log.md](session-log.md). At the end of a session, the entry above
 moves there (newest first) and is replaced by the new one.
@@ -101,6 +104,13 @@ moves there (newest first) and is replaced by the new one.
   the bar list; color detection and conversion (spec 10, 12); print mode (spec 11 §3); snapshot tests
   that reproduce the mockups' structure on a synthetic tree.
 
+### R-025 — Check 256-color output on macOS Terminal.app
+- **Status:** Planned (to do before 1.0; the owner's request, 2026-12-04: "move the color
+  validation (D-047) on macOS to a todo item, but the decision stands for now").
+- **Scope:** run `tmdu -p` in Terminal.app (which has no 24-bit color, spec 12 §2 rule 5) on a real
+  folder and on the snapshot tree, in the shaded and box styles and by extension, and compare with
+  the 24-bit picture. If the nearest-color mapping of D-047 looks wrong there, revise D-047.
+
 ## Phase 2: Fast scanners
 
 ### R-006 — Parallel engine and the Linux backend
@@ -143,7 +153,7 @@ moves there (newest first) and is replaced by the new one.
   publishing to crates.io (claim the `tmdu` name with the first real release), each updated
   automatically when the owner publishes a release (spec 16 §4).
 
-**1.0** is R-001 to R-012 done, the targets of spec 13 met, and a period of real use on all three
+**1.0** is R-001 to R-012 and R-025 done, the targets of spec 13 met, and a period of real use on all three
 platforms.
 
 ## Later (after 1.0)
