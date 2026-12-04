@@ -138,7 +138,8 @@ are tone mapping: they keep large tiles in their color instead of darkening towa
   (top-level mode) or light gray `(215, 215, 215)`; "+N more" labels are `(140, 140, 140)`. With no
   color, everything is the terminal's default color.
 - **Selection** (explorer): the selected top-level box's outline takes the item's color, bold, and
-  every cell it owns gets the background `item_color × 2/9`. Nothing else is dimmed.
+  every cell inside it gets the background `item_color × 2/9`; its labels are bold. Nothing else is
+  dimmed. Without color only the bold remains (D-050).
 
 ## 6. The bar list
 One row per item of the current folder, in size order. Columns, left to right:
@@ -155,7 +156,8 @@ One row per item of the current folder, in size order. Columns, left to right:
 - If the terminal is too narrow for a 4-column bar, the count column is dropped.
 - **Bars** are `fraction × width × 8` eighths, rounded: full blocks `█`, then one of
   `▏▎▍▌▋▊▉` for the remainder. Without color, the track is drawn with `·`.
-- The **selected row** (explorer) has the background `(55, 60, 85)` and bold text.
+- The **selected row** (explorer) has the background `(55, 60, 85)` and bold text; the bar keeps its
+  track. Without color it is bold and marked with `▶` in the swatch column (D-050).
 
 ## 7. Colors
 - **Palette** (top-level items 1 to 12, and the 12 largest extensions in extension mode):
@@ -202,5 +204,7 @@ One row per item of the current folder, in size order. Columns, left to right:
 - **Minimal escape sequences:** within a row, an SGR sequence is written only when the style changes;
   a space's foreground is ignored for that comparison.
 - **Explorer redraws** keep the previous frame and rewrite only rows that changed, each row
-  positioned with a cursor move and ended with an erase to end of line, all inside synchronized
+  positioned with a cursor move and erased (`CSI 2K`) before it is written, all inside synchronized
   update markers (`CSI ? 2026 h` / `l`) so terminals that support them never show a half-drawn frame.
+  Erasing after the text would clear the last cell of a row that fills the width (D-051). Without
+  color the explorer writes bold but no colors (D-050).

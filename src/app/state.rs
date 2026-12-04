@@ -1,0 +1,451 @@
+//! The explorer's state (spec 11 §4): where the user is, what is selected, and how the map is
+//! drawn. Actions change it; `view::compose` draws it.
+
+use std::time::{Duration, Instant};
+
+use super::input::Action;
+use crate::render::frame::Depth;
+use crate::render::scene::{ColorMode, sorted_children};
+use crate::scan::backend::{Flags, Kind};
+use crate::scan::tree::{NodeId, SizeMode, Tree};
+
+/// The map style in the explorer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MapStyle {
+    Shaded,
+    Boxes,
+}
+
+/// What the body shows (`v` cycles).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum View {
+    MapAndList,
+    Map,
+    List,
+}
+
+/// What the pointer is over, resolved by `view::target`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Target {
+    /// A map tile: its top-level item and the deepest item drawn there.
+    Map { top: NodeId, deepest: NodeId },
+    /// A list row's item.
+    Row(NodeId),
+    /// Nothing that can be selected (outlines, rest tiles, "+N more", the header).
+    Nothing,
+}
+
+/// Two clicks on the same item within this time open it (spec 11 §4, Mouse).
+const DOUBLE_CLICK: Duration = Duration::from_millis(400);
+
+/// How the explorer starts, from the command line.
+#[derive(Debug, Clone, Copy)]
+pub struct Settings {
+    pub style: MapStyle,
+    pub color_by: ColorMode,
+    pub view: View,
+    pub box_depth: u8,
+    pub shaded_depth: Option<u32>,
+    pub si: bool,
+    pub depth: Depth,
+}
+
+pub struct State {
+    pub tree: Tree,
+    /// The scan root as given, for display.
+    pub root: String,
+    pub folder: NodeId,
+    pub selected: Option<NodeId>,
+    /// The folders above the current one, each with the selection it had.
+    history: Vec<(NodeId, Option<NodeId>)>,
+    pub style: MapStyle,
+    pub color_by: ColorMode,
+    pub box_depth: u8,
+    pub shaded_depth: Option<u32>,
+    pub view: View,
+    pub si: bool,
+    pub depth: Depth,
+    pub help: bool,
+    /// A short message for the status line, until the next key or click.
+    pub message: Option<&'static str>,
+    /// The deepest item under the pointer, if it is over the map.
+    pub hover: Option<NodeId>,
+    /// Time since the scan started, and whether it has finished.
+    pub elapsed: Duration,
+    pub scanning: bool,
+    /// The first list row shown, kept by the view so the selection stays visible.
+    pub list_top: usize,
+    /// List rows on screen, for `PgUp` and `PgDn`.
+    pub page: usize,
+    /// Bumped whenever the tree changes, so cached layouts know to follow.
+    pub version: u64,
+    last_click: Option<(NodeId, Instant)>,
+}
+
+impl State {
+    pub fn new(tree: Tree, root: String, settings: Settings) -> State {
+        let mut state = State {
+            tree,
+            root,
+            folder: Tree::ROOT,
+            selected: None,
+            history: Vec::new(),
+            style: settings.style,
+            color_by: settings.color_by,
+            box_depth: settings.box_depth.clamp(1, 6),
+            shaded_depth: settings.shaded_depth,
+            view: settings.view,
+            si: settings.si,
+            depth: settings.depth,
+            help: false,
+            message: None,
+            hover: None,
+            elapsed: Duration::ZERO,
+            scanning: true,
+            list_top: 0,
+            page: 1,
+            version: 0,
+            last_click: None,
+        };
+        if state.depth == Depth::None {
+            state.style = MapStyle::Boxes;
+        }
+        if state.style == MapStyle::Boxes {
+            state.color_by = ColorMode::Top;
+        }
+        state.settle();
+        state
+    }
+
+    /// The current folder's items, largest first, with their sizes.
+    pub fn items(&self) -> Vec<(NodeId, u64)> {
+        sorted_children(&self.tree, self.folder)
+    }
+
+    /// The selected item's position in `items`.
+    pub fn selected_index(&self, items: &[(NodeId, u64)]) -> Option<usize> {
+        let selected = self.selected?;
+        items.iter().position(|k| k.0 == selected)
+    }
+
+    /// Keeps the selection on an item of the current folder: the first one when there is none
+    /// yet. The selection follows the item, not the row, as sizes change (spec 11 §4).
+    pub fn settle(&mut self) {
+        let kids = self.tree.children(self.folder);
+        if self.selected.is_none_or(|s| !kids.contains(&s)) {
+            self.selected = self.items().first().map(|k| k.0);
+        }
+    }
+
+    /// Records that the tree changed (scan records were merged).
+    pub fn tree_changed(&mut self) {
+        self.version += 1;
+        self.settle();
+    }
+
+    /// Applies a key action. Returns true to quit.
+    pub fn key(&mut self, action: Action) -> bool {
+        if self.help {
+            // Any key closes the help.
+            self.help = false;
+            return false;
+        }
+        self.message = None;
+        match action {
+            Action::Up => self.move_by(-1),
+            Action::Down => self.move_by(1),
+            Action::PageUp => self.move_by(-isize::try_from(self.page).unwrap_or(1)),
+            Action::PageDown => self.move_by(isize::try_from(self.page).unwrap_or(1)),
+            Action::First => self.move_to(0),
+            Action::Last => self.move_to(usize::MAX),
+            Action::Open => self.open(),
+            Action::Back | Action::RightClick => self.back(),
+            Action::SwitchStyle => self.switch_style(),
+            Action::MoreDepth | Action::LessDepth => {
+                if self.style == MapStyle::Boxes {
+                    self.box_depth = if action == Action::MoreDepth {
+                        (self.box_depth + 1).min(6)
+                    } else {
+                        self.box_depth.saturating_sub(1).max(1)
+                    };
+                } else {
+                    self.message = Some("+ and - set the box style's levels: press s for boxes");
+                }
+            }
+            Action::SwitchColor => {
+                if self.style == MapStyle::Boxes {
+                    self.message = Some("color by extension is for the shaded style: press s");
+                } else {
+                    self.color_by = match self.color_by {
+                        ColorMode::Top => ColorMode::Ext,
+                        ColorMode::Ext => ColorMode::Top,
+                    };
+                }
+            }
+            Action::SwitchSize => {
+                let mode = match self.tree.size_mode() {
+                    SizeMode::Disk => SizeMode::Apparent,
+                    SizeMode::Apparent => SizeMode::Disk,
+                };
+                self.tree.set_size_mode(mode);
+                self.version += 1;
+                self.message = Some(match mode {
+                    SizeMode::Disk => "showing disk usage",
+                    SizeMode::Apparent => "showing apparent sizes",
+                });
+            }
+            Action::CycleView => {
+                self.view = match self.view {
+                    View::MapAndList => View::Map,
+                    View::Map => View::List,
+                    View::List => View::MapAndList,
+                };
+            }
+            Action::Help => self.help = true,
+            Action::Quit => return true,
+            Action::OtherKey | Action::Hover { .. } | Action::Click { .. } | Action::Resize => {}
+        }
+        false
+    }
+
+    /// The pointer moved over `target`.
+    pub fn hover(&mut self, target: Target) {
+        self.hover = match target {
+            Target::Map { deepest, .. } => Some(deepest),
+            Target::Row(_) | Target::Nothing => None,
+        };
+    }
+
+    /// A left click on `target` at `now`: selects its top-level item; a second click on the same
+    /// item within 400 ms opens it.
+    pub fn click(&mut self, target: Target, now: Instant) {
+        if self.help {
+            return;
+        }
+        self.message = None;
+        self.hover(target);
+        let item = match target {
+            Target::Map { top, .. } => top,
+            Target::Row(item) => item,
+            Target::Nothing => {
+                self.last_click = None;
+                return;
+            }
+        };
+        self.selected = Some(item);
+        let double = self
+            .last_click
+            .is_some_and(|(last, at)| last == item && now.duration_since(at) <= DOUBLE_CLICK);
+        if double {
+            self.last_click = None;
+            self.open();
+        } else {
+            self.last_click = Some((item, now));
+        }
+    }
+
+    fn move_by(&mut self, delta: isize) {
+        let items = self.items();
+        if items.is_empty() {
+            return;
+        }
+        let at = self.selected_index(&items).unwrap_or(0);
+        let to = at.saturating_add_signed(delta).min(items.len() - 1);
+        self.selected = Some(items[to].0);
+    }
+
+    fn move_to(&mut self, index: usize) {
+        let items = self.items();
+        if let Some(last) = items.len().checked_sub(1) {
+            self.selected = Some(items[index.min(last)].0);
+        }
+    }
+
+    fn open(&mut self) {
+        let Some(item) = self.selected else {
+            return;
+        };
+        let node = self.tree.node(item);
+        if node.kind() != Kind::Dir {
+            self.message = Some("not a folder");
+            return;
+        }
+        if node.flags().contains(Flags::UNREADABLE) {
+            self.message = Some("unreadable folder");
+            return;
+        }
+        if self.tree.children(item).is_empty() && !node.flags().contains(Flags::SCANNING) {
+            self.message = Some("empty folder");
+            return;
+        }
+        self.history.push((self.folder, self.selected));
+        self.folder = item;
+        self.selected = None;
+        self.enter();
+    }
+
+    fn back(&mut self) {
+        let Some((folder, selected)) = self.history.pop() else {
+            self.message = Some("at the starting folder");
+            return;
+        };
+        self.folder = folder;
+        self.selected = selected;
+        self.enter();
+    }
+
+    fn enter(&mut self) {
+        self.hover = None;
+        self.list_top = 0;
+        self.last_click = None;
+        self.settle();
+    }
+
+    fn switch_style(&mut self) {
+        match self.style {
+            MapStyle::Shaded => {
+                self.style = MapStyle::Boxes;
+                self.color_by = ColorMode::Top;
+            }
+            MapStyle::Boxes if self.depth == Depth::None => {
+                self.message = Some("the shaded style needs a terminal with color");
+            }
+            MapStyle::Boxes => self.style = MapStyle::Shaded,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::scan::synthetic::{build, dir, file, flagged_dir};
+
+    fn state() -> State {
+        let tree = build(
+            "home",
+            vec![
+                dir(
+                    "big",
+                    vec![file("a.bin", 900_000), dir("inner", vec![file("b", 1000)])],
+                ),
+                file("mid.txt", 500_000),
+                dir("empty", vec![]),
+                flagged_dir("locked", vec![], Flags::UNREADABLE),
+            ],
+            SizeMode::Disk,
+        );
+        State::new(
+            tree,
+            "/home".to_owned(),
+            Settings {
+                style: MapStyle::Shaded,
+                color_by: ColorMode::Top,
+                view: View::MapAndList,
+                box_depth: 1,
+                shaded_depth: None,
+                si: false,
+                depth: Depth::TrueColor,
+            },
+        )
+    }
+
+    fn name(s: &State) -> String {
+        String::from_utf8_lossy(s.tree.name(s.selected.unwrap())).into_owned()
+    }
+
+    #[test]
+    fn selection_moves_and_stops_at_the_ends() {
+        let mut s = state();
+        assert_eq!(name(&s), "big");
+        s.key(Action::Up);
+        assert_eq!(name(&s), "big");
+        s.key(Action::Down);
+        assert_eq!(name(&s), "mid.txt");
+        s.key(Action::Last);
+        s.key(Action::Down);
+        assert_eq!(s.selected_index(&s.items()), Some(3));
+        s.key(Action::First);
+        assert_eq!(name(&s), "big");
+    }
+
+    #[test]
+    fn open_and_back_restore_the_selection() {
+        let mut s = state();
+        s.key(Action::Open);
+        assert_eq!(String::from_utf8_lossy(s.tree.name(s.folder)), "big");
+        assert_eq!(name(&s), "a.bin");
+        s.key(Action::Open);
+        assert_eq!(s.message, Some("not a folder"));
+        s.key(Action::Back);
+        assert_eq!(s.folder, Tree::ROOT);
+        assert_eq!(name(&s), "big");
+        s.key(Action::Back);
+        assert_eq!(s.message, Some("at the starting folder"));
+    }
+
+    #[test]
+    fn empty_and_unreadable_folders_do_not_open() {
+        let mut s = state();
+        for (folder, message) in [("empty", "empty folder"), ("locked", "unreadable folder")] {
+            let id = s
+                .items()
+                .into_iter()
+                .find(|k| s.tree.name(k.0) == folder.as_bytes())
+                .unwrap()
+                .0;
+            s.selected = Some(id);
+            s.key(Action::Open);
+            assert_eq!(s.folder, Tree::ROOT);
+            assert_eq!(s.message, Some(message));
+        }
+    }
+
+    #[test]
+    fn double_click_opens() {
+        let mut s = state();
+        let big = s.items()[0].0;
+        let t0 = Instant::now();
+        let target = Target::Map {
+            top: big,
+            deepest: big,
+        };
+        s.click(target, t0);
+        assert_eq!(s.folder, Tree::ROOT);
+        s.click(target, t0 + Duration::from_millis(500));
+        assert_eq!(s.folder, Tree::ROOT, "too slow for a double click");
+        s.click(target, t0 + Duration::from_millis(700));
+        assert_eq!(s.folder, big);
+    }
+
+    #[test]
+    fn styles_colors_and_depths() {
+        let mut s = state();
+        s.key(Action::SwitchColor);
+        assert_eq!(s.color_by, ColorMode::Ext);
+        s.key(Action::MoreDepth);
+        assert!(s.message.is_some());
+        s.key(Action::SwitchStyle);
+        assert_eq!((s.style, s.color_by), (MapStyle::Boxes, ColorMode::Top));
+        for _ in 0..10 {
+            s.key(Action::MoreDepth);
+        }
+        assert_eq!(s.box_depth, 6);
+        s.key(Action::SwitchColor);
+        assert!(s.message.is_some());
+        s.key(Action::Help);
+        assert!(s.help);
+        s.key(Action::Quit);
+        assert!(!s.help, "a key closes the help without quitting");
+        assert!(s.key(Action::Quit));
+    }
+
+    #[test]
+    fn without_color_only_boxes() {
+        let mut s = state();
+        s.depth = Depth::None;
+        s.style = MapStyle::Boxes;
+        s.key(Action::SwitchStyle);
+        assert_eq!(s.style, MapStyle::Boxes);
+        assert!(s.message.is_some());
+    }
+}

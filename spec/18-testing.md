@@ -55,9 +55,11 @@ root is also compared with `du -sk` (both count hard links once).
   40 × 12, 80 × 24, 120 × 40, and 200 × 60; nested boxes; boxes with color; the list in both unit
   systems; the shaded style in 24-bit at 40 × 12 and 80 × 24, in 256 colors, and by extension; and
   boxes by extension. Snapshots store the exact text, with escape sequences made visible as `␛`.
-- Explorer frames from `view::compose` after scripted key and mouse sequences: selection, drilling in
-  and back, style switch, depth changes, views, help overlay, hover, small terminals, and a partial
-  tree during scanning.
+- Explorer frames from `view::compose` after scripted key and mouse sequences
+  (`tests/explorer_snapshots.rs`, D-051): selection, drilling in and back, messages, style switch,
+  depth changes, extension mode with its legend, views, help overlay, hover and clicks, small
+  terminals, no color, and a partial tree during scanning (`scan::synthetic::build_partial`). Most
+  are plain text; the selection snapshots keep their escape sequences.
 - JSON output for the same trees, including invalid names.
 - Snapshot changes are reviewed like code (`cargo insta review`), never accepted blindly.
 
@@ -66,9 +68,10 @@ root is also compared with `du -sk` (both count hard links once).
 weekly `bench` workflow for a few minutes each and locally before releases.
 
 ## 7. Smoke and end-to-end tests
-- CI builds the release binary on every runner and runs it: `--version`, `--help`, print mode on a
-  fixture with and without color, JSON mode, and the explorer in a pseudo-terminal (Linux and macOS)
-  with scripted keys, checking it exits cleanly and restores the terminal.
+- CI builds the release binary on every runner and runs it: `--version`, `--help`, `--credits`,
+  print mode on `tests/` with and without color, JSON mode, and the explorer in a pseudo-terminal
+  (Linux and macOS; `.github/scripts/explorer-smoke.py`) with scripted keys, checking it draws,
+  exits with code 0, and restores the terminal.
 - The release workflow repeats the smoke test on every artifact on its own runner kind (spec 16 §5).
 
 ## 8. Benchmarks

@@ -1,7 +1,8 @@
 # 11 — Command Line, Print Mode, and the Explorer
 
 The same on every platform (N-5). Decisions: D-008 (modes), D-009 (sizes), D-021 (progressive
-scanning). Rendering details are in spec 10.
+scanning), D-046 (print mode details), D-050 and D-051 (explorer details). Rendering details are in
+spec 10.
 
 ## 1. Command line
 
@@ -58,7 +59,8 @@ Other
 ## 2. Choosing the mode
 1. `--json` → JSON mode (§6).
 2. `--print`, or standard output is not a terminal, or standard input is not a terminal → print mode.
-3. Otherwise → the explorer. (Until the explorer exists, R-010, this is print mode too; D-046.)
+3. Otherwise → the explorer (on Windows, only if the console accepts escape sequences; otherwise
+   print mode, spec 12 §5).
 
 ## 3. Print mode
 - While scanning, if standard error is a terminal, a one-line progress indicator is written there
@@ -85,17 +87,23 @@ Other
 ### Layout (top to bottom)
 | Row(s) | Content |
 |--------|---------|
-| 1 | **Header** (background `(35, 38, 52)`, bold): the current path on the left (shortened from the left with `…` if needed); on the right, while scanning, `scanning… <entries> · <size> · <elapsed>s · <rate>/s`, and after, `<size> · <files> files`. |
+| 1 | **Header** (background `(35, 38, 52)`, bold): the current path on the left (shortened from the left with `…` if needed); on the right, while scanning, the whole scan's `scanning… <entries> · <size> · <elapsed>s · <rate>/s`, and after, the current folder's `<size> · <files> files` (D-050). |
 | map rows | The map (shaded or boxes). |
 | 1, optional | Extension legend (extension mode, shaded style). |
 | list rows | The bar list, scrolled to keep the selection visible. |
-| 1 | **Status line** (background `(35, 38, 52)`): the hovered tile's path, else the selected item's: `<relative path>  <size>  <percent>%  <files> files  <dirs> dirs`, plus flags; or a short message. |
+| 1 | **Status line** (background `(35, 38, 52)`): the hovered tile's path, else the selected item's: `<path below the current folder>  <size>  <percent>%` (one decimal), for folders `  <files> files  <dirs> dirs`, then `  · <flag>` for each flag and `  · scanning…`; or a short message (D-050). |
 | 1 | **Key hints** in gray: `↑↓ select  ⏎/→ open  ⌫/← back  s style:<style>  c color:<mode>  v view:<view>  ? help  q quit` (`+/- depth:<n>` replaces the color hint in the box style), cut to the width. |
 
 - **Views** (`v` or Tab cycles): *map + list* (list rows = `min(items, max(4, body ÷ 3))`, the map
   takes the rest), *map only*, *list only*.
 - A terminal smaller than 30 × 8 shows only "terminal too small".
 - If the current folder is empty or has size 0, the map area says `(empty)`.
+- In extension mode the list still shows the folder's items, with gray swatches and bars; the
+  legend row shows the extensions (D-050).
+- `--style list` starts in the *list only* view, `--style boxes` in the box style colored by
+  top-level item. `-W`, `-H`, and `-n` apply only to print mode.
+- Without color only bold is used: the selected row is bold and marked `▶`, and the selected box's
+  outline and labels are bold; `s` then says the shaded style needs color (D-050).
 
 ### Keys
 | Key | Action |
@@ -115,6 +123,7 @@ Other
 
 Opening a file, an empty folder, or an unreadable folder shows a message instead ("not a folder",
 "empty folder", "unreadable folder"). Going back from the scan root shows "at the starting folder".
+Messages stay until the next key or click; the full list is in D-050. Quitting exits with code 0.
 
 ### Mouse
 | Action | Result |
@@ -125,7 +134,9 @@ Opening a file, an empty folder, or an unreadable folder shows a message instead
 | Right-click | Back |
 | Wheel | Previous / next item |
 
-A click on a "+N more" or rest tile, or on a box outline, does nothing.
+A click on a "+N more" or rest tile, or on a box outline, does nothing; hovering one shows the
+selection. A click also moves the hover to where it was made. When the selected item is too small
+for its own tile, the rest tile or "+N more" box it is in stays lit (D-050).
 
 ### Progressive scanning (D-021)
 - The explorer appears as soon as the terminal is set up, before any results, and redraws at most
@@ -136,7 +147,9 @@ A click on a "+N more" or rest tile, or on a box outline, does nothing.
 
 ### Behavior details
 - Layouts are cached per (folder, size, style, mode, depth) and rebuilt only when one of those changes
-  or the folder's data changes; selection and hover only re-encode the cells.
+  or the folder's data changes; selection and hover only re-encode the cells. While the folder is
+  still being scanned its layout is rebuilt at most every `max(50 ms, 4 × the last build's time)`,
+  and each loop turn merges scan records for at most 25 ms (D-051).
 - Resizing redraws at the new size at once.
 - The terminal is always restored (raw mode off, main screen, cursor and mouse reporting reset) on
   exit, on Ctrl-C, and on panic.

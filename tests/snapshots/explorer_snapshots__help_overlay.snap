@@ -1,0 +1,34 @@
+---
+source: tests/explorer_snapshots.rs
+expression: "plain(&draw(&mut s, &mut cache, 80, 30))"
+---
+ /home/alex                                                 116 GiB · 206 files
+▀Videos/▀▀▀▀▀▀▀▀▀▀drone-c…  Photos/▀▀▀▀▀▀▀▀▀▀▀ ▀▀  ▀  ▀Projects/ ▀ ▀Downloads/▀
+▀39.8 GiB 34%▀▀▀▀▀▀▀▀▀▀▀▀▀ ▀38.3 GiB 33%▀▀▀▀▀▀▀▀▀ ▀▀▀ ▀7.0 GiB 6% ▀▀7.0 GiB 6%
+▀fami┌─ Help ────────────────────────────────────────────────────────────┐tall…
+ ▀▀▀▀│ Keys in the explorer:                                             │ ▀▀▀▀
+   ▀▀│   ↑ k / ↓ j           previous / next item                        │▀▀▀▀▀
+  ▀  │   PgUp / PgDn         up / down a page                            │▀▀▀▀▀▀
+▀▀▀▀▀│   Home g / End G      first / last item                           │▀▀▀▀▀▀
+▀▀▀▀▀│   Enter → l           open the selected folder                    │▀▀▀▀
+▀▀▀▀▀│   Backspace ← h u     back to the parent folder                   │B 4%▀▀
+▀▀▀▀▀│   s                   shaded ⇄ boxes                              │/▀▀▀▀
+▀▀▀▀▀│   + = / - _           more / fewer box levels (box style)         │▀▀▀▀▀
+▀wedd│   c                   color by item ⇄ by extension (shaded style) │/  ▀▀
+▀▀▀▀▀│   a                   disk usage ⇄ apparent size                  │B 3%▀▀
+▀▀▀▀▀│   v Tab               map and list / map only / list only         │▀▀▀▀
+▀▀▀▀▀│   ?                   this help                                   │▀▀▀▀▀▀
+▀▀▀▀▀│   q Esc Ctrl-C        quit                                        │/▀▀ ▀▀
+▀▀▀▀▀│                                                                   │B▀▀▀▀▀
+▀▀▀▀▀│ Mouse in the explorer:                                            │r/▀ ▀
+█ Vid│   move over the map   show the item under the pointer             │ files
+█ Pho│   click               select a tile or list row                   │ files
+█ Pro│   double-click        open it                                     │ files
+█ Dow│   right-click         back                                        │1 file
+█ Gam│   wheel               previous / next item                        │ files
+█ bac│                                                                   │
+█ Mus│ Press any key to close this help.                                 │ files
+█ .lo└───────────────────────────────────────────────────────────────────┘1 file
+█ .cache/                  3.0 GiB   2.6% ▊                               1 file
+ Videos  39.8 GiB  34.4%  54 files  2 dirs
+ ↑↓ select  ⏎/→ open  ⌫/← back  s style:shaded  c color:top  v view:map+list  ?…

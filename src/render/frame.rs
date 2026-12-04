@@ -209,37 +209,58 @@ impl Frame {
         let mut line = String::new();
         for y in 0..self.height {
             line.clear();
-            let row = &self.cells[y * self.width..(y + 1) * self.width];
-            let end = row
-                .iter()
-                .rposition(|cell| {
-                    let plain_space = cell.glyph == Glyph::Char(' ')
-                        && (depth == Depth::None || cell.style.bg.is_none());
-                    !plain_space
-                })
-                .map_or(0, |i| i + 1);
-            let mut current = TermStyle::default();
-            for cell in &row[..end] {
-                if depth != Depth::None {
-                    let mut want = TermStyle::of(cell.style, depth);
-                    if cell.glyph == Glyph::Char(' ') {
-                        want.fg = current.fg;
-                        want.bold = current.bold;
-                    }
-                    if want != current {
-                        sgr(&mut line, current, want);
-                        current = want;
-                    }
-                }
-                self.push_glyph(&mut line, cell.glyph);
-            }
-            if current != TermStyle::default() {
-                line.push_str("\x1b[0m");
-            }
+            self.push_row(&mut line, y, depth, false);
             line.push('\n');
             out.write_all(line.as_bytes())?;
         }
         Ok(())
+    }
+
+    /// Row `y` as the terminal receives it, without a line ending, ending with a reset if it set a
+    /// style. With `Depth::None` only bold is written, and only when `bold_without_color` is set
+    /// (the explorer marks its selection that way, D-050).
+    pub fn row_ansi(&self, y: usize, depth: Depth, bold_without_color: bool) -> String {
+        let mut line = String::new();
+        self.push_row(&mut line, y, depth, bold_without_color);
+        line
+    }
+
+    fn push_row(&self, line: &mut String, y: usize, depth: Depth, bold_without_color: bool) {
+        let row = &self.cells[y * self.width..(y + 1) * self.width];
+        let colors = depth != Depth::None;
+        let end = row
+            .iter()
+            .rposition(|cell| {
+                let plain_space =
+                    cell.glyph == Glyph::Char(' ') && (!colors || cell.style.bg.is_none());
+                !plain_space
+            })
+            .map_or(0, |i| i + 1);
+        let mut current = TermStyle::default();
+        for cell in &row[..end] {
+            if colors || bold_without_color {
+                let mut want = if colors {
+                    TermStyle::of(cell.style, depth)
+                } else {
+                    TermStyle {
+                        bold: cell.style.bold,
+                        ..TermStyle::default()
+                    }
+                };
+                if cell.glyph == Glyph::Char(' ') {
+                    want.fg = current.fg;
+                    want.bold = current.bold;
+                }
+                if want != current {
+                    sgr(line, current, want);
+                    current = want;
+                }
+            }
+            self.push_glyph(line, cell.glyph);
+        }
+        if current != TermStyle::default() {
+            line.push_str("\x1b[0m");
+        }
     }
 }
 

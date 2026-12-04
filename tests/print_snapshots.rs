@@ -9,72 +9,10 @@ use tmdu::print::{MapStyle, PrintOptions, compose};
 use tmdu::render::frame::Depth;
 use tmdu::render::scene::{ColorMode, Scene};
 use tmdu::scan::Summary;
-use tmdu::scan::backend::Flags;
-use tmdu::scan::synthetic::{build, dir, file, flagged_dir};
 use tmdu::scan::tree::{SizeMode, Tree};
 
-const GIB: u64 = 1 << 30;
-const MIB: u64 = 1 << 20;
-
-/// A home folder shaped like the mockups in spec/img.
-fn home(mode: SizeMode) -> Tree {
-    let many = |prefix: &str, n: u64, size: u64| -> Vec<_> {
-        (0..n)
-            .map(|i| file(&format!("{prefix}-{i:03}.jpg"), size + i * 1000))
-            .collect()
-    };
-    build(
-        "alex",
-        vec![
-            dir(
-                "Videos",
-                vec![
-                    file("family-reunion-2026.mov", 14 * GIB),
-                    file("drone-coastline.mp4", 9 * GIB),
-                    dir("wedding-raw", many("clip", 20, 350 * MIB)),
-                    dir("clips", many("c", 30, 170 * MIB)),
-                    file("timelapse-city.mp4", 3 * GIB),
-                    file("school-play.mp4", 2 * GIB),
-                ],
-            ),
-            dir(
-                "Photos",
-                vec![
-                    dir("2026", many("img", 40, 550 * MIB)),
-                    dir("2025", many("img", 30, 360 * MIB)),
-                    dir("2024", many("img", 20, 320 * MIB)),
-                ],
-            ),
-            dir(
-                "Projects",
-                vec![
-                    dir("ml-experiments", vec![file("weights.bin", 5 * GIB)]),
-                    dir("game-engine", vec![file("assets.pak", 2 * GIB)]),
-                ],
-            ),
-            dir(
-                "Games",
-                vec![file("space-sim.pak", 6 * GIB), file("save.dat", GIB)],
-            ),
-            dir("Downloads", vec![file("os-installer.iso", 7 * GIB)]),
-            file("backup-2026-11.tar.zst", 5 * GIB),
-            dir("Music", vec![dir("albums", many("track", 50, 90 * MIB))]),
-            dir(".local", vec![dir("share", vec![file("data.db", 4 * GIB)])]),
-            dir(
-                ".cache",
-                vec![dir("browser", vec![file("cache.bin", 3 * GIB)])],
-            ),
-            dir(
-                "Documents",
-                vec![file("taxes.pdf", 400 * MIB), file("写真メモ.txt", 29 * MIB)],
-            ),
-            flagged_dir("locked", vec![], Flags::UNREADABLE),
-            file(".bashrc", 3000),
-            file("notes.md", 12_000),
-        ],
-        mode,
-    )
-}
+mod common;
+use common::home;
 
 fn summary() -> Summary {
     Summary {

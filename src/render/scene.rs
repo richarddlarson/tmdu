@@ -37,11 +37,19 @@ impl Hit {
 }
 
 /// A drawn map: its cells, and what each pixel (shaded style: two per cell, upper then lower) or
-/// cell (box style) belongs to, row by row, `hits_width` per row.
+/// cell (box style) belongs to, row by row, `hits_width` per row. The rest is what showing a
+/// selection needs without laying the map out again (spec 11 §4, Behavior details).
+#[derive(Clone)]
 pub struct MapRender {
     pub frame: Frame,
     pub hits: Vec<Hit>,
     pub hits_width: usize,
+    /// Shaded style: the pixel colors before dimming, as `hits`.
+    pub pixels: Vec<Rgb>,
+    /// Per cell: the top-level index of the label drawn there, or `NONE`.
+    pub label_top: Vec<u16>,
+    /// Box style: each top-level box's index and outline `(x0, y0, x1, y1)`.
+    pub outlines: Vec<(u16, (usize, usize, usize, usize))>,
 }
 
 /// One extension's totals over the current folder's subtree.
@@ -98,15 +106,7 @@ impl<'a> Scene<'a> {
 
     /// The children of `dir` in size order (descending, ties in tree order), with their sizes.
     pub fn children(&self, dir: NodeId) -> Vec<(NodeId, u64)> {
-        let mut kids: Vec<(NodeId, u64)> = self
-            .tree
-            .children(dir)
-            .iter()
-            .map(|&c| (c, self.size(c)))
-            .collect();
-        // Stable, so the tree's order (by name) breaks ties.
-        kids.sort_by_key(|k| std::cmp::Reverse(k.1));
-        kids
+        sorted_children(self.tree, dir)
     }
 
     /// The name as shown: sanitized, with `/` after folders.
@@ -152,6 +152,51 @@ impl<'a> Scene<'a> {
     /// The extension's color for a ranked extension label.
     pub fn ext_label_color(&self, label: &str) -> Rgb {
         self.ext_colors.get(label).copied().unwrap_or(OTHER)
+    }
+}
+
+/// The children of `dir` in size order (descending, ties in tree order), with their active sizes.
+/// The tree sorts a folder only once it is complete; this order also holds while it grows.
+pub fn sorted_children(tree: &Tree, dir: NodeId) -> Vec<(NodeId, u64)> {
+    let mode = tree.size_mode();
+    let mut kids: Vec<(NodeId, u64)> = tree
+        .children(dir)
+        .iter()
+        .map(|&c| (c, tree.node(c).size(mode)))
+        .collect();
+    // Stable, so the tree's order (by name) breaks ties.
+    kids.sort_by_key(|k| std::cmp::Reverse(k.1));
+    kids
+}
+
+/// The path of `node` below `from` (one of its ancestors, or itself), sanitized: names joined by
+/// the platform's separator, empty for `from` itself.
+pub fn relative_path(tree: &Tree, from: NodeId, node: NodeId) -> String {
+    let mut parts = Vec::new();
+    let mut at = node;
+    while at != from {
+        parts.push(sanitize_name(tree.name(at)));
+        match tree.node(at).parent() {
+            Some(parent) => at = parent,
+            None => break,
+        }
+    }
+    parts.reverse();
+    parts.join(std::path::MAIN_SEPARATOR_STR)
+}
+
+/// The path of a node for display: `root` (the scan root as given), then the names below it.
+pub fn node_path(tree: &Tree, root: &str, node: NodeId) -> String {
+    let below = relative_path(tree, Tree::ROOT, node);
+    let root = root.trim_end_matches(std::path::MAIN_SEPARATOR);
+    if below.is_empty() {
+        if root.is_empty() {
+            std::path::MAIN_SEPARATOR_STR.to_owned()
+        } else {
+            root.to_owned()
+        }
+    } else {
+        format!("{root}{}{below}", std::path::MAIN_SEPARATOR)
     }
 }
 

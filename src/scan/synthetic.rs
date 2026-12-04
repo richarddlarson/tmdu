@@ -52,8 +52,25 @@ pub fn flagged_dir(name: &str, items: Vec<Item>, flags: Flags) -> Item {
 /// Builds a complete tree whose root is named `root` and holds `items`. Folders take 4 KiB on disk
 /// and 4,096 bytes of apparent size, as on most Unix filesystems.
 pub fn build(root: &str, items: Vec<Item>, mode: SizeMode) -> Tree {
-    const DIR_SIZE: u64 = 4096;
+    build_partial(root, items, mode, usize::MAX)
+}
+
+/// Builds the tree as a scan would have it after its first `records` directory records: a tree
+/// still being scanned, for testing the explorer's progressive display.
+pub fn build_partial(root: &str, items: Vec<Item>, mode: SizeMode, records: usize) -> Tree {
     let mut tree = Tree::new(root.as_bytes(), DIR_SIZE, DIR_SIZE, mode);
+    for record in self::records(items).iter().take(records) {
+        tree.merge(record);
+    }
+    tree
+}
+
+/// Folders take 4 KiB on disk and 4,096 bytes of apparent size.
+const DIR_SIZE: u64 = 4096;
+
+/// The records a scan of `items` would send, parents before children.
+fn records(items: Vec<Item>) -> Vec<Record> {
+    let mut out = Vec::new();
     let mut next_id = 1u32;
     // Records in breadth-first order, so a parent's record is merged before its children's.
     let mut queue: VecDeque<(u32, Vec<Item>, Flags)> = VecDeque::from([(0, items, Flags::NONE)]);
@@ -104,9 +121,9 @@ pub fn build(root: &str, items: Vec<Item>, mode: SizeMode) -> Tree {
                 child,
             });
         }
-        tree.merge(&record);
+        out.push(record);
     }
-    tree
+    out
 }
 
 #[cfg(test)]

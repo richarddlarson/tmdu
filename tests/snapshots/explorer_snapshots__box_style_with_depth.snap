@@ -1,0 +1,28 @@
+---
+source: tests/explorer_snapshots.rs
+expression: plain(&frame)
+---
+ /home/alex                                                 116 GiB · 206 files
+┌──────────────────────────┬─────────────────────────┬────────────┬────────────┐
+├Videos/ 39.8 GiB 34%──────┼Photos/ 38.3 GiB 33%─────┼Projects/───┼Downloads/──┤
+│family-reunion…├wedding-r…┼2026/─────────┼2025/─────┼ml-expe…┤ga…│os-installe…│
+│14.0 GiB 12%   │+20 more  │+40 more      │+30 more  │weights…│   │7.0 GiB 6%  │
+│               │6.8 GiB   │21.5 GiB      │10.5 GiB  │5.0 GiB │   │            │
+│               │          │              │          ├────────┴───┼──────┬─────┤
+│               ├──────────┤              │          ├Games/────┬─┼Music/┤.loc…│
+│               │clips/    │              │          │space-sim…│ ├album…┤     │
+├───────────────┤5.0 GiB 4%│              │          │6.0 GiB 5%│ │+50 m…│     │
+│drone-coastlin…├──────┬───┤              ├──────────┤          │ │      │     │
+│9.0 GiB 8%     │timel…│sc…│              ├2024/─────┼──────────┴─┤      │     │
+│               │      │   │              │+20 more  │backup-2026…├──────┴───┬─┤
+│               │      │   │              │6.3 GiB   │5.0 GiB 4%  │.cache/   │ │
+└───────────────┴──────┴───┴──────────────┴──────────┴────────────┴──────────┴─┘
+█ Videos/                 39.8 GiB  34.4% █████████▎                    54 files
+█ Photos/                 38.3 GiB  33.0% ████████▉                     90 files
+█ Projects/                7.0 GiB   6.0% █▋                             2 files
+█ Downloads/               7.0 GiB   6.0% █▋                              1 file
+█ Games/                   7.0 GiB   6.0% █▋                             2 files
+█ backup-2026-11.tar.zst   5.0 GiB   4.3% █▏
+█ Music/                   4.4 GiB   3.8% █                             50 files
+ Videos  39.8 GiB  34.4%  54 files  2 dirs
+ ↑↓ select  ⏎/→ open  ⌫/← back  s style:boxes  +/- depth:3  v view:map+list  ? …

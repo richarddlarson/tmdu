@@ -51,9 +51,11 @@ tmdu/
 │       ├── caps.rs       color depth and size detection (spec 12)
 │       └── session.rs    raw mode, alternate screen, mouse; restored on drop and on panic
 ├── xtask/                developer tasks (D-031): gate, corpus, bench, dist, completions, man, notices
-├── tests/                integration tests: scanner fixtures, oracle equivalence, print snapshots
+├── tests/                integration tests: scanner fixtures, oracle equivalence, print and explorer
+│                         snapshots (`common/` holds the shared synthetic tree)
 ├── install/              install.sh and install.ps1 (spec 16 §3)
-├── .github/              workflows, issue forms, PR template, Dependabot, release header
+├── .github/              workflows, issue forms, PR template, Dependabot, release header, and
+│                         `scripts/explorer-smoke.py` (the pseudo-terminal smoke test)
 └── spec/                 this specification
 ```
 

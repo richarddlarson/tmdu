@@ -1,0 +1,21 @@
+---
+source: tests/explorer_snapshots.rs
+expression: "format!(\"{too_small}\\n\\n{smallest}\")"
+---
+
+
+
+
+     terminal too small
+
+
+
+
+ /home/alex
+▀Videos/▀▀▀Photos/▀▀▀ ▀▀▀▀▀▀▀▀
+█ Videos/   39.8 GiB  34.4% ▋
+█ Photos/   38.3 GiB  33.0% ▋
+█ Project…   7.0 GiB   6.0% ▏
+█ Downloa…   7.0 GiB   6.0% ▏
+ Videos  39.8 GiB  34.4%  54…
+ ↑↓ select  ⏎/→ open  ⌫/← bac…

@@ -4,6 +4,31 @@ What each working session did, newest first. The latest session is at the top of
 [14-roadmap.md](14-roadmap.md) ("Where we left off"); it moves here when the next session ends.
 Never edited after the fact, like the decision log.
 
+**2026-12-04 (session 2, continued; branch `session/2026-12-04-print-mode`, not pushed yet):**
+The owner had PR #3 (R-004) pushed and merged; CI, CodeQL, and Scorecard passed on `main` at
+`058b591`, including both macOS jobs, so R-003 is fully done (the Apple Silicon job of the earlier
+`main` run had been cancelled while queued, not failed). Then the owner asked to start R-005. Done:
+- **R-005 done** (D-046 to D-049): squarified layout (edge-based rectangles; property tests for
+  exact cover, proportional areas, determinism), the shaded canvas with cushion shading, seams,
+  half-block cells, and labels; the box style with junctions, nesting, "+N more", and labels; the
+  bar list; color detection (every rule of spec 12 §2 tested) and conversion; text width and
+  truncation by grapheme; print mode with the progress line. `tmdu [PATH]` now draws a picture (a
+  terminal gets print mode until the explorer exists). Snapshots of a synthetic home folder in
+  `tests/snapshots/` match the mockups' structure; rendered to images for review, the shaded, box,
+  and extension pictures look like `spec/img/`.
+- 256-color output now maps to the nearest color terminals really show (D-047): the formula in
+  spec 10 made the shaded style pale and too bright. Checking it on Terminal.app is now R-025.
+- New dependencies, all from the approved list (spec 05 §6): `crossterm` (its `windows` feature
+  only, for now), `unicode-width`, `unicode-segmentation`; for tests `insta` and `proptest`.
+
+- The owner accepted D-042 to D-049 and asked to push and open the PR. The check of D-047 on
+  macOS Terminal.app became a to-do item, R-025; the decision stands until then.
+
+**Next:** the R-005 PR (CI on all platforms is the first real run of the macOS and Windows color
+and terminal code), merged when the owner asks. Then Phase 2 (R-006, the parallel engine and Linux
+backend) or R-010 (the explorer), as the owner prefers. Waiting on the owner: the go-ahead to merge,
+and R-025 when a Mac is at hand.
+
 **2026-12-04 (session 2, continued; branch `session/2026-12-04-portable-core`, not pushed yet):**
 After PR #1 (skeleton, tooling, CI) and PR #2 (CodeQL advanced setup, D-041) were merged, the owner
 accepted D-036 and D-038 and asked to start Phase 1 with R-004. Done:
