@@ -25,8 +25,10 @@ decisions alone overnight, to be reviewed afterwards. Done:
   which builds `cargo-deny`). The owner then had the rulesets created ("Protect main" with the
   seven required checks; two for `v*` tags) and PR #1 merged.
 
-**Next:** turn on CodeQL default setup (Rust and Actions; it can't be turned on before the merge),
-check that the Scorecard workflow ran on `main`, and mark R-003 done. Then Phase 1 (R-004).
+- After the merge, GitHub's CodeQL default setup turned out not to support Rust; the owner chose
+  advanced setup (D-041), shipped as PR #2 from `session/2026-12-04-codeql`.
+
+**Next:** once `codeql.yml` and Scorecard have run green on `main`, mark R-003 done. Then Phase 1 (R-004).
 Waiting on the owner: a review of the **Proposed** decisions, especially the user-facing D-036
 (`--json=FILE`) and D-038 (help and version output).
 
@@ -69,11 +71,11 @@ moves there (newest first) and is replaced by the new one.
 
 ### R-003 — Continuous integration and repository protection
 - **Status:** In progress: the workflows, Dependabot, and badges are in (D-040); the first run on
-  PR #1 passed on all six runners; the rulesets exist (spec 04). Still to do: CodeQL default setup
-  once PR #1 is merged, and the Scorecard workflow's first run on `main`.
+  PR #1 passed on all six runners; the rulesets exist (spec 04). CodeQL runs as advanced setup
+  (D-041), since default setup can't analyze Rust. Done once `codeql.yml` passes on `main`.
 - **Steps:** `.github/workflows/ci.yml` (spec 16 §5), `dependabot.yml` (Cargo and Actions, weekly,
   grouped), Actions pinned to full SHAs; after the first green run on a pull request, create the
-  rulesets of spec 04 §Repository protection with the real check names, enable CodeQL default setup,
+  rulesets of spec 04 §Repository protection with the real check names, enable CodeQL (advanced setup, D-041),
   add the OpenSSF Scorecard workflow and badge.
 - **Done when:** a pull request shows all checks green on all six runners and `main` is protected.
 

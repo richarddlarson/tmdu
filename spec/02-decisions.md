@@ -62,6 +62,7 @@ Template:
 - [D-038](#d-038--help-and-version-output) Help and version output
 - [D-039](#d-039--merge-settings-applied-when-the-repository-was-created) Merge settings applied when the repository was created
 - [D-040](#d-040--ci-installs-its-toolchain-with-rustup-only) CI installs its toolchain with rustup only
+- [D-041](#d-041--codeql-advanced-setup-so-rust-is-scanned) CodeQL advanced setup, so Rust is scanned
 <!-- index:end -->
 
 ---
@@ -504,3 +505,15 @@ Template:
 - Why: Each Action is code that runs with the repository's token; fewer of them means less to pin,
   update, and trust (D-028). `rust-toolchain.toml` already says exactly what to install, so a
   toolchain Action would add nothing.
+
+## D-041 — CodeQL advanced setup, so Rust is scanned
+- Date: 2026-12-04
+- Status: Accepted
+- Decision: Code scanning uses CodeQL **advanced setup**: the workflow `.github/workflows/codeql.yml`
+  analyzes Rust, the Actions workflows, and Python (the hook script) with `build-mode: none`, on pull
+  requests, on pushes to `main`, weekly, and on demand. GitHub's default setup is turned off. This
+  replaces "CodeQL default setup" in spec 04 and spec 16.
+- Why: GitHub's default setup can't analyze Rust (its API offers only Actions, C/C++, C#, Go,
+  Java/Kotlin, JavaScript/TypeScript, Python, Ruby, and Swift, as of 2026-12-04), so it would have
+  left all of tmdu's code unscanned. Default and advanced setup can't run together. The owner chose
+  advanced setup over leaving Rust out.

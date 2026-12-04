@@ -85,8 +85,7 @@ runs, `cargo` always with `--locked`.
 | `publish.yml` | release published | Update the Homebrew tap, the Scoop bucket, open the winget PR, publish to crates.io (R-012). |
 | `bench.yml` | weekly, manual | Benchmarks on six runners (spec 13 §4). |
 | `scorecard.yml` | weekly, push to `main` | OpenSSF Scorecard, results to code scanning and the README badge. |
-
-CodeQL uses GitHub's default setup (no workflow file).
+| `codeql.yml` | pull request, push to `main`, weekly, manual | CodeQL analysis of Rust, Actions, and Python, each with `build-mode: none`, results to code scanning (D-041). |
 
 **Toolchain in CI (D-040):** every job installs the toolchain pinned in `rust-toolchain.toml` with
 `rustup toolchain install`, after installing `rustup` itself on a runner image that lacks it. No
@@ -126,7 +125,7 @@ Recorded here when installed (R-002), and updated with each change. Install them
 | `actions/checkout` | v7.0.1 | MIT | Checking out the code in every workflow |
 | `ossf/scorecard-action` | v2.6.0 | Apache-2.0 | OpenSSF Scorecard |
 | `actions/upload-artifact` | v7.0.2 | MIT | Keeping the Scorecard results file |
-| `github/codeql-action` (`upload-sarif`) | v4.39.5 | MIT | Sending Scorecard results to code scanning |
+| `github/codeql-action` (`init`, `analyze`, `upload-sarif`) | v4.39.5 | MIT | CodeQL analysis (D-041); sending Scorecard results to code scanning |
 
 ## 8. Versioning and the release process (D-029)
 1. On the session branch, bump `version` in `Cargo.toml` (and `Cargo.lock`), update `CHANGELOG.md`
