@@ -1,0 +1,271 @@
+//! Command-line definitions (spec 11 §1). The names, defaults, and help text here are the user-facing
+//! contract: change them only together with spec 11.
+
+use std::num::NonZeroUsize;
+use std::path::PathBuf;
+
+use clap::{ArgAction, Parser, ValueEnum};
+
+/// The `--version` line: version, target, and the backend `--backend auto` picks (spec 11 §1).
+pub const VERSION: &str = concat!(
+    env!("CARGO_PKG_VERSION"),
+    " (",
+    env!("TMDU_TARGET"),
+    ", portable backend)"
+);
+
+const LONG_ABOUT: &str = "\
+TreeMap Disk Usage: shows what takes up the space in a folder as a cushion-shaded treemap drawn in
+the terminal, either as one printed picture or as an interactive explorer.";
+
+const AFTER_LONG_HELP: &str = "\
+Sizes:
+  By default tmdu shows disk usage: the space files take on the disk, as `du` does. With
+  --apparent it shows apparent sizes: the length of each file, as `ls -l` does. Sparse,
+  compressed, and very small files make the two differ.
+
+Hard links and shared blocks:
+  A file with several hard links is counted once, where the scan first meets it; its other
+  names appear with size 0. Blocks shared between different files (APFS clones, btrfs and XFS
+  reflinks, ReFS block cloning, snapshots, deduplication) are counted for each file, so tmdu can
+  show more than the disk's used space on such filesystems.
+
+Mounts:
+  The scan enters other local filesystems mounted below PATH, unless -x is given. It skips
+  virtual filesystems (such as /proc), image-backed mounts (squashfs, overlay) unless
+  --all-mounts is given, and network filesystems unless --network is given. Skipped mount
+  points are shown as empty folders marked with the reason. The filesystem PATH itself is on is
+  always scanned.
+
+Platform notes:
+  macOS: some folders in your home folder (Mail, Messages, Safari, and others) can be read only
+  by apps with Full Disk Access. To include them, allow your terminal app in System Settings >
+  Privacy & Security > Full Disk Access.
+  Windows: run tmdu from an elevated terminal (Run as administrator) to include folders that
+  only administrators can list. tmdu never asks for elevation itself.";
+
+/// The command line.
+#[derive(Debug, Parser)]
+#[command(
+    name = "tmdu",
+    version = VERSION,
+    about = "TreeMap Disk Usage: see what takes up the space, as a treemap in the terminal",
+    long_about = LONG_ABOUT,
+    after_long_help = AFTER_LONG_HELP,
+    max_term_width = 100,
+    disable_help_flag = true,
+    disable_version_flag = true,
+    hide_possible_values = true
+)]
+#[allow(clippy::struct_excessive_bools)] // A command line is a list of switches.
+pub struct Cli {
+    /// folder to scan (default: the current folder)
+    #[arg(value_name = "PATH")]
+    pub path: Option<PathBuf>,
+
+    /// print one picture and exit (automatic when output is not a terminal)
+    #[arg(short, long, help_heading = "Mode", conflicts_with = "json")]
+    pub print: bool,
+
+    /// write the scan as JSON to FILE (standard output if FILE is - or omitted)
+    // `=` is required so that in `tmdu --json PATH` the PATH is the folder to scan (D-036).
+    #[arg(
+        long,
+        value_name = "FILE",
+        num_args = 0..=1,
+        require_equals = true,
+        default_missing_value = "-",
+        help_heading = "Mode"
+    )]
+    pub json: Option<PathBuf>,
+
+    /// in JSON, leave out children below depth N (totals are kept)
+    #[arg(long, value_name = "N", requires = "json", help_heading = "Mode")]
+    pub json_depth: Option<u32>,
+
+    /// auto | shaded | boxes | list
+    #[arg(short, long, value_enum, default_value_t = Style::Auto, help_heading = "Display")]
+    pub style: Style,
+
+    /// top | ext
+    #[arg(short = 'c', long, value_enum, value_name = "MODE", default_value_t = ColorBy::Top, help_heading = "Display")]
+    pub color_by: ColorBy,
+
+    /// auto | always | never
+    #[arg(long, value_enum, value_name = "WHEN", default_value_t = ColorWhen::Auto, help_heading = "Display")]
+    pub color: ColorWhen,
+
+    /// auto | truecolor | 256
+    #[arg(long, value_enum, value_name = "DEPTH", default_value_t = ColorDepth::Auto, help_heading = "Display")]
+    pub color_depth: ColorDepth,
+
+    /// nesting levels in the box style, 1–6
+    #[arg(
+        long,
+        value_name = "N",
+        default_value_t = 1,
+        value_parser = clap::value_parser!(u8).range(1..=6),
+        help_heading = "Display"
+    )]
+    pub box_depth: u8,
+
+    /// nesting levels drawn in the shaded style [default: all]
+    #[arg(short, long, value_name = "N", help_heading = "Display")]
+    pub depth: Option<u32>,
+
+    /// decimal units (kB, MB, GB) instead of KiB, MiB, GiB
+    #[arg(long, help_heading = "Display")]
+    pub si: bool,
+
+    /// print mode: width [default: terminal width, or 100]
+    #[arg(short = 'W', long, value_name = "COLS", help_heading = "Display")]
+    pub width: Option<u16>,
+
+    /// print mode: map height [default: fits the terminal, or 24]
+    #[arg(short = 'H', long, value_name = "ROWS", help_heading = "Display")]
+    pub height: Option<u16>,
+
+    /// print mode: rows in the list
+    #[arg(
+        short = 'n',
+        long,
+        value_name = "N",
+        default_value_t = 12,
+        help_heading = "Display"
+    )]
+    pub top: usize,
+
+    /// apparent sizes instead of disk usage
+    #[arg(long, help_heading = "Scanning")]
+    pub apparent: bool,
+
+    /// stay on the starting filesystem
+    #[arg(short = 'x', long, help_heading = "Scanning")]
+    pub one_file_system: bool,
+
+    /// also scan network filesystems met below PATH
+    #[arg(long, help_heading = "Scanning")]
+    pub network: bool,
+
+    /// also scan image-backed mounts (squashfs, overlay)
+    #[arg(long, help_heading = "Scanning")]
+    pub all_mounts: bool,
+
+    /// worker threads [default: logical CPUs, at most 32]
+    #[arg(short = 'j', long, value_name = "N", help_heading = "Scanning")]
+    pub threads: Option<NonZeroUsize>,
+
+    /// auto | portable
+    #[arg(long, value_enum, default_value_t = BackendChoice::Auto, help_heading = "Scanning")]
+    pub backend: BackendChoice,
+
+    /// show third-party licenses and exit
+    #[arg(long, help_heading = "Other")]
+    pub credits: bool,
+
+    /// show help (--help shows more than -h)
+    #[arg(short = 'h', long, action = ArgAction::Help, help_heading = "Other")]
+    help: (),
+
+    /// show the version, target, and backend
+    #[arg(short = 'V', long, action = ArgAction::Version, help_heading = "Other")]
+    version: (),
+}
+
+/// `--style` (spec 10).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum Style {
+    /// shaded with color, boxes without
+    Auto,
+    /// cushion-shaded rectangles
+    Shaded,
+    /// rectangles drawn with box-drawing lines
+    Boxes,
+    /// a bar list, no map
+    List,
+}
+
+/// `--color-by` (spec 10 §7).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum ColorBy {
+    /// one color per top-level item
+    Top,
+    /// one color per file extension
+    Ext,
+}
+
+/// `--color`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum ColorWhen {
+    /// color when the output is a terminal (and the environment allows it)
+    Auto,
+    /// always color
+    Always,
+    /// never color
+    Never,
+}
+
+/// `--color-depth` (spec 12 §2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum ColorDepth {
+    /// detect from the environment
+    Auto,
+    /// 24-bit color
+    Truecolor,
+    /// the 256-color palette
+    #[value(name = "256")]
+    Ansi256,
+}
+
+/// `--backend` (D-012).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum BackendChoice {
+    /// the fastest scanner for this platform
+    Auto,
+    /// the portable scanner (standard library only)
+    Portable,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::CommandFactory;
+
+    #[test]
+    fn definitions_are_consistent() {
+        Cli::command().debug_assert();
+    }
+
+    #[test]
+    fn json_without_file_means_standard_output() {
+        let cli = Cli::try_parse_from(["tmdu", "--json"]).unwrap();
+        assert_eq!(cli.json, Some(PathBuf::from("-")));
+    }
+
+    #[test]
+    fn json_file_needs_an_equals_sign() {
+        let cli = Cli::try_parse_from(["tmdu", "--json", "scan-me"]).unwrap();
+        assert_eq!(cli.json, Some(PathBuf::from("-")));
+        assert_eq!(cli.path, Some(PathBuf::from("scan-me")));
+        let cli = Cli::try_parse_from(["tmdu", "--json=out.json", "scan-me"]).unwrap();
+        assert_eq!(cli.json, Some(PathBuf::from("out.json")));
+    }
+
+    #[test]
+    fn json_and_print_conflict() {
+        assert!(Cli::try_parse_from(["tmdu", "--json", "--print"]).is_err());
+    }
+
+    #[test]
+    fn box_depth_is_limited_to_six() {
+        assert!(Cli::try_parse_from(["tmdu", "--box-depth", "7"]).is_err());
+        assert!(Cli::try_parse_from(["tmdu", "--box-depth", "0"]).is_err());
+    }
+
+    #[test]
+    fn version_names_target_and_backend() {
+        assert!(VERSION.starts_with(env!("CARGO_PKG_VERSION")));
+        assert!(VERSION.contains(env!("TMDU_TARGET")));
+        assert!(VERSION.contains("backend"));
+    }
+}

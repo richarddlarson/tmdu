@@ -56,6 +56,11 @@ Template:
 - [D-032](#d-032--text-safety-for-file-names) Text safety for file names
 - [D-033](#d-033--windows-backup-privilege-when-elevated) Windows: backup privilege when elevated
 - [D-034](#d-034--bootstrap-the-first-commit-goes-directly-to-main) Bootstrap: the first commit goes directly to `main`
+- [D-035](#d-035--workspace-layout-lints-and-package-metadata) Workspace layout, lints, and package metadata
+- [D-036](#d-036----json-names-its-file-only-with-) `--json` names its file only with `=`
+- [D-037](#d-037--build-paths-removed-with---remap-path-prefix) Build paths removed with `--remap-path-prefix`
+- [D-038](#d-038--help-and-version-output) Help and version output
+- [D-039](#d-039--merge-settings-applied-when-the-repository-was-created) Merge settings applied when the repository was created
 <!-- index:end -->
 
 ---
@@ -421,3 +426,66 @@ Template:
   is created (R-001). Every later change follows the pull-request process in spec 04.
 - Why: A new repository needs a first commit on its default branch before branch protection and
   pull requests can exist.
+
+## D-035 — Workspace layout, lints, and package metadata
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: The repository is a Cargo workspace: the root package `tmdu` plus the member `xtask`
+  (`publish = false`), run through the alias `cargo xtask` in `.cargo/config.toml`. Shared
+  settings (edition 2024, `rust-version = "1.100"`, MIT, repository URL) and lints live in
+  `[workspace.package]` and `[workspace.lints]`. Lints: `unsafe_code = "deny"`; Clippy's `all` and
+  `pedantic` groups as warnings (errors in the gate), except `module_name_repetitions`,
+  `must_use_candidate`, `missing_errors_doc`, and `missing_panics_doc`, which are allowed;
+  `undocumented_unsafe_blocks` and `unwrap_used` are denied. `clippy.toml` allows `unwrap` in tests
+  and treats "TreeMap" as a word in doc comments. `rust-toolchain.toml` uses the `minimal` profile
+  plus `rustfmt` and `clippy`, and lists the six targets. A `build.rs` passes the target triple to
+  `--version` and embeds the third-party notices (spec 15 §4). Package metadata: keywords
+  `disk-usage`, `treemap`, `du`, `tui`, `cli`; categories `command-line-utilities`, `filesystem`;
+  the published crate leaves out `spec/`, `xtask/`, `.github/`, `.claude/`, and `CLAUDE.md`.
+- Why: Pedantic catches real mistakes in casts and API shape; the four allowed lints mostly ask for
+  boilerplate. One workspace keeps `xtask` on the same lockfile, lints, and toolchain. The minimal
+  profile avoids downloading documentation nobody uses.
+
+## D-036 — `--json` names its file only with `=`
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: `--json` takes an output file only in the form `--json=FILE`. `tmdu --json ~/Music`
+  scans `~/Music` and writes JSON to standard output; `tmdu --json=scan.json ~/Music` writes to
+  `scan.json`. The help shows the option as `--json[=<FILE>]`.
+- Why: With an optional value, `tmdu --json PATH` was ambiguous: the folder could be taken as the
+  output file, and tmdu would then overwrite a file the user meant to scan. Requiring `=` removes
+  the ambiguity, and the common case (JSON to standard output) stays the shortest to type.
+
+## D-037 — Build paths removed with `--remap-path-prefix`
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: Release builds (the release workflow and `cargo xtask dist`) set
+  `RUSTFLAGS="--remap-path-prefix=<cargo registry src>=/cargo --remap-path-prefix=<checkout>=/tmdu"`.
+  Cargo's `trim-paths` profile option, the cleaner way, is not stable in Cargo 1.100.1; it replaces
+  this once it is stable.
+- Why: D-023 requires build-machine paths to be removed. A plain release build of the skeleton
+  contained 20 paths under the builder's home folder (in panic locations); with the two prefixes it
+  contained none (measured 2026-12-04 on Linux).
+
+## D-038 — Help and version output
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: `-h` shows the short help and `--help` the long help, which adds a description and the
+  notes on sizes, links, mounts, and platforms (spec 11 §1). Help text is lowercase, as in spec
+  11 §1, with allowed values written inline (`auto | shaded | boxes | list [default: auto]`) and
+  lines at most 100 columns wide. `-V`/`--version` prints `tmdu <version> (<target triple>, <backend>
+  backend)`, for example `tmdu 0.1.0 (x86_64-unknown-linux-musl, portable backend)`, where the
+  backend is the one `--backend auto` picks on that build. Until scanning exists (R-004), any other
+  run prints `tmdu: scanning is not built yet in this development version` and exits with code 1.
+- Why: The output matches the spec's help text; inline values are shorter than clap's
+  `[possible values: …]` and keep every line of `-h` under 100 columns. Naming the target and
+  backend in `--version` answers the first questions of most bug reports.
+
+## D-039 — Merge settings applied when the repository was created
+- Date: 2026-12-04
+- Status: Proposed
+- Decision: The repository settings "merge commits only" (squash and rebase merging turned off) and
+  "delete merged branches" from spec 04 §Repository protection were applied in R-001, when the
+  repository was created, instead of waiting for R-003. The rulesets still wait for R-003.
+- Why: These settings don't depend on CI check names, and applying them early means the first pull
+  request can't be squashed by accident.

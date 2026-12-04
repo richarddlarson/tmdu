@@ -81,7 +81,7 @@ runs, `cargo` always with `--locked`.
 | Workflow | Trigger | Jobs |
 |----------|---------|------|
 | `ci.yml` | pull request, push to `main`, manual | **Check** (Linux): `cargo fmt --check`, `cargo deny check`. **Test** on six runners: `cargo clippy --all-targets -- -D warnings` (per OS, because platform modules only compile there), `cargo test`, then build release and smoke-test the binary (`--version`; print mode on a fixture with `--color never` and `--color always`). Linux also runs the privileged scanner tests (tmpfs and other mounts) with `sudo`. |
-| `release.yml` | tag `v*` | **Build** on native runners for the six targets (macOS builds both architectures on `macos-15`, joins them with `lipo`, ad-hoc signs, and checks with `lipo -archs` and `codesign --verify`); packages (`.deb`, `.rpm`, archives); **smoke test** each artifact on its own runner kind (the macOS archive on both `macos-15` and `macos-15-intel`); **Release**: check the tag equals `Cargo.toml`'s version, generate notices and SBOM, write `SHA256SUMS`, create attestations, and create a **draft** release with `.github/release-header.md` prepended to the generated notes; `0.x` marked as pre-release. |
+| `release.yml` | tag `v*` | **Build** on native runners for the six targets, with build paths remapped (D-037) (macOS builds both architectures on `macos-15`, joins them with `lipo`, ad-hoc signs, and checks with `lipo -archs` and `codesign --verify`); packages (`.deb`, `.rpm`, archives); **smoke test** each artifact on its own runner kind (the macOS archive on both `macos-15` and `macos-15-intel`); **Release**: check the tag equals `Cargo.toml`'s version, generate notices and SBOM, write `SHA256SUMS`, create attestations, and create a **draft** release with `.github/release-header.md` prepended to the generated notes; `0.x` marked as pre-release. |
 | `publish.yml` | release published | Update the Homebrew tap, the Scoop bucket, open the winget PR, publish to crates.io (R-012). |
 | `bench.yml` | weekly, manual | Benchmarks on six runners (spec 13 §4). |
 | `scorecard.yml` | weekly, push to `main` | OpenSSF Scorecard, results to code scanning and the README badge. |
@@ -103,17 +103,19 @@ package manager.
   richarddlarson/tmdu`), described in SECURITY.md.
 
 ## 7. Tools and versions
-Recorded here when installed (R-002), and updated with each change:
+Recorded here when installed (R-002), and updated with each change. Install them with
+`cargo install --locked cargo-deny cargo-cyclonedx cargo-deb cargo-generate-rpm hyperfine` and
+`cargo install --locked cargo-about --features cli` (its binary needs that feature).
 
 | Tool | Version | License | Used for |
 |------|---------|---------|----------|
 | Rust toolchain | 1.100.1 | MIT OR Apache-2.0 | Building (pinned in `rust-toolchain.toml`) |
-| cargo-deny | (R-002) | MIT OR Apache-2.0 | Policy checks |
-| cargo-about | (R-002) | MIT OR Apache-2.0 | Third-party notices |
-| cargo-cyclonedx | (R-002) | Apache-2.0 | SBOM |
-| cargo-deb | (R-002) | MIT | `.deb` packages |
-| cargo-generate-rpm | (R-002) | MIT | `.rpm` packages |
-| hyperfine | (R-002) | MIT OR Apache-2.0 | Benchmarks |
+| cargo-deny | 0.22.3 | MIT OR Apache-2.0 | Policy checks |
+| cargo-about | 0.9.3 | MIT OR Apache-2.0 | Third-party notices (install with `--features cli`) |
+| cargo-cyclonedx | 0.5.10 | Apache-2.0 | SBOM |
+| cargo-deb | 3.8.0 | MIT | `.deb` packages |
+| cargo-generate-rpm | 0.21.1 | MIT | `.rpm` packages |
+| hyperfine | 2.0.0 | MIT OR Apache-2.0 | Benchmarks |
 | wingetcreate | (R-012) | MIT | winget manifests |
 
 ## 8. Versioning and the release process (D-029)

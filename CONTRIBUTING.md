@@ -11,6 +11,7 @@ from the spec?
   [`spec/README.md`](spec/README.md) and [`spec/04-process.md`](spec/04-process.md) first.
 - For anything bigger than a fix, open an issue first so we can agree on the design.
 - **Security problems:** please report them privately, as described in [SECURITY.md](SECURITY.md).
+- Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Building and running
 

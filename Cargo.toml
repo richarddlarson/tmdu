@@ -1,0 +1,53 @@
+[workspace]
+members = ["xtask"]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+repository = "https://github.com/richarddlarson/tmdu"
+
+# Lints for every crate in the workspace (D-035). `cargo clippy -- -D warnings` turns each warning
+# into an error in the commit gate.
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+# Pedantic lints that cost more than they catch in this code base.
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+# Safety rules of spec 17 §3.
+undocumented_unsafe_blocks = "deny"
+unwrap_used = "deny"
+
+[package]
+name = "tmdu"
+version = "0.1.0"
+description = "TreeMap Disk Usage: a fast, cross-platform disk-usage visualizer for the terminal, with WinDirStat-style cushion treemaps"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["disk-usage", "treemap", "du", "tui", "cli"]
+categories = ["command-line-utilities", "filesystem"]
+exclude = ["/.github/", "/.claude/", "/spec/", "/xtask/", "/CLAUDE.md"]
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+
+[lints]
+workspace = true
+
+# Release builds (D-023).
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"

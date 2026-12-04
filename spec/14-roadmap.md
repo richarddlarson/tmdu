@@ -32,7 +32,8 @@ moves there (newest first) and is replaced by the new one.
 ## Phase 0: Bootstrap
 
 ### R-001 — Publish the repository on GitHub
-- **Status:** Planned (needs the owner's go-ahead)
+- **Status:** Done (2026-12-04): <https://github.com/richarddlarson/tmdu>. The merge settings were
+  applied here too (D-039).
 - **Steps:**
   1. `gh repo create richarddlarson/tmdu --public --source . --remote origin --description "<the
      description in spec 04 §Repository protection>"`, then push `main` (with `TMDU_CI_AGENT=1`,
@@ -43,7 +44,8 @@ moves there (newest first) and is replaced by the new one.
 - **Done when:** the repository is public and shows the README, license, and community files.
 
 ### R-002 — Project skeleton and tooling
-- **Status:** Planned
+- **Status:** Done (2026-12-04; D-035 to D-038). `cargo-about` installs with `--features cli`
+  (spec 16 §7).
 - **Steps:**
   1. `rust-toolchain.toml` (1.100.1; `rustfmt`, `clippy`; the six targets), `Cargo.toml` (package
      metadata: name, version 0.1.0, edition 2024, `rust-version`, license MIT, repository,

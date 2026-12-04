@@ -12,7 +12,7 @@ tmdu [OPTIONS] [PATH]
 
 Mode
   -p, --print                 print one picture and exit (automatic when output is not a terminal)
-      --json [FILE]           write the scan as JSON to FILE, or to standard output if FILE is - or omitted
+      --json[=FILE]           write the scan as JSON to FILE (standard output if FILE is - or omitted)
       --json-depth <N>        in JSON, leave out children below depth N (totals are kept)
 
 Display
@@ -41,6 +41,11 @@ Other
   -V, --version               show the version, target, and backend
 ```
 
+- `--json` takes its file only as `--json=FILE`, so in `tmdu --json PATH` the PATH is the folder to
+  scan (D-036).
+- `-h` gives the short help above; `--help` adds a description and the notes below. Help lines are
+  at most 100 columns wide. `-V` prints `tmdu <version> (<target triple>, <backend> backend)`
+  (D-038).
 - `--style auto` means shaded with color, boxes without color.
 - `--json` and `--print` together are an error; `--json` implies no explorer.
 - Environment: `NO_COLOR` (any non-empty value) acts as `--color never` unless `--color always` is
