@@ -74,11 +74,16 @@ fn backend(options: &ScanOptions) -> (Box<dyn Backend>, usize) {
         },
         NonZeroUsize::get,
     );
-    match options.backend {
-        #[cfg(target_os = "linux")]
-        BackendKind::Auto => (Box::new(linux::Linux::new()), threads),
+    // The fast backend of this platform, if it has one yet.
+    #[cfg(target_os = "linux")]
+    let fast: Option<Box<dyn Backend>> = (options.backend == BackendKind::Auto)
+        .then(|| Box::new(linux::Linux::new()) as Box<dyn Backend>);
+    #[cfg(not(target_os = "linux"))]
+    let fast: Option<Box<dyn Backend>> = None;
+    match fast {
+        Some(fast) => (fast, threads),
         // The oracle stays single-threaded, so it is obviously right (spec 06 §7).
-        _ => (Box::new(portable::Portable::new()), 1),
+        None => (Box::new(portable::Portable::new()), 1),
     }
 }
 

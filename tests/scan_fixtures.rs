@@ -32,8 +32,7 @@ fn scan_checked(path: &Path, du: bool) -> Tree {
     compare(&oracle, &fast_one, true);
     let fast = with(BackendKind::Auto, 8);
     compare(&oracle, &fast, false);
-    #[cfg(unix)]
-    if du {
+    if cfg!(unix) && du {
         // `du` counts hard links once and doesn't follow links, like tmdu (spec 18 §4).
         let out = std::process::Command::new("du")
             .arg("-sk")
