@@ -73,6 +73,12 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Tests
         run: cargo test --workspace --locked
+      - name: Mount fixtures (Linux, privileged)
+        if: runner.os == 'Linux'
+        run: |
+          sudo sh .github/scripts/make-mounts.sh "$RUNNER_TEMP/mounts"
+          TMDU_MOUNT_FIXTURE="$RUNNER_TEMP/mounts" \
+            cargo test --locked --test scan_fixtures -- --ignored mount_classes
       - name: Release build
         run: cargo build --release --locked
       - name: Smoke test

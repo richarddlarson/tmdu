@@ -119,7 +119,8 @@ explicitly.
   wakes everyone to exit.
 - **Threads:** by default the number of logical CPUs, capped at 32 (`-j N` overrides). Platform
   documents may refine this default from benchmark results (spec 13).
-- **Cancellation:** an atomic flag checked before each directory and every few thousand entries.
+- **Cancellation:** an atomic flag checked before each directory and every few thousand entries
+  (inside a directory: R-026, D-052).
 - **Hard links (D-015):** a set of file identities, sharded 64 ways to keep lock contention low,
   holds every file seen with a link count above 1 (Linux, macOS), or every file on volumes that
   support hard links (Windows, where the link count isn't in the directory listing; spec 09 §4). The
@@ -127,7 +128,8 @@ explicitly.
 - **Records:** a worker builds one record per directory: the directory's own metadata, and for each
   entry its name bytes, kind, sizes, flags, and (for subdirectories) the id it assigned. The record is
   a few flat buffers, so sending it costs one allocation, not one per entry. Very large directories
-  are sent in chunks of 64K entries so the explorer can show them as they arrive.
+  are sent in chunks of 64K entries so the explorer can show them as they arrive (R-026; until then
+  a directory is sent whole, D-052).
 - **Channel:** `std::sync::mpsc` (unbounded).
 
 ## 5. The Backend trait (D-012)

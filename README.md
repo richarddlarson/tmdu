@@ -16,8 +16,9 @@ each.
 
 > **Status:** tmdu is in early development and has no release yet. The design is complete in
 > [`spec/`](spec/README.md); the pictures below are design mockups of the target. So far the
-> interactive explorer (`tmdu [PATH]`), print mode (`tmdu -p [PATH]`), and JSON output work, with the
-> portable single-threaded scanner; the fast per-platform scanners are next.
+> interactive explorer (`tmdu [PATH]`), print mode (`tmdu -p [PATH]`), and JSON output work. Linux
+> has its fast parallel scanner; macOS and Windows use the portable single-threaded one until their
+> fast scanners are built.
 
 ![tmdu's interactive explorer, shaded style (design mockup)](spec/img/mockup-shaded.png)
 

@@ -112,7 +112,8 @@ pub struct FileId {
 }
 
 /// Which filesystem a directory is on, compared between a directory and its subdirectories to find
-/// mount points. Device number on Unix; Windows never enters another volume (spec 09 §2), so 0.
+/// mount points: the mount id on Linux with the fast backend (spec 07 §2), otherwise the device
+/// number on Unix; Windows never enters another volume (spec 09 §2), so 0.
 pub type MountKey = u64;
 
 /// What kind of filesystem is mounted at a directory (spec 06 §4).
@@ -250,10 +251,14 @@ pub trait Backend: Send + Sync {
     /// The name shown in `--version` and JSON.
     fn name(&self) -> &'static str;
 
+    /// The metadata of the scan's starting directory, which no parent lists. Its `mount` is the
+    /// mount key the backend compares subdirectories with.
+    fn root_meta(&self, path: &Path) -> io::Result<EntryMeta>;
+
     /// Lists one directory into `out`.
     fn read_dir(&self, dir: &DirJob, out: &mut RecordBuilder) -> Result<(), DirError>;
 
-    /// Classifies the filesystem mounted at `path`, a directory whose mount key differs from its
-    /// parent's.
-    fn classify_mount(&self, path: &Path) -> MountClass;
+    /// Classifies the filesystem mounted at `path`, a directory whose mount key (`mount`) differs
+    /// from its parent's.
+    fn classify_mount(&self, path: &Path, mount: MountKey) -> MountClass;
 }

@@ -7,6 +7,15 @@ use std::path::PathBuf;
 use clap::{ArgAction, Parser, ValueEnum};
 
 /// The `--version` line: version, target, and the backend `--backend auto` picks (spec 11 §1).
+#[cfg(target_os = "linux")]
+pub const VERSION: &str = concat!(
+    env!("CARGO_PKG_VERSION"),
+    " (",
+    env!("TMDU_TARGET"),
+    ", linux backend)"
+);
+/// The `--version` line (spec 11 §1). Must name `scan::AUTO_BACKEND`.
+#[cfg(not(target_os = "linux"))]
 pub const VERSION: &str = concat!(
     env!("CARGO_PKG_VERSION"),
     " (",
@@ -313,6 +322,6 @@ mod tests {
     fn version_names_target_and_backend() {
         assert!(VERSION.starts_with(env!("CARGO_PKG_VERSION")));
         assert!(VERSION.contains(env!("TMDU_TARGET")));
-        assert!(VERSION.contains("backend"));
+        assert!(VERSION.contains(&format!("{} backend", crate::scan::AUTO_BACKEND)));
     }
 }

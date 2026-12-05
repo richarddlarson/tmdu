@@ -13,6 +13,9 @@ pub struct MountTable {
     /// `/proc/self/mountinfo`. `None` if it couldn't be read.
     #[cfg(target_os = "linux")]
     by_point: Option<std::collections::HashMap<Vec<u8>, String>>,
+    /// Linux: mount id (as `statx` reports it in `stx_mnt_id`) → filesystem type.
+    #[cfg(target_os = "linux")]
+    by_id: std::collections::HashMap<u64, String>,
 }
 
 impl MountTable {
@@ -20,15 +23,22 @@ impl MountTable {
     pub fn load() -> MountTable {
         #[cfg(target_os = "linux")]
         {
-            let by_point = std::fs::read("/proc/self/mountinfo")
-                .ok()
-                .map(|text| parse_mountinfo(&text));
-            MountTable { by_point }
+            let text = std::fs::read("/proc/self/mountinfo").ok();
+            let by_point = text.as_deref().map(parse_mountinfo);
+            let by_id = text.as_deref().map_or_default(parse_mount_ids);
+            MountTable { by_point, by_id }
         }
         #[cfg(not(target_os = "linux"))]
         {
             MountTable::default()
         }
+    }
+
+    /// Classifies the mount with id `id` (from `statx`), met at a directory whose mount id differs
+    /// from its parent's, so it is a mount point. `None` if the id is not in the table.
+    #[cfg(target_os = "linux")]
+    pub fn classify_id(&self, id: u64) -> Option<MountClass> {
+        self.by_id.get(&id).map(|fstype| linux_class(fstype))
     }
 
     /// Classifies the filesystem at `path`, a directory on a different device than its parent.
@@ -101,6 +111,24 @@ pub fn parse_mountinfo(text: &[u8]) -> std::collections::HashMap<Vec<u8>, String
             unescape_octal(point),
             String::from_utf8_lossy(fstype).into_owned(),
         );
+    }
+    map
+}
+
+/// Parses `/proc/self/mountinfo` into mount id → filesystem type.
+pub fn parse_mount_ids(text: &[u8]) -> std::collections::HashMap<u64, String> {
+    let mut map = std::collections::HashMap::new();
+    for line in text.split(|&b| b == b'\n') {
+        let fields: Vec<&[u8]> = line.split(|&b| b == b' ').collect();
+        let Some(dash) = fields.iter().position(|f| *f == b"-") else {
+            continue;
+        };
+        let id = std::str::from_utf8(fields[0])
+            .ok()
+            .and_then(|f| f.parse().ok());
+        if let (Some(id), Some(fstype), true) = (id, fields.get(dash + 1), dash >= 6) {
+            map.insert(id, String::from_utf8_lossy(fstype).into_owned());
+        }
     }
     map
 }
@@ -188,6 +216,15 @@ mod tests {
             map.get(b"/tmp".as_slice()).map(String::as_str),
             Some("overlay")
         );
+    }
+
+    #[test]
+    fn mount_ids_are_parsed() {
+        let map = parse_mount_ids(SAMPLE);
+        assert_eq!(map.get(&22).map(String::as_str), Some("proc"));
+        assert_eq!(map.get(&41).map(String::as_str), Some("squashfs"));
+        assert_eq!(map.get(&54).map(String::as_str), Some("overlay"));
+        assert_eq!(map.len(), 7);
     }
 
     #[test]

@@ -3,14 +3,127 @@
 //! runner, so each one says what it can't check on a given platform.
 
 use std::fs::{self, File};
+use std::num::NonZeroUsize;
 use std::path::Path;
 
 use tmdu::scan::backend::{Flags, Kind};
 use tmdu::scan::tree::{NodeId, SizeMode, Tree};
-use tmdu::scan::{ScanOptions, StartError, scan};
+use tmdu::scan::{BackendKind, ScanOptions, StartError, scan};
 
+/// Scans with the default (fast) backend, after checking it against the portable oracle
+/// (spec 18 §4): on one thread the trees must be identical; with all threads only which name of a
+/// hard-linked file carries its size may differ.
 fn scan_dir(path: &Path) -> Tree {
-    scan(path, &ScanOptions::default()).expect("scan starts").0
+    scan_checked(path, true)
+}
+
+/// `scan_dir`, with the `du -sk` check only if `du` is true (`du` enters every mount).
+fn scan_checked(path: &Path, du: bool) -> Tree {
+    let with = |backend, threads| {
+        let options = ScanOptions {
+            backend,
+            threads: NonZeroUsize::new(threads),
+            ..ScanOptions::default()
+        };
+        scan(path, &options).expect("scan starts").0
+    };
+    let oracle = with(BackendKind::Portable, 1);
+    let fast_one = with(BackendKind::Auto, 1);
+    compare(&oracle, &fast_one, true);
+    let fast = with(BackendKind::Auto, 8);
+    compare(&oracle, &fast, false);
+    if cfg!(unix) && du {
+        // `du` counts hard links once and doesn't follow links, like tmdu (spec 18 §4).
+        let out = std::process::Command::new("du")
+            .arg("-sk")
+            .arg(path)
+            .output()
+            .expect("du runs");
+        let text = String::from_utf8_lossy(&out.stdout);
+        let du: u64 = text
+            .split_whitespace()
+            .next()
+            .and_then(|n| n.parse().ok())
+            .expect("du prints a total");
+        assert_eq!(
+            fast.node(Tree::ROOT).disk().div_ceil(1024),
+            du,
+            "disk usage differs from du -sk"
+        );
+    }
+    fast
+}
+
+/// Compares two trees node by node, children matched by name. `strict` also compares the sizes
+/// of everything and the hard-link flags; otherwise only the root's sizes, and sizes of entries
+/// that no hard link can have moved.
+fn compare(a: &Tree, b: &Tree, strict: bool) {
+    let mut mismatches = Vec::new();
+    let root = (Tree::ROOT, Tree::ROOT, String::from("."));
+    let mut stack = vec![root];
+    while let Some((x, y, path)) = stack.pop() {
+        let (nx, ny) = (a.node(x), b.node(y));
+        let linked = nx.flags().contains(Flags::HARD_LINK) || ny.flags().contains(Flags::HARD_LINK);
+        let mut fx = nx.flags();
+        let mut fy = ny.flags();
+        if !strict {
+            fx.remove(Flags::HARD_LINK);
+            fy.remove(Flags::HARD_LINK);
+        }
+        if nx.kind() != ny.kind() || fx != fy || (nx.files(), nx.dirs()) != (ny.files(), ny.dirs())
+        {
+            mismatches.push(format!("{path}: {nx:?} vs {ny:?}"));
+        }
+        let sizes_must_match = strict || x == Tree::ROOT || (nx.kind() != Kind::Dir && !linked);
+        if sizes_must_match && (nx.disk(), nx.apparent()) != (ny.disk(), ny.apparent()) {
+            mismatches.push(format!(
+                "{path}: sizes {:?} vs {:?}",
+                (nx.disk(), nx.apparent()),
+                (ny.disk(), ny.apparent())
+            ));
+        }
+        let mut kx: Vec<NodeId> = a.children(x).to_vec();
+        let mut ky: Vec<NodeId> = b.children(y).to_vec();
+        kx.sort_by(|&p, &q| a.name(p).cmp(a.name(q)));
+        ky.sort_by(|&p, &q| b.name(p).cmp(b.name(q)));
+        if kx.len() != ky.len() {
+            mismatches.push(format!("{path}: {} vs {} children", kx.len(), ky.len()));
+            continue;
+        }
+        for (&cx, &cy) in kx.iter().zip(&ky) {
+            let name = String::from_utf8_lossy(a.name(cx)).into_owned();
+            if a.name(cx) == b.name(cy) {
+                stack.push((cx, cy, format!("{path}/{name}")));
+            } else {
+                mismatches.push(format!(
+                    "{path}: child {name} vs {}",
+                    String::from_utf8_lossy(b.name(cy))
+                ));
+            }
+        }
+        if strict {
+            // Same sizes, so the same order: the sorted child lists must match too.
+            let names = |t: &Tree, id| {
+                t.children(id)
+                    .iter()
+                    .map(|&c| t.name(c).to_vec())
+                    .collect::<Vec<_>>()
+            };
+            if names(a, x) != names(b, y) {
+                mismatches.push(format!("{path}: children in a different order"));
+            }
+        }
+    }
+    assert!(
+        mismatches.is_empty(),
+        "the fast backend differs from the oracle (strict: {strict}):\n{}",
+        mismatches
+            .iter()
+            .take(20)
+            .cloned()
+            .collect::<Vec<_>>()
+            .join("\n")
+    );
 }
 
 /// Finds a node by its path below the root, as `/`-separated stored names.
@@ -321,4 +434,156 @@ fn a_folder_with_100000_entries() {
     // Equal sizes sort by name.
     assert_eq!(tree.name(tree.children(node)[0]), b"f000000");
     assert_eq!(tree.name(tree.children(node)[99_999]), b"f099999");
+}
+
+#[test]
+#[should_panic(expected = "differs from the oracle")]
+fn the_comparison_finds_differences() {
+    use tmdu::scan::synthetic::{build, dir, file};
+    let a = build("r", vec![dir("d", vec![file("x", 10)])], SizeMode::Disk);
+    let b = build("r", vec![dir("d", vec![file("y", 10)])], SizeMode::Disk);
+    compare(&a, &b, false);
+}
+
+/// Many folders, files, and hard links across folders: work for every worker, and hard links
+/// whose first sighting depends on timing (spec 06 §3).
+#[test]
+fn a_wide_tree_on_many_threads() {
+    let tmp = tempfile::tempdir().unwrap();
+    for i in 0..60 {
+        let d = tmp.path().join(format!("d{i:02}"));
+        for j in 0..20 {
+            let e = d.join(format!("e{j:02}"));
+            fs::create_dir_all(&e).unwrap();
+            for k in 0..5 {
+                write_file(&e.join(format!("f{k}")), 100 * (i + j + k + 1));
+            }
+        }
+    }
+    write_file(&tmp.path().join("shared"), 50_000);
+    #[cfg(unix)]
+    for i in 0..60 {
+        fs::hard_link(
+            tmp.path().join("shared"),
+            tmp.path().join(format!("d{i:02}/e00/link")),
+        )
+        .unwrap();
+    }
+    let tree = scan_dir(tmp.path());
+    check_invariants(&tree);
+    let root = tree.node(Tree::ROOT);
+    assert_eq!(root.dirs(), 60 + 60 * 20);
+    let links = if cfg!(unix) { 60 } else { 0 };
+    assert_eq!(root.files(), 60 * 20 * 5 + 1 + links);
+}
+
+/// A chain 2,000 folders deep whose full path is far longer than `PATH_MAX`: the fast backend
+/// opens long paths a piece at a time (spec 18 §3). Built and removed with relative operations.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_chain_2000_deep_with_a_very_long_path() {
+    use rustix::fs::{Mode, OFlags, mkdirat, open, openat};
+    let tmp = tempfile::tempdir().unwrap();
+    let name = "deep-folder";
+    let dir = OFlags::RDONLY | OFlags::DIRECTORY;
+    let mut at = open(tmp.path(), dir, Mode::empty()).unwrap();
+    for _ in 0..2000 {
+        mkdirat(&at, name, Mode::from_raw_mode(0o755)).unwrap();
+        at = openat(&at, name, dir, Mode::empty()).unwrap();
+    }
+    let leaf = openat(
+        &at,
+        "leaf",
+        OFlags::WRONLY | OFlags::CREATE,
+        Mode::from_raw_mode(0o644),
+    )
+    .unwrap();
+    rustix::io::write(&leaf, b"x").unwrap();
+    drop((leaf, at));
+
+    let options = ScanOptions {
+        threads: NonZeroUsize::new(4),
+        ..ScanOptions::default()
+    };
+    let tree = scan(tmp.path(), &options).unwrap().0;
+    check_invariants(&tree);
+    let root = tree.node(Tree::ROOT);
+    assert_eq!((root.files(), root.dirs()), (1, 2000));
+    assert_eq!(tree.errors(), 0, "every level was listed");
+    let mut at = Tree::ROOT;
+    for _ in 0..2000 {
+        at = tree.children(at)[0];
+        assert!(!tree.node(at).flags().contains(Flags::UNREADABLE));
+    }
+    assert_eq!(tree.name(tree.children(at)[0]), b"leaf");
+}
+
+/// Cancelling stops the workers soon and still ends with `Finished`.
+#[test]
+fn cancelling_a_scan_finishes_it() {
+    use std::time::{Duration, Instant};
+    use tmdu::scan::{ScanEvent, start};
+    let tmp = tempfile::tempdir().unwrap();
+    for i in 0..300 {
+        fs::create_dir_all(tmp.path().join(format!("a{i}/b/c"))).unwrap();
+    }
+    let options = ScanOptions {
+        threads: NonZeroUsize::new(4),
+        ..ScanOptions::default()
+    };
+    let (_tree, scan) = start(tmp.path(), &options).unwrap();
+    scan.cancel();
+    let began = Instant::now();
+    loop {
+        match scan.events().recv_timeout(Duration::from_secs(10)) {
+            Ok(ScanEvent::Finished) => break,
+            Ok(ScanEvent::Record(_)) => {}
+            Err(err) => panic!("no Finished after cancelling: {err}"),
+        }
+    }
+    assert!(began.elapsed() < Duration::from_secs(5));
+}
+
+/// The privileged mount fixtures (spec 18 §3), built by `.github/scripts/make-mounts.sh` in the
+/// folder named by `TMDU_MOUNT_FIXTURE`: CI runs it under `sudo` on Linux, then this test with
+/// `--ignored`. Locally: `unshare -rm` gives a namespace where the script can mount.
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "needs the mounts of .github/scripts/make-mounts.sh (TMDU_MOUNT_FIXTURE)"]
+fn mount_classes() {
+    let root = std::path::PathBuf::from(
+        std::env::var_os("TMDU_MOUNT_FIXTURE").expect("TMDU_MOUNT_FIXTURE names the fixture"),
+    );
+    let flags = |tree: &Tree, name: &str| tree.node(find(tree, name)).flags();
+    let files = |tree: &Tree, name: &str| tree.node(find(tree, name)).files();
+
+    // Defaults: the tmpfs is entered, the overlay and proc are skipped and flagged.
+    let tree = scan_checked(&root, false);
+    assert_eq!(files(&tree, "tmpfs"), 1);
+    assert!(flags(&tree, "overlay").contains(Flags::IMAGE));
+    assert!(flags(&tree, "proc").contains(Flags::VIRTUAL));
+    assert_eq!(files(&tree, "overlay") + files(&tree, "proc"), 0);
+    assert_eq!(tree.mounts_skipped(), 2);
+
+    for backend in [BackendKind::Auto, BackendKind::Portable] {
+        // `-x`: the tmpfs is another filesystem.
+        let options = ScanOptions {
+            one_file_system: true,
+            backend,
+            ..ScanOptions::default()
+        };
+        let tree = scan(&root, &options).unwrap().0;
+        assert!(flags(&tree, "tmpfs").contains(Flags::OTHER_FILESYSTEM));
+        assert_eq!(files(&tree, "tmpfs"), 0);
+
+        // `--all-mounts`: the overlay is entered; proc never is.
+        let options = ScanOptions {
+            all_mounts: true,
+            backend,
+            ..ScanOptions::default()
+        };
+        let tree = scan(&root, &options).unwrap().0;
+        assert_eq!(files(&tree, "overlay"), 1);
+        assert!(flags(&tree, "proc").contains(Flags::VIRTUAL));
+    }
 }

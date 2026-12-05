@@ -6,7 +6,7 @@ use std::io;
 use std::path::Path;
 
 use super::backend::{
-    Backend, DirError, DirJob, EntryMeta, Flags, Kind, MountClass, RecordBuilder,
+    Backend, DirError, DirJob, EntryMeta, Flags, Kind, MountClass, MountKey, RecordBuilder,
 };
 use super::mounts::MountTable;
 use super::names;
@@ -60,7 +60,11 @@ impl Backend for Portable {
         Ok(())
     }
 
-    fn classify_mount(&self, path: &Path) -> MountClass {
+    fn root_meta(&self, path: &Path) -> io::Result<EntryMeta> {
+        root_meta(path)
+    }
+
+    fn classify_mount(&self, path: &Path, _mount: MountKey) -> MountClass {
         self.mounts.classify(path)
     }
 }
