@@ -13,7 +13,7 @@ Status values: **Idea** (captured, not designed) · **Planned** (designed, sched
 PR #5 (R-010) was pushed and merged as the owner asked, after a fix for path separators in the
 explorer snapshots on Windows: all checks passed on every runner, and CI, CodeQL, and Scorecard
 passed on `main` at `c924c5c`. Then the owner asked to start R-006 while CI ran. Done:
-- **R-006 done** (D-052, Proposed): the parallel work-stealing engine and the Linux backend
+- **R-006 done** (D-052): the parallel work-stealing engine and the Linux backend
   (`openat`, `getdents64`, `statx`, mount ids; no `unsafe` code). `/usr` (1.8 million entries)
   scans in 1.36 s against 6.00 s for the portable backend; `/` (7.1 million) in 6.1 s against
   26.0 s. `crossbeam-deque` and `rustc-hash` are added, and `rustix` now builds on Linux too.
@@ -22,10 +22,12 @@ passed on `main` at `c924c5c`. Then the owner asked to start R-006 while CI ran.
   cancellation; privileged mount fixtures run in CI under `sudo` (checked here in a user namespace).
 - Left for R-026: chunked records and cancellation inside very large directories.
 
-**Next:** the owner reviews D-052; then the R-006 PR when the owner asks (CI will run the mount
-fixtures for the first time). Then R-007 or R-008 (macOS and Windows backends) or R-009 (benchmarks).
-Waiting on the owner: D-052, a try of the explorer on Windows and macOS, R-025 when a Mac is at
-hand, and deleting the remote branch `session/2026-12-04-explorer` (the agent was not allowed to).
+- The owner accepted D-052 and asked to push and open the PR.
+
+**Next:** the R-006 PR (CI runs the mount fixtures for the first time), merged when the owner asks.
+Then R-007 or R-008 (macOS and Windows backends) or R-009 (benchmarks). Waiting on the owner: the
+go-ahead to merge, a try of the explorer on Windows and macOS, R-025 when a Mac is at hand, and
+deleting the remote branch `session/2026-12-04-explorer` (the agent was not allowed to).
 
 Earlier sessions are in [session-log.md](session-log.md). At the end of a session, the entry above
 moves there (newest first) and is replaced by the new one.

@@ -730,7 +730,7 @@ Template:
 
 ## D-052 — Parallel engine and Linux backend details
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-04)
 - Decision:
   - **Engine** (spec 05 §4) as designed: per-worker LIFO queues, a global injector for the root,
     stealing, an atomic count of outstanding jobs, a 64-way sharded hard-link set (`rustc-hash`).
