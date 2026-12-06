@@ -1,7 +1,9 @@
 //! The `Backend` trait and the record a backend fills for each directory (spec 05 §4–5).
 
+use std::any::Any;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 /// What an entry is (spec 06 §1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -130,14 +132,33 @@ pub enum MountClass {
     DuplicateView,
 }
 
+/// Something a backend keeps open for a directory's subdirectories, such as the directory's
+/// open handle, so they can be opened relative to it (D-053). The engine passes it along without
+/// looking inside; it is released when the last subdirectory job holding it is done.
+pub type DirHandle = Arc<dyn Any + Send + Sync>;
+
 /// One directory to list.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct DirJob {
     /// The id the engine assigned (spec 05 §4).
     pub id: u32,
     pub path: PathBuf,
     pub depth: u32,
     pub mount: MountKey,
+    /// What the backend kept of the parent directory, if anything.
+    pub parent: Option<DirHandle>,
+}
+
+impl std::fmt::Debug for DirJob {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DirJob")
+            .field("id", &self.id)
+            .field("path", &self.path)
+            .field("depth", &self.depth)
+            .field("mount", &self.mount)
+            .field("parent", &self.parent.is_some())
+            .finish()
+    }
 }
 
 /// What a backend reports for each entry.
@@ -222,9 +243,16 @@ pub struct RecordBuilder {
     pub(crate) names: Vec<u8>,
     pub(crate) entries: Vec<(u32, u32, EntryMeta)>,
     pub(crate) skipped: u32,
+    /// What the backend keeps for this directory's subdirectories.
+    pub(crate) handle: Option<DirHandle>,
 }
 
 impl RecordBuilder {
+    /// Passes `handle` to every subdirectory of the directory being listed (D-053).
+    pub fn keep_for_children(&mut self, handle: DirHandle) {
+        self.handle = Some(handle);
+    }
+
     /// Adds one entry. `name` is the raw name (bytes on Unix, WTF-8 on Windows).
     pub fn push(&mut self, name: &[u8], meta: EntryMeta) {
         let start = u32::try_from(self.names.len()).unwrap_or(u32::MAX);
@@ -242,6 +270,7 @@ impl RecordBuilder {
         self.names.clear();
         self.entries.clear();
         self.skipped = 0;
+        self.handle = None;
     }
 }
 

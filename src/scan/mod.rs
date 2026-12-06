@@ -188,6 +188,7 @@ pub fn start(path: &Path, options: &ScanOptions) -> Result<(Tree, Scan), StartEr
         path: resolved,
         depth: 0,
         mount: root_meta.mount,
+        parent: None,
     };
     let worker_cancel = Arc::clone(&cancel);
     let worker_options = *options;
@@ -262,4 +263,19 @@ pub fn scan(path: &Path, options: &ScanOptions) -> Result<(Tree, Summary), Start
     let (mut tree, scan) = start(path, options)?;
     let summary = scan.finish(&mut tree);
     Ok((tree, summary))
+}
+
+/// The benchmark floor (spec 13 §3): lists everything below `path` with the same backend and
+/// threads as a real scan, but only counts the entries instead of building a tree. Returns the
+/// number of entries, the root included.
+pub fn count(path: &Path, options: &ScanOptions) -> Result<(u64, Summary), StartError> {
+    let (_, scan) = start(path, options)?;
+    let mut entries = 1;
+    while let Ok(event) = scan.events.recv() {
+        match event {
+            ScanEvent::Record(record) => entries += record.entries.len() as u64,
+            ScanEvent::Finished => break,
+        }
+    }
+    Ok((entries, scan.summary()))
 }

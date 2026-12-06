@@ -7,5 +7,9 @@ rust-version.workspace = true
 license.workspace = true
 publish = false
 
+[dependencies]
+# The corpus generator and the floor walk live in the tmdu library (spec 13 §3).
+tmdu = { path = ".." }
+
 [lints]
 workspace = true

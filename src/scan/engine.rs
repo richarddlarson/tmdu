@@ -246,6 +246,7 @@ fn list(
                     path,
                     depth: job.depth + 1,
                     mount: meta.mount,
+                    parent: builder.handle.clone(),
                 });
             }
         }
@@ -260,6 +261,9 @@ fn list(
             child,
         });
     }
+
+    // Only the subdirectory jobs hold the parent's handle from here on.
+    builder.handle = None;
 
     // The record goes first, so the owner knows the parent before any child (spec 05 §4).
     if shared.events.send(ScanEvent::Record(record)).is_err() {

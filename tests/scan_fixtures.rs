@@ -6,6 +6,7 @@ use std::fs::{self, File};
 use std::num::NonZeroUsize;
 use std::path::Path;
 
+use tmdu::corpus::{self, Corpus};
 use tmdu::scan::backend::{Flags, Kind};
 use tmdu::scan::tree::{NodeId, SizeMode, Tree};
 use tmdu::scan::{BackendKind, ScanOptions, StartError, scan};
@@ -434,6 +435,22 @@ fn a_folder_with_100000_entries() {
     // Equal sizes sort by name.
     assert_eq!(tree.name(tree.children(node)[0]), b"f000000");
     assert_eq!(tree.name(tree.children(node)[99_999]), b"f099999");
+}
+
+/// The `realistic` benchmark corpus at 100,000 entries (spec 18 §4): the fast backend must agree
+/// with the oracle and `du` on a tree shaped like a real home folder.
+#[test]
+fn the_realistic_corpus_matches_the_oracle() {
+    let tmp = tempfile::tempdir().unwrap();
+    let corpus = Corpus::parse("realistic-100k").unwrap();
+    let plan = corpus.plan(corpus::DEFAULT_SEED);
+    plan.create(tmp.path(), 8).unwrap();
+    let tree = scan_dir(tmp.path());
+    let stats = plan.stats();
+    let root = tree.node(Tree::ROOT);
+    assert_eq!(u64::from(root.files() + root.dirs()), stats.entries);
+    assert_eq!(u64::from(root.dirs()), stats.dirs);
+    check_invariants(&tree);
 }
 
 #[test]

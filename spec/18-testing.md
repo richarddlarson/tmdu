@@ -49,7 +49,8 @@ on that filesystem), counts, flags, and totals.
 For every fixture of §3 and for the `realistic` corpus at 100,000 entries: scan with the fast backend
 and with the portable backend, sort both, and compare node by node (spec 06 §7). Any difference fails
 with a readable diff of the first mismatches. The fast backend runs twice: on one thread, where even
-the hard-link choice must match, and on eight (D-052). The `realistic` corpus comes with R-009. On Linux and macOS, the disk-usage total of the scan
+the hard-link choice must match, and on eight (D-052). The `realistic` corpus is built by
+`tmdu::corpus` from the fixed seed (D-054). On Linux and macOS, the disk-usage total of the scan
 root is also compared with `du -sk` (both count hard links once).
 
 ## 5. Rendering snapshots (`insta`)
