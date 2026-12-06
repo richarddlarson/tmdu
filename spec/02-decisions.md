@@ -887,7 +887,7 @@ Template:
 
 ## D-056 — Windows backend details
 - Date: 2026-12-05
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision:
   - **The backend** (spec 09, `scan/windows.rs`) is `--backend auto` on Windows. Each folder is
     opened once by its path (`OpenOptions` with `FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES |

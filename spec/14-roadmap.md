@@ -42,7 +42,7 @@ R-009 next. Done:
   `scan/dirinfo.rs` (no `unsafe`, tested here), folders' own sizes from `FileStandardInfo`, every
   file id in the dedupe set on volumes with hard links, the backup privilege when held, and the
   `FileIdBothDirectoryInfo` and portable fallbacks. Linted for both Windows targets here; not yet
-  run.
+  run. The owner accepted D-056 on 2026-12-06 and asked for the push.
 
 **Next:** push so CI runs the Windows backend for the first time (every fixture is compared with
 the oracle there) and `bench.yml` shows its speed. Then R-007,
