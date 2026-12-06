@@ -9,7 +9,7 @@ Status values: **Idea** (captured, not designed) · **Planned** (designed, sched
 **In progress** · **Done**.
 
 ## Where we left off (updated at the end of each working session)
-**2026-12-06 (session 4; branch `session/2026-12-06-macos`, not pushed yet):** PR #8 (the Windows
+**2026-12-06 (session 4; branch `session/2026-12-06-macos`, PR #9):** PR #8 (the Windows
 backend, D-056) was pushed, fixed (the `--version` text), and merged as the owner asked: all 17
 checks passed, the Windows backend's tests passed on its first run, and CI, CodeQL, and Scorecard
 passed on `main` at `5e88c2e`. On Windows `realistic-100k` takes 0.167 s (x64) and 0.133 s (ARM64),
@@ -25,11 +25,18 @@ measurements. Done:
   `realistic-1m` 0.728 s → 0.689 s, glibc unchanged.
 - This machine was heavily loaded by other programs during the measurements; small differences
   (under 2%) are within noise.
+- **PR #9** (the commit above) passed all 17 checks on its first run: the macOS backend passed
+  every fixture against the oracle on both Mac runners. `realistic-100k` (quick run): Intel
+  0.640 s → 0.127 s (floor 0.124 s), Apple Silicon 0.591 s → 0.251 s (floor 0.209 s).
+- **Privacy-blocked folders** (D-060), following the owner's direction: labeled
+  `privacy blocked`, counted in the print header, with a one-line pointer to a new
+  `Privacy blocked folders` section of `--help`; in the explorer, opening one shows that text in
+  an overlay drawn like the `?` help. Print-header counts that don't fit go on a second line.
+  Not pushed yet.
 
-**Next:** push, so CI runs the macOS backend for the first time (every fixture against the oracle)
-and `bench.yml` shows its speed next to `main`. Waiting on the owner: D-057 to D-059 (Proposed);
-the wording for privacy-protected folders in the summary (spec 08 §3); how to handle the Apple
-Silicon P-3 miss (spec 13 §6); the explorer on Windows and macOS; R-025 when a Mac is at hand.
+**Next:** waiting on the owner: D-057 to D-060 (Proposed; D-060 follows the owner's direction);
+whether to push D-060 to PR #9; how to handle the Apple Silicon P-3 miss (spec 13 §6); the
+explorer on Windows and macOS; R-025 when a Mac is at hand.
 
 Earlier sessions are in [session-log.md](session-log.md). At the end of a session, the entry above
 moves there (newest first) and is replaced by the new one.
@@ -119,10 +126,10 @@ moves there (newest first) and is replaced by the new one.
   and mount classification (spec 07); oracle-equivalence tests (spec 18 §4).
 
 ### R-007 — macOS backend
-- **Status:** In progress (2026-12-06; D-057). Written and linted for both macOS targets; its
-  tests (every fixture against the oracle) run only in CI. Left: the [measure] thread cap,
-  checking a real system volume against the oracle (R-025), HFS+ directory hard links, and naming
-  privacy-protected folders in the summary (spec 08 §3; the wording is the owner's to approve).
+- **Status:** In progress (2026-12-06; D-057). Its tests (every fixture against the oracle)
+  passed on both Mac runners in PR #9. Privacy-blocked folders are named and explained (D-060).
+  Left: the [measure] thread cap, checking a real system volume against the oracle (R-025), and
+  HFS+ directory hard links.
 - **Scope:** `getattrlistbulk` backend, firmlinks and volume groups, privacy reporting (spec 08).
 
 ### R-008 — Windows backend

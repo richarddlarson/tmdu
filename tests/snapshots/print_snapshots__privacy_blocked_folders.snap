@@ -1,0 +1,25 @@
+---
+source: tests/print_snapshots.rs
+expression: "pictures.join(\"\\n\")"
+---
+/home/alex  ·  3.4 GiB  ·  3 files  ·  5 dirs  ·  1.2s
+1 unreadable  ·  2 privacy blocked
+  Pictures/    3.0 GiB  88.5% ██████████████████████████████▏···          1 file
+  Documents/   400 MiB  11.5% ███▉······························          1 file
+  notes.md    12.0 KiB   0.0% ··································
+  Mail/        4.0 KiB   0.0% ·································· privacy blocked
+  Messages/    4.0 KiB   0.0% ·································· privacy blocked
+  locked/      4.0 KiB   0.0% ··································      unreadable
+  Privacy blocked: see "Privacy blocked folders" in tmdu --help to include them.
+
+/home/alex  ·  3.4 GiB  ·  3 files  ·  …
+1 unreadable  ·  2 privacy blocked
+  Picture…   3.0 GiB  88.5% ██████████▋·
+  Documen…   400 MiB  11.5% █▍··········
+  notes.md  12.0 KiB   0.0% ············
+  Mail/      4.0 KiB   0.0% ············
+  Message…   4.0 KiB   0.0% ············
+  locked/    4.0 KiB   0.0% ············
+  Privacy blocked: see "Privacy blocked
+  folders" in tmdu --help to include
+  them.

@@ -65,8 +65,8 @@ classifies the filesystem:
 
 ## 5. Errors
 - A directory that cannot be listed is recorded with the flag `unreadable` and a reason: permission
-  denied, privacy protection (macOS), vanished (deleted while scanning), or other. Its size is its
-  own entry's size.
+  denied, privacy protection (macOS; shown as `privacy blocked`, D-060), vanished (deleted while
+  scanning), or other. Its size is its own entry's size.
 - An entry whose metadata cannot be read is skipped and counted in the scan's error total.
 - Entries that vanish between listing and reading their metadata are ignored silently: they no longer
   exist, so they use no space.

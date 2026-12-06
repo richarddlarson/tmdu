@@ -47,9 +47,13 @@ kept only if benchmarks show a gain (D-024).
   **Full Disk Access**. Without it, listing them fails with `EPERM` even for their owner, and macOS
   may show a one-time prompt for Desktop, Documents, and Downloads, asked on behalf of the terminal
   app.
-- tmdu records these directories as `unreadable (privacy)`. When any exist, the summary and the
-  explorer's status line say how many and how to grant access (System Settings → Privacy &
-  Security → Full Disk Access → the terminal app). tmdu itself never asks for elevated access.
+- tmdu records these directories as unreadable with the reason `privacy` (JSON flags `unreadable`
+  and `privacy`) and shows them as **`privacy blocked`** (D-060). When any exist, the print header
+  counts them, a short note after the list points to the `Privacy blocked folders` section of
+  `tmdu --help`, and the explorer's status line says how many; opening one in the explorer shows
+  the same explanation in an overlay. The explanation says how to grant access (System Settings →
+  Privacy & Security → Full Disk Access → the terminal app, then reopen it). tmdu itself never asks
+  for elevated access.
 
 ## 4. APFS layout and firmlinks
 - Since macOS 10.15 the system is split into a read-only **System** volume, mounted at `/`, and a

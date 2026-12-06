@@ -75,3 +75,21 @@ pub fn home(mode: SizeMode) -> Tree {
 pub fn home_partial(records: usize) -> Tree {
     build_partial("alex", home_items(), SizeMode::Disk, records)
 }
+
+/// A Mac home folder where privacy protection blocked two folders and permissions a third
+/// (spec 08 §3, D-060).
+pub fn mac_home() -> Tree {
+    let blocked = Flags::UNREADABLE | Flags::PRIVACY;
+    build(
+        "alex",
+        vec![
+            dir("Documents", vec![file("taxes.pdf", 400 * MIB)]),
+            dir("Pictures", vec![file("trip.heic", 3 * GIB)]),
+            flagged_dir("Mail", vec![], blocked),
+            flagged_dir("Messages", vec![], blocked),
+            flagged_dir("locked", vec![], Flags::UNREADABLE),
+            file("notes.md", 12_000),
+        ],
+        SizeMode::Disk,
+    )
+}

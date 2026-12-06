@@ -63,12 +63,14 @@ root is also compared with `du -sk` (both count hard links once).
   `tests/print_snapshots.rs`), on a representative set (D-049): the box style without color at
   40 × 12, 80 × 24, 120 × 40, and 200 × 60; nested boxes; boxes with color; the list in both unit
   systems; the shaded style in 24-bit at 40 × 12 and 80 × 24, in 256 colors, and by extension; and
-  boxes by extension. Snapshots store the exact text, with escape sequences made visible as `␛`.
+  boxes by extension; and a Mac home folder with privacy-blocked folders, at 80 and 40 columns
+  (D-060). Snapshots store the exact text, with escape sequences made visible as `␛`.
 - Explorer frames from `view::compose` after scripted key and mouse sequences
   (`tests/explorer_snapshots.rs`, D-051): selection, drilling in and back, messages, style switch,
-  depth changes, extension mode with its legend, views, help overlay, hover and clicks, small
-  terminals, no color, and a partial tree during scanning (`scan::synthetic::build_partial`). Most
-  are plain text; the selection snapshots keep their escape sequences.
+  depth changes, extension mode with its legend, views, help overlay, privacy-blocked folders and
+  their overlay (D-060), hover and clicks, small terminals, no color, and a partial tree during
+  scanning (`scan::synthetic::build_partial`). Most are plain text; the selection snapshots keep
+  their escape sequences.
 - JSON output for the same trees, including invalid names.
 - Snapshot changes are reviewed like code (`cargo insta review`), never accepted blindly.
 

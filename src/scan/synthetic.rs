@@ -79,7 +79,9 @@ fn records(items: Vec<Item>) -> Vec<Record> {
             dir: id,
             ..Record::default()
         };
-        if flags.contains(Flags::UNREADABLE) {
+        if flags.contains(Flags::PRIVACY) {
+            record.error = Some(super::backend::DirError::Privacy);
+        } else if flags.contains(Flags::UNREADABLE) {
             record.error = Some(super::backend::DirError::PermissionDenied);
         }
         for item in items {

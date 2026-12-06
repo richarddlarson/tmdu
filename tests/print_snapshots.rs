@@ -12,7 +12,7 @@ use tmdu::scan::Summary;
 use tmdu::scan::tree::{SizeMode, Tree};
 
 mod common;
-use common::home;
+use common::{home, mac_home};
 
 fn summary() -> Summary {
     Summary {
@@ -161,4 +161,31 @@ fn json_of_the_same_tree() {
     let mut out = Vec::new();
     tmdu::json::write(&mut out, &tree, &summary(), Some(1)).unwrap();
     insta::assert_snapshot!(String::from_utf8(out).unwrap());
+}
+
+/// Privacy-blocked folders are counted on their own in the header, labeled in the list, and a
+/// short note says where `--help` explains them; at 40 columns the note wraps (D-060).
+#[test]
+fn privacy_blocked_folders() {
+    let tree = mac_home();
+    let mut pictures = Vec::new();
+    for width in [80, 40] {
+        let scene = Scene::new(&tree, Tree::ROOT, ColorMode::Top, false);
+        let options = PrintOptions {
+            width,
+            map_height: 8,
+            top: 12,
+            style: MapStyle::List,
+            color_by: ColorMode::Top,
+            depth: Depth::None,
+            box_depth: 1,
+            shaded_depth: None,
+            si: false,
+        };
+        let frame = compose(&scene, &summary(), &options);
+        let mut out = Vec::new();
+        frame.write(&mut out, Depth::None).unwrap();
+        pictures.push(String::from_utf8(out).unwrap());
+    }
+    insta::assert_snapshot!(pictures.join("\n"));
 }

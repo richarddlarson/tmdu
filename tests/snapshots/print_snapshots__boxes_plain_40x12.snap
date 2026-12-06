@@ -3,6 +3,7 @@ source: tests/print_snapshots.rs
 expression: text
 ---
 /home/alex  ·  116 GiB  ·  206 files  ·…
+1 unreadable
 ┌────────────┬────────────┬──────┬─────┐
 │Videos/     │Photos/     │Proje…│Down…│
 │39.8 GiB 34%│38.3 GiB 33%│      │     │

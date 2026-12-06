@@ -126,6 +126,31 @@ pub fn truncate_left(text: &str, max: usize) -> String {
     out
 }
 
+/// Breaks a line of text into lines of at most `max` cells at spaces, for notes and overlays
+/// (D-060). Wrapped lines keep the first line's indentation; a word wider than `max` is cut
+/// with `…`.
+pub fn wrap(text: &str, max: usize) -> Vec<String> {
+    if width(text) <= max {
+        return vec![text.to_owned()];
+    }
+    let indent = &text[..text.len() - text.trim_start_matches(' ').len()];
+    let mut lines = Vec::new();
+    let mut line = indent.to_owned();
+    for word in text.split(' ').filter(|w| !w.is_empty()) {
+        let fresh = line.len() == indent.len();
+        let need = width(&line) + usize::from(!fresh) + width(word);
+        if !fresh && need > max {
+            lines.push(std::mem::replace(&mut line, indent.to_owned()));
+        }
+        if line.len() > indent.len() {
+            line.push(' ');
+        }
+        line.push_str(word);
+    }
+    lines.push(line);
+    lines.into_iter().map(|l| truncate(&l, max)).collect()
+}
+
 /// Formats a size: `"<n> B"` below one unit, otherwise the value scaled below 1000 with one
 /// decimal under 100 (`"12.3 GiB"`) and none from 100 (`"143 GiB"`). `si` selects powers of 1000
 /// and `kB`, `MB`, … instead of powers of 1024 and `KiB`, `MiB`, … (spec 10 §8).
@@ -170,6 +195,16 @@ pub fn format_count(n: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wrapping_keeps_the_indentation() {
+        assert_eq!(wrap("  short", 20), ["  short"]);
+        assert_eq!(
+            wrap("  one two three four", 12),
+            ["  one two", "  three four"]
+        );
+        assert_eq!(wrap("a verylongword b", 6), ["a", "veryl…", "b"]);
+    }
 
     #[test]
     fn valid_names_pass_through() {

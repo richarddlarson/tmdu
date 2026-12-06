@@ -1,11 +1,13 @@
 //! The explorer's state (spec 11 §4): where the user is, what is selected, and how the map is
 //! drawn. Actions change it; `view::compose` draws it.
 
+use std::borrow::Cow;
 use std::time::{Duration, Instant};
 
 use super::input::Action;
 use crate::render::frame::Depth;
 use crate::render::scene::{ColorMode, sorted_children};
+use crate::render::text::format_count;
 use crate::scan::backend::{Flags, Kind};
 use crate::scan::tree::{NodeId, SizeMode, Tree};
 
@@ -22,6 +24,15 @@ pub enum View {
     MapAndList,
     Map,
     List,
+}
+
+/// A box drawn over the explorer until the next key or click (D-060): the key help, or the
+/// explanation of something the scan could not count.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Overlay {
+    Help,
+    /// Why macOS kept the scan out of a folder and how to allow it (spec 08 §3).
+    PrivacyBlocked,
 }
 
 /// What the pointer is over, resolved by `view::target`.
@@ -65,9 +76,9 @@ pub struct State {
     pub view: View,
     pub si: bool,
     pub depth: Depth,
-    pub help: bool,
+    pub overlay: Option<Overlay>,
     /// A short message for the status line, until the next key or click.
-    pub message: Option<&'static str>,
+    pub message: Option<Cow<'static, str>>,
     /// The deepest item under the pointer, if it is over the map.
     pub hover: Option<NodeId>,
     /// Time since the scan started, and whether it has finished.
@@ -97,7 +108,7 @@ impl State {
             view: settings.view,
             si: settings.si,
             depth: settings.depth,
-            help: false,
+            overlay: None,
             message: None,
             hover: None,
             elapsed: Duration::ZERO,
@@ -137,6 +148,28 @@ impl State {
         }
     }
 
+    /// Records that the scan finished. If macOS kept it out of any folders, the status line says
+    /// how many (spec 08 §3, D-060).
+    pub fn scan_finished(&mut self) {
+        self.scanning = false;
+        self.tree_changed();
+        let n = self.tree.privacy_blocked();
+        if n > 0 && self.message.is_none() {
+            let (folders, which) = if n == 1 {
+                ("folder", "it")
+            } else {
+                ("folders", "one")
+            };
+            self.message = Some(
+                format!(
+                    "{} {folders} privacy blocked: open {which} to see why",
+                    format_count(n)
+                )
+                .into(),
+            );
+        }
+    }
+
     /// Records that the tree changed (scan records were merged).
     pub fn tree_changed(&mut self) {
         self.version += 1;
@@ -145,9 +178,9 @@ impl State {
 
     /// Applies a key action. Returns true to quit.
     pub fn key(&mut self, action: Action) -> bool {
-        if self.help {
-            // Any key closes the help.
-            self.help = false;
+        if self.overlay.is_some() {
+            // Any key closes the overlay.
+            self.overlay = None;
             return false;
         }
         self.message = None;
@@ -169,12 +202,14 @@ impl State {
                         self.box_depth.saturating_sub(1).max(1)
                     };
                 } else {
-                    self.message = Some("+ and - set the box style's levels: press s for boxes");
+                    self.message =
+                        Some("+ and - set the box style's levels: press s for boxes".into());
                 }
             }
             Action::SwitchColor => {
                 if self.style == MapStyle::Boxes {
-                    self.message = Some("color by extension is for the shaded style: press s");
+                    self.message =
+                        Some("color by extension is for the shaded style: press s".into());
                 } else {
                     self.color_by = match self.color_by {
                         ColorMode::Top => ColorMode::Ext,
@@ -189,10 +224,13 @@ impl State {
                 };
                 self.tree.set_size_mode(mode);
                 self.version += 1;
-                self.message = Some(match mode {
-                    SizeMode::Disk => "showing disk usage",
-                    SizeMode::Apparent => "showing apparent sizes",
-                });
+                self.message = Some(
+                    match mode {
+                        SizeMode::Disk => "showing disk usage",
+                        SizeMode::Apparent => "showing apparent sizes",
+                    }
+                    .into(),
+                );
             }
             Action::CycleView => {
                 self.view = match self.view {
@@ -201,7 +239,7 @@ impl State {
                     View::List => View::MapAndList,
                 };
             }
-            Action::Help => self.help = true,
+            Action::Help => self.overlay = Some(Overlay::Help),
             Action::Quit => return true,
             Action::OtherKey | Action::Hover { .. } | Action::Click { .. } | Action::Resize => {}
         }
@@ -219,7 +257,7 @@ impl State {
     /// A left click on `target` at `now`: selects its top-level item; a second click on the same
     /// item within 400 ms opens it.
     pub fn click(&mut self, target: Target, now: Instant) {
-        if self.help {
+        if self.overlay.is_some() {
             return;
         }
         self.message = None;
@@ -267,15 +305,19 @@ impl State {
         };
         let node = self.tree.node(item);
         if node.kind() != Kind::Dir {
-            self.message = Some("not a folder");
+            self.message = Some("not a folder".into());
+            return;
+        }
+        if node.flags().contains(Flags::PRIVACY) {
+            self.overlay = Some(Overlay::PrivacyBlocked);
             return;
         }
         if node.flags().contains(Flags::UNREADABLE) {
-            self.message = Some("unreadable folder");
+            self.message = Some("unreadable folder".into());
             return;
         }
         if self.tree.children(item).is_empty() && !node.flags().contains(Flags::SCANNING) {
-            self.message = Some("empty folder");
+            self.message = Some("empty folder".into());
             return;
         }
         self.history.push((self.folder, self.selected));
@@ -286,7 +328,7 @@ impl State {
 
     fn back(&mut self) {
         let Some((folder, selected)) = self.history.pop() else {
-            self.message = Some("at the starting folder");
+            self.message = Some("at the starting folder".into());
             return;
         };
         self.folder = folder;
@@ -308,7 +350,7 @@ impl State {
                 self.color_by = ColorMode::Top;
             }
             MapStyle::Boxes if self.depth == Depth::None => {
-                self.message = Some("the shaded style needs a terminal with color");
+                self.message = Some("the shaded style needs a terminal with color".into());
             }
             MapStyle::Boxes => self.style = MapStyle::Shaded,
         }
@@ -375,12 +417,12 @@ mod tests {
         assert_eq!(String::from_utf8_lossy(s.tree.name(s.folder)), "big");
         assert_eq!(name(&s), "a.bin");
         s.key(Action::Open);
-        assert_eq!(s.message, Some("not a folder"));
+        assert_eq!(s.message.as_deref(), Some("not a folder"));
         s.key(Action::Back);
         assert_eq!(s.folder, Tree::ROOT);
         assert_eq!(name(&s), "big");
         s.key(Action::Back);
-        assert_eq!(s.message, Some("at the starting folder"));
+        assert_eq!(s.message.as_deref(), Some("at the starting folder"));
     }
 
     #[test]
@@ -396,8 +438,47 @@ mod tests {
             s.selected = Some(id);
             s.key(Action::Open);
             assert_eq!(s.folder, Tree::ROOT);
-            assert_eq!(s.message, Some(message));
+            assert_eq!(s.message.as_deref(), Some(message));
         }
+    }
+
+    /// Opening a privacy-blocked folder explains it in an overlay, which any key closes; the end
+    /// of the scan says how many there are (D-060).
+    #[test]
+    fn privacy_blocked_folders_explain_themselves() {
+        let blocked = Flags::UNREADABLE | Flags::PRIVACY;
+        let tree = build(
+            "home",
+            vec![
+                file("notes.md", 1000),
+                flagged_dir("Mail", vec![], blocked),
+                flagged_dir("Messages", vec![], blocked),
+            ],
+            SizeMode::Disk,
+        );
+        let mut s = state();
+        s.tree = tree;
+        s.folder = Tree::ROOT;
+        s.scan_finished();
+        assert_eq!(
+            s.message.as_deref(),
+            Some("2 folders privacy blocked: open one to see why")
+        );
+        let mail = s
+            .items()
+            .into_iter()
+            .find(|k| s.tree.name(k.0) == b"Mail")
+            .unwrap()
+            .0;
+        s.selected = Some(mail);
+        s.key(Action::Open);
+        assert_eq!(s.folder, Tree::ROOT);
+        assert_eq!(s.overlay, Some(Overlay::PrivacyBlocked));
+        assert!(
+            !s.key(Action::Quit),
+            "a key closes the overlay without quitting"
+        );
+        assert!(s.overlay.is_none());
     }
 
     #[test]
@@ -433,9 +514,12 @@ mod tests {
         s.key(Action::SwitchColor);
         assert!(s.message.is_some());
         s.key(Action::Help);
-        assert!(s.help);
+        assert_eq!(s.overlay, Some(Overlay::Help));
         s.key(Action::Quit);
-        assert!(!s.help, "a key closes the help without quitting");
+        assert!(
+            s.overlay.is_none(),
+            "a key closes the help without quitting"
+        );
         assert!(s.key(Action::Quit));
     }
 
