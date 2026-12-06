@@ -32,8 +32,10 @@ R-009 next. Done:
 - On this machine the home folder is on ecryptfs, which can't keep sparse files: corpora go in a
   folder on plain ext4 (`--corpus-dir`).
 
-**Next:** the owner's review of D-053 to D-055, then a push and PR when the owner asks (the
-`bench.yml` pull-request run will be its first real run on all six runners). Then R-007 or R-008,
+- The owner accepted D-053 to D-055 and asked to push and open the PR.
+
+**Next:** the R-009 PR (its `bench.yml` pull-request run is the workflow's first real run on all
+six runners), merged when the owner asks. Then R-007 or R-008,
 or R-026 to R-028. Waiting on the owner: the explorer on Windows and macOS, and R-025 when a Mac is
 at hand.
 
