@@ -1010,10 +1010,11 @@ Template:
 
 ## D-060 — Privacy-blocked folders and explanation overlays
 - Date: 2026-12-06
-- Status: Proposed. The approach is the owner's (2026-12-06): say "privacy blocked" so users know
-  exactly why a folder wasn't counted; outside the explorer, add only a short line saying where
-  the help explains it; long explanations only in the explorer, shown in the same way wherever
-  they come up. The wording and details below are the assistant's, for the owner to approve.
+- Status: Accepted (by the owner, 2026-12-06). The approach is the owner's: say "privacy blocked"
+  so users know exactly why a folder wasn't counted; outside the explorer, add only a short line
+  saying where the help explains it; long explanations only in the explorer, shown in the same way
+  wherever they come up. The owner approved the wording and details below, which the assistant
+  proposed.
 - Decision:
   - **Label:** a folder macOS privacy protection kept the scan out of (`EPERM`, spec 08 §3) is
     labeled `privacy blocked` in the list's count column, the explorer's status line (instead of

@@ -32,10 +32,9 @@ measurements. Done:
   `privacy blocked`, counted in the print header, with a one-line pointer to a new
   `Privacy blocked folders` section of `--help`; in the explorer, opening one shows that text in
   an overlay drawn like the `?` help. Print-header counts that don't fit go on a second line.
-  Not pushed yet.
+  The owner accepted D-060. Not pushed yet.
 
-**Next:** waiting on the owner: D-057 to D-060 (Proposed; D-060 follows the owner's direction);
-whether to push D-060 to PR #9; how to handle the Apple Silicon P-3 miss (spec 13 §6); the
+**Next:** waiting on the owner: D-057 to D-059 (Proposed); whether to push D-060 to PR #9; how to handle the Apple Silicon P-3 miss (spec 13 §6); the
 explorer on Windows and macOS; R-025 when a Mac is at hand.
 
 Earlier sessions are in [session-log.md](session-log.md). At the end of a session, the entry above
