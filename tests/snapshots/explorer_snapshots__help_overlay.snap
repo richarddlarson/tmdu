@@ -27,7 +27,7 @@ expression: "plain(&draw(&mut s, &mut cache, 80, 30))"
 █ Dow│   right-click         back                                        │1 file
 █ Gam│   wheel               previous / next item                        │ files
 █ bac│                                                                   │
-█ Mus│ Press any key to close this help.                                 │ files
+█ Mus│ Press any key to close.                                           │ files
 █ .lo└───────────────────────────────────────────────────────────────────┘1 file
 █ .cache/                  3.0 GiB   2.6% ▊                               1 file
  Videos  39.8 GiB  34.4%  54 files  2 dirs

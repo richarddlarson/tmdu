@@ -200,6 +200,25 @@ pub fn node_path(tree: &Tree, root: &str, node: NodeId) -> String {
     }
 }
 
+/// How a folder macOS privacy protection kept the scan out of is labeled (spec 08 §3, D-060).
+pub const PRIVACY_BLOCKED: &str = "privacy blocked";
+
+/// The names of a node's flags as the explorer's status line shows them (spec 11 §4): those of
+/// spec 06, except that a privacy-blocked folder is `privacy blocked` rather than `unreadable`
+/// and `privacy` (D-060).
+pub fn flag_labels(flags: Flags) -> impl Iterator<Item = &'static str> {
+    let privacy = flags.contains(Flags::PRIVACY);
+    Flags::NAMED.iter().filter_map(move |&(flag, name)| {
+        if !flags.contains(flag) || (privacy && flag == Flags::UNREADABLE) {
+            None
+        } else if flag == Flags::PRIVACY {
+            Some(PRIVACY_BLOCKED)
+        } else {
+            Some(name)
+        }
+    })
+}
+
 /// The count column text of a list row (spec 10 §6): file counts for folders, or why a folder
 /// has none.
 pub fn count_text(tree: &Tree, id: NodeId) -> String {
@@ -208,6 +227,9 @@ pub fn count_text(tree: &Tree, id: NodeId) -> String {
         return String::new();
     }
     let flags = node.flags();
+    if flags.contains(Flags::PRIVACY) {
+        return PRIVACY_BLOCKED.to_owned();
+    }
     if flags.intersects(Flags::UNREADABLE) {
         return "unreadable".to_owned();
     }

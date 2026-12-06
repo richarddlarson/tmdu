@@ -151,7 +151,7 @@ One row per item of the current folder, in size order. Columns, left to right:
 | size | 1 + 9, right-aligned | formatted size (§8) |
 | percent | 7 | `" %5.1f%"` of the current folder, in gray `(170, 170, 170)` |
 | bar | the rest, at least 12 (the name narrows to keep it) | one blank column, then the bar, in the item's color, on a track of `(45, 45, 45)` |
-| count | 1 + widest count, right-aligned | `"1,234 files"` (`"1 file"`) for folders, `unreadable` if flagged, the reason for a skipped mount point (`network`, `virtual`, `image`, `other filesystem`, `duplicate view`), `scanning…` while scanning, empty for files; gray `(140, 140, 140)` |
+| count | 1 + widest count, right-aligned | `"1,234 files"` (`"1 file"`) for folders, `privacy blocked` or `unreadable` if flagged (D-060), the reason for a skipped mount point (`network`, `virtual`, `image`, `other filesystem`, `duplicate view`), `scanning…` while scanning, empty for files; gray `(140, 140, 140)` |
 
 - If the terminal is too narrow for a 4-column bar, the count column is dropped.
 - **Bars** are `fraction × width × 8` eighths, rounded: full blocks `█`, then one of

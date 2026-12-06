@@ -57,6 +57,7 @@ pub fn run(root: &Path, options: ScanOptions, settings: Settings) -> Result<(), 
                 match running.events().try_recv() {
                     Ok(ScanEvent::Record(record)) => {
                         state.tree.merge(&record);
+                        running.recycle(record);
                         merged = true;
                         if Instant::now() >= budget {
                             break;
@@ -74,8 +75,7 @@ pub fn run(root: &Path, options: ScanOptions, settings: Settings) -> Result<(), 
             }
             state.elapsed = started.elapsed();
             if finished {
-                state.scanning = false;
-                state.tree_changed();
+                state.scan_finished();
                 scan = None;
                 dirty = true;
             }
@@ -144,7 +144,7 @@ fn handle(state: &mut State, cache: &MapCache, geometry: &Geometry, action: Acti
             false
         }
         Action::Resize => false,
-        Action::RightClick if state.help => false,
+        Action::RightClick if state.overlay.is_some() => false,
         _ => state.key(action),
     }
 }

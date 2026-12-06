@@ -12,7 +12,7 @@ use tmdu::render::scene::ColorMode;
 use tmdu::scan::tree::{SizeMode, Tree};
 
 mod common;
-use common::{home, home_partial};
+use common::{home, home_partial, mac_home};
 
 fn settings(depth: Depth) -> Settings {
     Settings {
@@ -235,4 +235,28 @@ fn while_scanning() {
     assert!(s.tree.node(Tree::ROOT).files() > 0);
     let mut cache = MapCache::default();
     insta::assert_snapshot!(plain(&draw(&mut s, &mut cache, 80, 24)));
+}
+
+/// The end of a scan with privacy-blocked folders, one selected, and the overlay that opening it
+/// shows (D-060).
+#[test]
+fn privacy_blocked_folders() {
+    let mut s = State::new(mac_home(), "/Users/alex".to_owned(), settings(Depth::None));
+    s.elapsed = Duration::from_millis(1234);
+    s.scan_finished();
+    let mut cache = MapCache::default();
+    let mut lines = vec![row(&draw(&mut s, &mut cache, 80, 24), 22)];
+    let mail = s
+        .items()
+        .iter()
+        .position(|k| s.tree.name(k.0) == b"Mail")
+        .unwrap();
+    keys(&mut s, &[Action::First]);
+    for _ in 0..mail {
+        s.key(Action::Down);
+    }
+    lines.push(row(&draw(&mut s, &mut cache, 80, 24), 22));
+    s.key(Action::Open);
+    let overlay = plain(&draw(&mut s, &mut cache, 80, 24));
+    insta::assert_snapshot!(format!("{}\n\n{overlay}", lines.join("\n")));
 }

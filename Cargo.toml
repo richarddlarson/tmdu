@@ -58,9 +58,13 @@ windows-sys = { version = "0.101", features = [
 ] }
 
 [target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
-# Linux: openat, getdents64, and statx for the fast backend (spec 07). macOS: statfs for mount
-# classification (spec 08).
-rustix = { version = "1.1", default-features = false, features = ["std", "fs"] }
+# Linux: openat, getdents64, and statx for the fast backend (spec 07). macOS: openat, fstatat,
+# statfs, and the open-file limit for the fast backend and mount classification (spec 08).
+rustix = { version = "1.1", default-features = false, features = ["std", "fs", "process"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# getattrlistbulk, which rustix doesn't wrap (spec 08 §1, spec 05 §6).
+libc = { version = "0.2", default-features = false }
 
 [dev-dependencies]
 insta = "1.49"

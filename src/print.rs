@@ -1,6 +1,5 @@
 //! Print mode: scan, wait for completion, render one picture, exit (spec 11 §3).
 
-use std::fmt::Write as _;
 use std::io::{self, BufWriter, IsTerminal, Write};
 use std::path::Path;
 use std::sync::mpsc::RecvTimeoutError;
@@ -10,8 +9,8 @@ use crate::cli::{Cli, ColorBy, Style as CliStyle};
 use crate::render::frame::{Depth, Frame, Style};
 use crate::render::list::{self, Row};
 use crate::render::palette::{Rgb, item_color};
-use crate::render::scene::{ColorMode, Scene, count_text, files_text, node_path};
-use crate::render::text::{format_count, truncate, truncate_left, width};
+use crate::render::scene::{ColorMode, PRIVACY_BLOCKED, Scene, count_text, files_text, node_path};
+use crate::render::text::{format_count, truncate, truncate_left, width, wrap};
 use crate::render::{boxes, shaded};
 use crate::scan::tree::Tree;
 use crate::scan::{self, ScanEvent, ScanOptions, StartError, Summary, display_path};
@@ -101,7 +100,9 @@ pub fn run(cli: &Cli, root: &Path, options: ScanOptions) -> Result<(), PrintErro
         ColorMode::Top => tree.children(Tree::ROOT).len(),
         ColorMode::Ext => scene.exts.len(),
     };
-    let list_rows = cli.top.min(items);
+    // The header's second line and the notes take rows too (D-060).
+    let list_rows =
+        cli.top.min(items) + header(&scene, &summary, width).len() + notes(&tree, width).len() - 1;
     #[allow(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
@@ -149,6 +150,7 @@ fn scan_with_progress(root: &Path, options: ScanOptions) -> Result<(Tree, Summar
             Ok(ScanEvent::Record(record)) => {
                 recent = Some(record.dir);
                 tree.merge(&record);
+                scan.recycle(record);
             }
             Ok(ScanEvent::Finished) | Err(RecvTimeoutError::Disconnected) => break,
             Err(RecvTimeoutError::Timeout) => {}
@@ -292,31 +294,57 @@ pub fn compose(scene: &Scene, summary: &Summary, o: &PrintOptions) -> Frame {
         }
     };
     let list = list::render(&rows, scene.total(), o.width, o.si, color);
+    let notes = notes(tree, o.width);
 
-    let height =
-        1 + map.as_ref().map_or(0, Frame::height) + list.height() + usize::from(more.is_some());
+    let height = header.len()
+        + map.as_ref().map_or(0, Frame::height)
+        + list.height()
+        + usize::from(more.is_some())
+        + notes.len();
     let mut frame = Frame::new(o.width, height);
-    frame.put_str(0, 0, &header, o.width, Style::PLAIN.bold());
-    let mut y = 1;
+    for (y, line) in header.iter().enumerate() {
+        frame.put_str(0, y, line, o.width, Style::PLAIN.bold());
+    }
+    let mut y = header.len();
     if let Some(map) = &map {
         frame.blit(map, 0, y);
         y += map.height();
     }
     frame.blit(&list, 0, y);
     y += list.height();
+    let gray = if color { Style::fg(GRAY) } else { Style::PLAIN };
     if let Some(more) = more {
-        let style = if color { Style::fg(GRAY) } else { Style::PLAIN };
-        frame.put_str(0, y, &more, o.width, style);
+        frame.put_str(0, y, &more, o.width, gray);
+        y += 1;
+    }
+    for (i, note) in notes.iter().enumerate() {
+        frame.put_str(0, y + i, note, o.width, gray);
     }
     frame
 }
 
-/// `<path>  ·  <size>  ·  <files> files  ·  <dirs> dirs  ·  <seconds>s`, plus unreadable and
-/// skipped-mount counts when not zero. A path too long for the width is shortened from the left.
-fn header(scene: &Scene, summary: &Summary, total_width: usize) -> String {
+/// The notes after the list: for each kind of entry the scan could not count and the user can do
+/// something about, one short line that says where `--help` explains it (D-060).
+fn notes(tree: &Tree, width: usize) -> Vec<String> {
+    let mut lines = Vec::new();
+    if tree.privacy_blocked() > 0 {
+        let text = format!(
+            "  Privacy blocked: see \"{}\" in tmdu --help to include them.",
+            crate::cli::PRIVACY_HELP_TITLE
+        );
+        lines.extend(wrap(&text, width));
+    }
+    lines
+}
+
+/// `<path>  ·  <size>  ·  <files> files  ·  <dirs> dirs  ·  <seconds>s`, plus unreadable,
+/// privacy-blocked, and skipped-mount counts when not zero. A path too long for the width is
+/// shortened from the left. When the counts don't fit beside the totals they get a second line,
+/// so they are never cut off (D-060).
+fn header(scene: &Scene, summary: &Summary, total_width: usize) -> Vec<String> {
     let tree = scene.tree;
     let root = tree.node(Tree::ROOT);
-    let mut rest = format!(
+    let totals = format!(
         "  ·  {}  ·  {}  ·  {} {}  ·  {:.1}s",
         scene.format_size(scene.total()),
         files_text(u64::from(root.files())),
@@ -324,19 +352,36 @@ fn header(scene: &Scene, summary: &Summary, total_width: usize) -> String {
         if root.dirs() == 1 { "dir" } else { "dirs" },
         summary.elapsed.as_secs_f64()
     );
-    if tree.errors() > 0 {
-        let _ = write!(rest, "  ·  {} unreadable", format_count(tree.errors()));
+    // Privacy-blocked folders are counted on their own, so the reason is plain (D-060).
+    let privacy = tree.privacy_blocked();
+    let unreadable = tree.errors().saturating_sub(privacy);
+    let mut counts = Vec::new();
+    if unreadable > 0 {
+        counts.push(format!("{} unreadable", format_count(unreadable)));
+    }
+    if privacy > 0 {
+        counts.push(format!("{} {PRIVACY_BLOCKED}", format_count(privacy)));
     }
     if tree.mounts_skipped() > 0 {
         let n = tree.mounts_skipped();
         let noun = if n == 1 { "mount" } else { "mounts" };
-        let _ = write!(rest, "  ·  {} {noun} skipped", format_count(n));
+        counts.push(format!("{} {noun} skipped", format_count(n)));
     }
     let path = display_path(&summary.root);
-    let path_width = total_width.saturating_sub(width(&rest));
-    if path_width >= 8 {
-        format!("{}{rest}", truncate_left(&path, path_width))
-    } else {
-        truncate(&format!("{path}{rest}"), total_width)
+    let line = |rest: &str| {
+        let path_width = total_width.saturating_sub(width(rest));
+        if path_width >= 8 {
+            format!("{}{rest}", truncate_left(&path, path_width))
+        } else {
+            truncate(&format!("{path}{rest}"), total_width)
+        }
+    };
+    let together = std::iter::once(totals.as_str())
+        .chain(counts.iter().map(String::as_str))
+        .collect::<Vec<_>>()
+        .join("  ·  ");
+    if counts.is_empty() || total_width.saturating_sub(width(&together)) >= 8 {
+        return vec![line(&together)];
     }
+    vec![line(&totals), truncate(&counts.join("  ·  "), total_width)]
 }

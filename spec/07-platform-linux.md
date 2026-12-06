@@ -22,6 +22,10 @@ others are baseline.
   for `STATX_TYPE | STATX_MODE | STATX_NLINK | STATX_INO | STATX_SIZE | STATX_BLOCKS`, and
   `STATX_MNT_ID` for subdirectories. `AT_STATX_DONT_SYNC` stops network filesystems from making a
   server round-trip just to refresh attributes.
+- **Huge folders** (D-058, R-027): the whole listing is read first; a folder of 4,096 entries or
+  more has its entries measured by several threads (as many as the scan's workers, one per 512
+  entries at most), 512 entries at a time, in place and in listing order. One worker alone
+  would take as long as all of them on a single huge folder.
 - **A directory's own metadata** comes from `fstat` on the handle that is already open, never from
   a second path lookup.
 - **Fallback:** kernels older than 4.11 (no `statx`) use `fstatat` with the same flags (minus

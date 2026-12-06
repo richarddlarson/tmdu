@@ -29,6 +29,42 @@ pub enum ScanEvent {
     Finished,
 }
 
+/// Emptied records the tree owner hands back for workers to fill again (R-028), so a directory's
+/// buffers are reused rather than allocated by a worker and freed by the tree owner's thread,
+/// which some allocators (musl's) handle slowly.
+#[derive(Default)]
+pub struct RecordPool {
+    records: Injector<Record>,
+}
+
+/// The most records the pool holds; the rest are freed.
+const POOL_SIZE: usize = 32;
+/// Records with more room than this are freed rather than kept, to bound the memory held.
+const POOL_NAMES: usize = 16 * 1024;
+const POOL_ENTRIES: usize = 512;
+
+impl RecordPool {
+    /// An empty record, reused if one is available.
+    fn take(&self) -> Record {
+        std::iter::repeat_with(|| self.records.steal())
+            .find(|steal| !steal.is_retry())
+            .and_then(crossbeam_deque::Steal::success)
+            .unwrap_or_default()
+    }
+
+    /// Hands back a merged record for reuse.
+    pub fn give(&self, mut record: Record) {
+        if self.records.len() < POOL_SIZE
+            && record.names.capacity() <= POOL_NAMES
+            && record.entries.capacity() <= POOL_ENTRIES
+        {
+            record.names.clear();
+            record.entries.clear();
+            self.records.push(record);
+        }
+    }
+}
+
 /// Shards of the hard-link set, to keep lock contention low (spec 05 §4).
 const SHARDS: usize = 64;
 
@@ -62,6 +98,7 @@ impl Linked {
 /// What the workers share.
 struct Shared<'a> {
     backend: &'a dyn Backend,
+    pool: &'a RecordPool,
     options: ScanOptions,
     cancel: &'a AtomicBool,
     events: Sender<ScanEvent>,
@@ -86,11 +123,13 @@ pub fn run(
     threads: usize,
     cancel: &AtomicBool,
     events: &Sender<ScanEvent>,
+    pool: &RecordPool,
 ) {
     let threads = threads.max(1);
     let workers: Vec<Worker<DirJob>> = (0..threads).map(|_| Worker::new_lifo()).collect();
     let shared = Shared {
         backend,
+        pool,
         options: *options,
         cancel,
         events: events.clone(),
@@ -137,6 +176,7 @@ fn work(shared: &Shared, local: &Worker<DirJob>) {
     }
     let _stop = StopOnPanic(shared);
     let mut builder = RecordBuilder::default();
+    let mut children = Vec::new();
     loop {
         if shared.cancel.load(Ordering::Relaxed) {
             break;
@@ -148,7 +188,7 @@ fn work(shared: &Shared, local: &Worker<DirJob>) {
             wait(shared);
             continue;
         };
-        if !list(shared, local, &mut builder, &job) {
+        if !list(shared, local, &mut builder, &mut children, &job) {
             // Nobody is listening any more: stop everyone.
             shared.cancel.store(true, Ordering::Relaxed);
             break;
@@ -196,19 +236,17 @@ fn list(
     shared: &Shared,
     local: &Worker<DirJob>,
     builder: &mut RecordBuilder,
+    children: &mut Vec<DirJob>,
     job: &DirJob,
 ) -> bool {
     builder.clear();
     let error = shared.backend.read_dir(job, builder).err();
-    let mut record = Record {
-        dir: job.id,
-        error,
-        names: builder.names.clone(),
-        entries: Vec::with_capacity(builder.entries.len()),
-        skipped: builder.skipped,
-        own: builder.own,
-    };
-    let mut children: Vec<DirJob> = Vec::new();
+    let mut record = shared.pool.take();
+    record.dir = job.id;
+    record.error = error;
+    record.entries.reserve(builder.entries.len());
+    record.skipped = builder.skipped;
+    record.own = builder.own;
 
     for &(name_start, name_len, meta) in &builder.entries {
         let name = &builder.names[name_start as usize..(name_start + name_len) as usize];
@@ -267,6 +305,9 @@ fn list(
 
     // Only the subdirectory jobs hold the parent's handle from here on.
     builder.handle = None;
+    // Copied into the reused record's buffer, which usually has room already; the builder keeps
+    // its own, grown to the largest directory seen.
+    record.names.extend_from_slice(&builder.names);
 
     // The record goes first, so the owner knows the parent before any child (spec 05 §4).
     if shared.events.send(ScanEvent::Record(record)).is_err() {
@@ -277,7 +318,7 @@ fn list(
             .outstanding
             .fetch_add(children.len(), Ordering::AcqRel);
         // Last in, first out: push in reverse so subdirectories are listed in listing order.
-        for child in children.into_iter().rev() {
+        for child in children.drain(..).rev() {
             local.push(child);
         }
         if shared.sleepers.load(Ordering::Acquire) > 0 {

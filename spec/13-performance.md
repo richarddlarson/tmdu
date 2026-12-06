@@ -20,7 +20,7 @@ in spec 07 (Linux), 08 (macOS), and 09 (Windows). Decisions: D-011, D-013, D-023
 |---|--------|--------------|
 | P-1 | **Warm scan overhead:** a full tmdu scan takes at most 1.3× the "floor" (§3) on the same corpus and machine | `xtask bench` on corpus `realistic-1m` |
 | P-2 | **Warm scaling:** with 8 or more cores, at least 4× faster than `du -s` (Linux, macOS) | `xtask bench --compare` |
-| P-3 | **Memory:** at most 80 bytes per entry on average, including names (Windows: plus 12 bytes per file for hard-link dedupe) | peak resident memory (from hyperfine) over entries, `realistic-1m` |
+| P-3 | **Memory:** at most 80 bytes per entry on average, including names (Windows: plus 12 bytes per file for hard-link dedupe; macOS Apple Silicon: 88 for now, D-061) | peak resident memory (from hyperfine) over entries, `realistic-1m` |
 | P-4 | **First frame:** the explorer draws within 100 ms of launch, before scan results | timestamped trace (`TMDU_TRACE=1`) |
 | P-5 | **Frame time:** composing a frame at 200 × 60 takes under 16 ms | unit benchmark on a 1M-entry tree |
 | P-6 | **Input latency:** a key press redraws within 50 ms, even while scanning | trace |
@@ -70,7 +70,8 @@ minor release.
 - The `bench` workflow (spec 16 §5) runs weekly and on demand on all six runners: it generates
   `realistic-1m` and `flat-200k`, runs warm and (Linux, macOS) cold benchmarks, and posts a summary
   table as the job summary and an artifact. It does not fail on numbers (shared runners are noisy),
-  except for P-3 memory and P-8 size, which are deterministic enough to gate. Linux is measured as
+  except for P-3 memory and P-8 size, which are deterministic enough to gate (P-3 at each runner's
+  limit: 88 on Apple Silicon for now, D-061). Linux is measured as
   shipped: the static musl build.
 - Pull requests that touch `scan/`, `render/`, or the benchmark code run a quick smoke benchmark
   (`realistic` at 100k entries) and show the result next to `main`'s in the job summary
@@ -95,6 +96,9 @@ Results of adopted and rejected optimizations, newest first. Machine "i7" is an 
 
 | Date | Change | Platform, filesystem, machine | Before | After | Kept? |
 |------|--------|-------------------------------|--------|-------|-------|
+| 2026-12-06 | macOS backend (D-057), PR #9 `bench.yml --quick` | macOS Intel / Apple Silicon runners, APFS, `realistic-100k` | 0.640 s / 0.591 s (portable) | 0.127 s / 0.251 s (P-1 1.03× / 1.20×) | Yes |
+| 2026-12-06 | Huge folders measured by several threads (D-058) | Linux glibc / musl, i7, `flat-200k` | 0.504 s / 0.537 s, 40 MB | 0.250 s / 0.285 s, 45 MB; `realistic-1m`, `deep-5k`, `hardlinks-50k`, `/usr` within 2% | Yes |
+| 2026-12-06 | Records reused through a pool (D-059) | Linux musl, i7, `realistic-1m` / `/usr` | 0.728 s (5.03 s CPU) / 1.414 s | 0.689 s (4.77 s CPU) / 1.361 s; glibc unchanged within noise | Yes |
 | 2026-12-06 | Windows backend (D-056), PR #8 `bench.yml --quick` | Windows x64 / ARM64 runners, NTFS, `realistic-100k` | 3.507 s / 4.317 s (portable) | 0.169 s / 0.131 s (P-1 1.06× / 1.05×) | Yes |
 | 2026-12-05 | `mimalloc` on musl (D-055) | Linux musl, i7, `realistic-1m` | 0.745 s, 74 B/entry | 0.584 s, 207 B/entry (v2 without huge pages: 0.600 s, 124) | No: breaks P-3 |
 | 2026-12-05 | Subdirectories opened relative to the parent's handle (D-053) | Linux glibc, i7 | `deep-5k` 1.075 s; `realistic-1m` 0.560 s; `/usr` 1.055 s | 0.089 s; 0.569 s; 1.046 s | Yes |
@@ -116,6 +120,20 @@ The release binary is 1.18 MB (P-8). P-1, P-2, P-3, and P-8 are met on Linux. No
 - Bytes per entry are high on the small corpora because the process's fixed memory dominates;
   `flat-200k` also holds its single 200,000-entry record while merging it (R-026).
 - P-4 to P-7 (explorer latency, frame time, redraw size) need the trace, not measured yet.
+
+### The macOS backend's first run (2026-12-06, PR #9, `bench.yml --quick`, run 47688466919)
+`realistic-100k` (100,001 entries), 5 warm runs, shared GitHub runners, seconds. `main` is the
+portable backend (one thread); this is the first run of the macOS backend (D-057).
+
+| Runner | Floor | tmdu | P-1 | `main` | `du -s` | `du`/tmdu | Peak memory | Bytes/entry | Binary (P-8) |
+|---|---|---|---|---|---|---|---|---|---|
+| macOS Intel | 0.124 | 0.127 | 1.03× | 0.640 | 0.336 | 2.64× | 13.1 MiB | 145.4 | 1.08 MB |
+| macOS Apple Silicon | 0.209 | 0.251 | 1.20× | 0.591 | 0.413 | 1.64× | 13.7 MiB | 155.6 | 0.97 MB |
+
+tmdu is 5.0× (Intel) and 2.4× (Apple Silicon) faster than the portable backend, and faster than
+`du -s` on both, where the portable backend was slower. Apple Silicon was noisy: its tmdu runs
+ranged from 0.197 s to 0.302 s. At 100,000 entries the process's fixed memory dominates the bytes
+per entry; P-3 and P-2 need the full run on `realistic-1m`.
 
 ### First full CI run (2026-12-06, `main` at `bfca817`, run 47622238721)
 `bench.yml` by hand on all six runners, 10 warm runs each, seconds. macOS and Windows still use
@@ -143,6 +161,7 @@ the portable backend (the Windows backend came after this commit). No memory fig
 The run failed one gate: P-3 on macOS Apple Silicon, 80.4 bytes per entry against 80, while the
 same code measures 51.9 on macOS Intel and about 73 on Linux. Not yet explained; the 16 KiB pages
 of Apple Silicon inflating the peak resident size is a guess to check before changing anything.
+Until then the owner relaxed P-3 to 88 bytes per entry on Apple Silicon (D-061).
 P-2 is not gated and is missed on Linux ARM64 (2.72× warm) and on both Linux runners cold (3.36×);
 the shared runners' `du` is faster relative to tmdu than on the i7 (5.68×). The cold Apple Silicon
 run was skipped after the failure.

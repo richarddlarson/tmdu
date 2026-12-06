@@ -1,0 +1,31 @@
+---
+source: tests/explorer_snapshots.rs
+expression: "format!(\"{}\\n\\n{overlay}\", lines.join(\"\\n\"))"
+---
+ 2 folders privacy blocked: open one to see why
+ Mail  4.0 KiB  0.0%  · privacy blocked, ⏎ explains
+
+ /Users/alex                                                  3.4 GiB · 3 files
+┌─────────────────────────────────────────────────────────────────────┬────────┐
+│Pictures/                                                            │Documen…│
+│3.0 GiB 88%                                                          │400 MiB │
+│ ┌─ Privacy blocked folders ───────────────────────────────────────────────┐  │
+│ │ macOS keeps some folders private: Mail, Messages, Safari, and parts of  │  │
+│ │ ~/Library, among others, and Desktop, Documents, or Downloads if access │  │
+│ │ was declined when macOS asked. Only apps with Full Disk Access can read │  │
+│ │ them, so tmdu could not look inside these folders. Each shows only its  │  │
+│ │ own size, marked "privacy blocked".                                     │  │
+│ │                                                                         │  │
+│ │ To include them, give your terminal app Full Disk Access:               │  │
+│ │   1. Open System Settings > Privacy & Security > Full Disk Access.      │  │
+│ │   2. Turn on your terminal app, or add it with the + button.            │  │
+│ │   3. Quit and reopen the terminal app, then run tmdu again.             │  │
+└─│                                                                         │──┘
+  │ tmdu never asks for this access itself.                                 │ile
+  │                                                                         │ile
+  │ Press any key to close.                                                 │
+▶ └─────────────────────────────────────────────────────────────────────────┘ked
+  Messages/    4.0 KiB   0.0% ·································· privacy blocked
+  locked/      4.0 KiB   0.0% ··································      unreadable
+ Mail  4.0 KiB  0.0%  · privacy blocked, ⏎ explains
+ ↑↓ select  ⏎/→ open  ⌫/← back  s style:boxes  +/- depth:1  v view:map+list  ? …

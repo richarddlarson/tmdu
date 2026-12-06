@@ -23,7 +23,15 @@ pub const VERSION: &str = concat!(
     ", windows backend)"
 );
 /// The `--version` line (spec 11 §1). Must name `scan::AUTO_BACKEND`.
-#[cfg(not(any(target_os = "linux", windows)))]
+#[cfg(target_os = "macos")]
+pub const VERSION: &str = concat!(
+    env!("CARGO_PKG_VERSION"),
+    " (",
+    env!("TMDU_TARGET"),
+    ", macos backend)"
+);
+/// The `--version` line (spec 11 §1). Must name `scan::AUTO_BACKEND`.
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 pub const VERSION: &str = concat!(
     env!("CARGO_PKG_VERSION"),
     " (",
@@ -65,6 +73,32 @@ Mouse in the explorer:
 /// The key and mouse tables, as text lines.
 pub const KEYS_HELP: &str = keys_help!();
 
+/// Why macOS privacy protection blocks some folders and how to allow them, shown by `--help` and
+/// by the explorer's overlay when such a folder is opened (spec 08 §3, D-060).
+macro_rules! privacy_help {
+    // Written out without a leading `\`, which would drop the first line's indentation. Lines stay
+    // within 74 columns, so the overlay shows them unwrapped on an 80-column terminal.
+    () => {
+        "  macOS keeps some folders private: Mail, Messages, Safari, and parts of
+  ~/Library, among others, and Desktop, Documents, or Downloads if access
+  was declined when macOS asked. Only apps with Full Disk Access can read
+  them, so tmdu could not look inside these folders. Each shows only its
+  own size, marked \"privacy blocked\".
+
+  To include them, give your terminal app Full Disk Access:
+    1. Open System Settings > Privacy & Security > Full Disk Access.
+    2. Turn on your terminal app, or add it with the + button.
+    3. Quit and reopen the terminal app, then run tmdu again.
+
+  tmdu never asks for this access itself."
+    };
+}
+
+/// The heading of the privacy section in `--help`, which print mode points to.
+pub const PRIVACY_HELP_TITLE: &str = "Privacy blocked folders";
+/// The privacy section's text (D-060).
+pub const PRIVACY_HELP: &str = privacy_help!();
+
 const AFTER_LONG_HELP: &str = concat!(
     "\
 Sizes:
@@ -85,12 +119,14 @@ Mounts:
   points are shown as empty folders marked with the reason. The filesystem PATH itself is on is
   always scanned.
 
-Platform notes:
-  macOS: some folders in your home folder (Mail, Messages, Safari, and others) can be read only
-  by apps with Full Disk Access. To include them, allow your terminal app in System Settings >
-  Privacy & Security > Full Disk Access.
-  Windows: run tmdu from an elevated terminal (Run as administrator) to include folders that
-  only administrators can list. tmdu never asks for elevation itself.
+Privacy blocked folders (macOS):
+",
+    privacy_help!(),
+    "
+
+Windows:
+  Run tmdu from an elevated terminal (Run as administrator) to include folders that only
+  administrators can list. tmdu never asks for elevation itself.
 
 ",
     keys_help!()
@@ -298,6 +334,16 @@ mod tests {
     #[test]
     fn definitions_are_consistent() {
         Cli::command().debug_assert();
+    }
+
+    /// Print mode points to this section by its heading, and the explorer's overlay shows the
+    /// same text unwrapped on an 80-column terminal (D-060).
+    #[test]
+    fn the_privacy_section_is_where_print_mode_points() {
+        assert!(
+            AFTER_LONG_HELP.contains(&format!("\n{PRIVACY_HELP_TITLE} (macOS):\n{PRIVACY_HELP}"))
+        );
+        assert!(PRIVACY_HELP.lines().all(|line| line.chars().count() <= 74));
     }
 
     #[test]

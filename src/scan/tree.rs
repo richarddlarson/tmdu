@@ -79,6 +79,7 @@ pub struct Tree {
     mode: SizeMode,
     errors: u64,
     mounts_skipped: u64,
+    privacy_blocked: u64,
 }
 
 impl Tree {
@@ -92,6 +93,7 @@ impl Tree {
             mode,
             errors: 0,
             mounts_skipped: 0,
+            privacy_blocked: 0,
         };
         let (name_start, name_len) = tree.add_name(root_name);
         tree.nodes.push(Node {
@@ -165,6 +167,12 @@ impl Tree {
         self.mounts_skipped
     }
 
+    /// Folders macOS privacy protection kept the scan out of (spec 08 §3); they are also counted
+    /// in `errors`.
+    pub fn privacy_blocked(&self) -> u64 {
+        self.privacy_blocked
+    }
+
     /// Changes the active size and re-sorts every complete directory.
     pub fn set_size_mode(&mut self, mode: SizeMode) {
         if mode == self.mode {
@@ -210,6 +218,7 @@ impl Tree {
             self.nodes[dir_index].flags.insert(Flags::UNREADABLE);
             if error == DirError::Privacy {
                 self.nodes[dir_index].flags.insert(Flags::PRIVACY);
+                self.privacy_blocked += 1;
             }
             self.errors = self.errors.saturating_add(1);
         }
@@ -449,5 +458,22 @@ mod tests {
         assert!(tree.node(child).flags().contains(Flags::UNREADABLE));
         assert_eq!(tree.errors(), 1);
         assert_eq!(tree.node(Tree::ROOT).disk(), 4096);
+        assert_eq!(tree.privacy_blocked(), 0);
+    }
+
+    #[test]
+    fn privacy_blocked_directory_is_flagged_and_counted() {
+        let mut tree = Tree::new(b"r", 0, 0, SizeMode::Disk);
+        tree.merge(&record(0, &[("Mail", Kind::Dir, 4096, Some(1))]));
+        let mut mail = record(1, &[]);
+        mail.error = Some(DirError::Privacy);
+        tree.merge(&mail);
+        let child = tree.children(Tree::ROOT)[0];
+        assert!(
+            tree.node(child)
+                .flags()
+                .contains(Flags::UNREADABLE | Flags::PRIVACY)
+        );
+        assert_eq!((tree.errors(), tree.privacy_blocked()), (1, 1));
     }
 }

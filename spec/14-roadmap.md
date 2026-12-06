@@ -9,52 +9,38 @@ Status values: **Idea** (captured, not designed) · **Planned** (designed, sched
 **In progress** · **Done**.
 
 ## Where we left off (updated at the end of each working session)
-**2026-12-05 (session 3; branch `session/2026-12-05-benchmarks`, not pushed yet):** PR #6 (R-006)
-was merged as the owner asked: all 11 checks passed, the privileged mount fixtures ran in CI for the
-first time and passed, and CI, CodeQL, and Scorecard passed on `main` at `6cb3171`. The owner chose
-R-009 next. Done:
-- **R-009, first pass** (D-054): `src/corpus.rs` generates the four corpora of spec 13 from a seed
-  (integer arithmetic only, the same tree on every platform; sparse files, capped at 4 KiB where
-  the filesystem can't keep them sparse); `cargo xtask corpus`, `floor`, and `bench` (hyperfine
-  2.0, which also measures peak memory, so tmdu needs no memory trace of its own); the
-  `bench.yml` workflow (weekly on six runners with the P-3 and P-8 gates; on pull requests, a quick
-  comparison with `main`); `realistic-100k` in the oracle-equivalence tests.
-- **First numbers** (spec 13 §6): on `realistic-1m` tmdu takes 0.565 s, the same as the floor
-  (P-1 0.99×) and 5.7× faster than `du -s` (P-2), at 77 bytes per entry (P-3). The musl build:
-  0.745 s, 4.35×, 74 bytes. The binary is 1.18 MB (P-8).
-- **D-053:** the benchmarks found the Linux backend 12× slower than `du` on `deep-5k`, because
-  every folder was opened by its full path. Subfolders now open relative to their parent's kept
-  handle (at most 256 kept): `deep-5k` 1.075 s → 0.089 s, neutral elsewhere.
-- **D-055:** `mimalloc` was measured on musl and not adopted (it breaks P-3).
-- Not measured (no hardware here): network threads and the spinning-disk rules of spec 07; they
-  stay unimplemented. P-4 to P-7 need the explorer trace. The macOS and Windows [measure] items
-  come with R-007 and R-008.
-- On this machine the home folder is on ecryptfs, which can't keep sparse files: corpora go in a
-  folder on plain ext4 (`--corpus-dir`).
+**2026-12-06 (session 4; branch `session/2026-12-06-macos`, PR #9):** PR #8 (the Windows
+backend, D-056) was pushed, fixed (the `--version` text), and merged as the owner asked: all 17
+checks passed, the Windows backend's tests passed on its first run, and CI, CodeQL, and Scorecard
+passed on `main` at `5e88c2e`. On Windows `realistic-100k` takes 0.167 s (x64) and 0.133 s (ARM64),
+from 3.6 s and 4.0 s. The owner chose R-007 with R-027 and R-028, and to hold the Windows
+measurements. Done:
+- **R-007, the macOS backend** (D-057): `getattrlistbulk`, parsed by `scan/attrbuf.rs` (no
+  `unsafe`, tested here), with regular files measured from the listing and everything else with
+  `fstatat`, as the oracle does; relative opens shared with Linux (`scan/unix.rs`); the open-file
+  limit raised. Linted for both macOS targets here; not yet run.
+- **R-027** (D-058): past 4,096 entries, a folder's entries are measured by several threads on
+  Linux: `flat-200k` 0.50 s → 0.25 s.
+- **R-028** (D-059): merged records go back to the workers through a small pool: musl
+  `realistic-1m` 0.728 s → 0.689 s, glibc unchanged.
+- This machine was heavily loaded by other programs during the measurements; small differences
+  (under 2%) are within noise.
+- **PR #9** (the commit above) passed all 17 checks on its first run: the macOS backend passed
+  every fixture against the oracle on both Mac runners. `realistic-100k` (quick run): Intel
+  0.640 s → 0.127 s (floor 0.124 s), Apple Silicon 0.591 s → 0.251 s (floor 0.209 s); recorded
+  in spec 13 §6.
+- **Privacy-blocked folders** (D-060), following the owner's direction: labeled
+  `privacy blocked`, counted in the print header, with a one-line pointer to a new
+  `Privacy blocked folders` section of `--help`; in the explorer, opening one shows that text in
+  an overlay drawn like the `?` help. Print-header counts that don't fit go on a second line.
+  The owner accepted D-060; pushed to PR #9.
+- The owner accepted D-057 to D-059, relaxed P-3 to 88 bytes per entry on Apple Silicon for now
+  (D-061; `bench.yml` takes each runner's limit from its matrix entry), and asked for PR #9 to be
+  merged once green.
 
-- The owner accepted D-053 to D-055 and had PR #7 pushed and merged: all 16 checks passed,
-  including the first `bench.yml` run on all six runners (spec 13 §6); CI, CodeQL, and Scorecard
-  passed on `main` at `bfca817`. On branch `session/2026-12-05-followups` (not pushed): those
-  numbers and the missing memory figure on Windows recorded in spec 13.
-
-- The owner had the full `bench.yml` run started on `main` and chose R-008 next. Done on the same
-  branch: **the Windows backend** (D-056): bulk listings with `FileIdExtdDirectoryInfo`, parsed by
-  `scan/dirinfo.rs` (no `unsafe`, tested here), folders' own sizes from `FileStandardInfo`, every
-  file id in the dedupe set on volumes with hard links, the backup privilege when held, and the
-  `FileIdBothDirectoryInfo` and portable fallbacks. Linted for both Windows targets here; not yet
-  run. The owner accepted D-056 on 2026-12-06 and asked for the push: PR #8. Its first Windows
-  run passed every backend test; one `--version` test failed (the string still said "portable"),
-  fixed. `realistic-100k` on Windows: 0.169 s (x64) and 0.131 s (ARM64), from 3.5 s and 4.3 s.
-
-- The full `bench.yml` run on `main` (spec 13 §6) failed one gate: P-3 on macOS Apple Silicon,
-  80.4 bytes per entry against 80 (51.9 on macOS Intel, about 73 on Linux). P-2 is missed on
-  Linux ARM64 (2.72× warm) and cold on both Linux runners (3.36×). Recorded in spec 13; not yet
-  pushed.
-
-**Next:** push so CI runs the Windows backend for the first time (every fixture is compared with
-the oracle there) and `bench.yml` shows its speed. Then R-007, or R-026 to R-028. Waiting on the
-owner: how to handle the Apple Silicon P-3 miss (investigate first, then reduce memory or measure
-P-3 per platform), the explorer on Windows and macOS, and R-025 when a Mac is at hand.
+**Next:** the next full `bench.yml` run measures the macOS backend on `realistic-1m` (P-1 to P-3).
+Waiting on the owner: the explorer on Windows and macOS; R-025 when a Mac is at hand (it also
+checks why Apple Silicon uses more memory, D-061); the Windows measurements (on hold).
 
 Earlier sessions are in [session-log.md](session-log.md). At the end of a session, the entry above
 moves there (newest first) and is replaced by the new one.
@@ -144,7 +130,10 @@ moves there (newest first) and is replaced by the new one.
   and mount classification (spec 07); oracle-equivalence tests (spec 18 §4).
 
 ### R-007 — macOS backend
-- **Status:** Planned
+- **Status:** In progress (2026-12-06; D-057). Its tests (every fixture against the oracle)
+  passed on both Mac runners in PR #9. Privacy-blocked folders are named and explained (D-060).
+  Left: the [measure] thread cap, checking a real system volume against the oracle (R-025), and
+  HFS+ directory hard links.
 - **Scope:** `getattrlistbulk` backend, firmlinks and volume groups, privacy reporting (spec 08).
 
 ### R-008 — Windows backend
@@ -174,13 +163,15 @@ moves there (newest first) and is replaced by the new one.
   merges (today they are contiguous in the arena).
 
 ### R-027 — Huge folders listed by several workers
-- **Status:** Idea (from R-009)
+- **Status:** Done (2026-12-06; D-058). Linux only: on macOS and Windows a folder's listing
+  already carries its entries' sizes, so there is nothing to share out.
 - **Scope:** one folder is listed by one worker, so `flat-200k` gains nothing from threads (0.51 s
   on eight threads, the same as on one). Measuring the entries of a very large folder could be
   shared among idle workers once the listing is read. Kept only with a measured gain (D-024).
 
 ### R-028 — Fewer allocations per directory
-- **Status:** Idea (from D-055)
+- **Status:** Done (2026-12-06; D-059). About a sixth of the musl gap closed; the rest is mostly
+  system time, left for later.
 - **Scope:** the engine allocates a few buffers and paths per directory, on workers, which the tree
   owner frees on its own thread. musl's allocator makes that about 30% slower on eight threads.
   Reusing buffers (for example, returning emptied records to the workers) would close most of the

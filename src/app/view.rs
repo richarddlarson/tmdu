@@ -4,15 +4,16 @@
 use std::fmt::Write as _;
 use std::time::{Duration, Instant};
 
-use super::state::{MapStyle, State, Target, View};
-use crate::cli::KEYS_HELP;
+use super::state::{MapStyle, Overlay, State, Target, View};
+use crate::cli::{KEYS_HELP, PRIVACY_HELP, PRIVACY_HELP_TITLE};
 use crate::render::frame::{Depth, Frame, Style};
 use crate::render::list::{List, Row};
 use crate::render::palette::{OTHER, Rgb, item_color};
 use crate::render::scene::{
-    ColorMode, MapRender, NONE, REST, Scene, count_text, files_text, node_path, relative_path,
+    ColorMode, MapRender, NONE, PRIVACY_BLOCKED, REST, Scene, count_text, files_text, flag_labels,
+    node_path, relative_path,
 };
-use crate::render::text::{format_count, format_size, truncate, truncate_left, width};
+use crate::render::text::{format_count, format_size, truncate, truncate_left, width, wrap};
 use crate::render::{boxes, shaded};
 use crate::scan::backend::{Flags, Kind};
 use crate::scan::tree::{NodeId, SizeMode, Tree};
@@ -168,8 +169,12 @@ pub fn compose(
 
     status(&mut frame, state, height - 2, width, color);
     hints(&mut frame, state, height - 1, width, color);
-    if state.help {
-        help(&mut frame, color);
+    match state.overlay {
+        Some(Overlay::Help) => overlay(&mut frame, "Help", KEYS_HELP, color),
+        Some(Overlay::PrivacyBlocked) => {
+            overlay(&mut frame, PRIVACY_HELP_TITLE, PRIVACY_HELP, color);
+        }
+        None => {}
     }
     Screen {
         frame,
@@ -414,8 +419,8 @@ fn status(frame: &mut Frame, state: &State, y: usize, width: usize, color: bool)
         Style::PLAIN
     };
     frame.fill(0, y, width, ' ', style);
-    let text = if let Some(message) = state.message {
-        message.to_owned()
+    let text = if let Some(message) = &state.message {
+        message.to_string()
     } else if let Some(node) = state.hover.or(state.selected) {
         describe(state, node)
     } else {
@@ -442,7 +447,8 @@ fn describe(state: &State, id: NodeId) -> String {
         relative_path(tree, state.folder, id),
         format_size(size, state.si)
     );
-    if node.kind() == Kind::Dir {
+    // A folder that could not be read has no counts to show.
+    if node.kind() == Kind::Dir && !node.flags().contains(Flags::UNREADABLE) {
         let dirs = node.dirs();
         let _ = write!(
             text,
@@ -452,10 +458,12 @@ fn describe(state: &State, id: NodeId) -> String {
             if dirs == 1 { "dir" } else { "dirs" }
         );
     }
-    for (flag, name) in Flags::NAMED {
-        if node.flags().contains(flag) {
-            text.push_str("  · ");
-            text.push_str(name);
+    for name in flag_labels(node.flags()) {
+        text.push_str("  · ");
+        text.push_str(name);
+        if name == PRIVACY_BLOCKED {
+            // Opening it explains why (D-060).
+            text.push_str(", ⏎ explains");
         }
     }
     if node.flags().contains(Flags::SCANNING) {
@@ -492,12 +500,26 @@ fn hints(frame: &mut Frame, state: &State, y: usize, width: usize, color: bool) 
     frame.put_str(1, y, &truncate(&text, width - 1), width - 1, paint);
 }
 
-/// The help overlay: the key and mouse tables in a box over the middle of the screen.
-fn help(frame: &mut Frame, color: bool) {
-    let mut lines: Vec<&str> = KEYS_HELP.lines().collect();
-    lines.push("");
-    lines.push("Press any key to close this help.");
+/// An overlay (D-060): a titled box over the middle of the screen, the same for the key help
+/// and for every explanation, with `text`'s lines wrapped to fit and a closing hint. Any key
+/// closes it.
+fn overlay(frame: &mut Frame, title: &str, text: &str, color: bool) {
     let (w, h) = (frame.width(), frame.height());
+    // Two columns of border and two of padding around the text.
+    let max = w.saturating_sub(4);
+    // Text indented for `--help` loses its common indentation here.
+    let indent = text
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .map(|line| line.len() - line.trim_start_matches(' ').len())
+        .min()
+        .unwrap_or(0);
+    let mut lines: Vec<String> = text
+        .lines()
+        .flat_map(|line| wrap(line.get(indent..).unwrap_or(""), max))
+        .collect();
+    lines.push(String::new());
+    lines.push("Press any key to close.".to_owned());
     let inner_w = lines.iter().map(|l| width_of(l)).max().unwrap_or(0) + 2;
     let box_w = (inner_w + 2).min(w);
     let box_h = (lines.len() + 2).min(h);
@@ -526,8 +548,8 @@ fn help(frame: &mut Frame, color: bool) {
     frame.set(x1, y0, '┐', border);
     frame.set(x0, y1, '└', border);
     frame.set(x1, y1, '┘', border);
-    let title = " Help ";
-    frame.put_str(x0 + 2, y0, title, box_w.saturating_sub(4), inside.bold());
+    let title = format!(" {title} ");
+    frame.put_str(x0 + 2, y0, &title, box_w.saturating_sub(4), inside.bold());
     for (i, line) in lines.iter().enumerate().take(box_h.saturating_sub(2)) {
         let max = box_w.saturating_sub(4);
         frame.put_str(x0 + 2, y0 + 1 + i, &truncate(line, max), max, inside);

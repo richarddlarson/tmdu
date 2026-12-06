@@ -33,13 +33,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Linux is measured as shipped: the static musl build (D-007).
-          - { name: Linux x86_64, os: ubuntu-latest, target: x86_64-unknown-linux-musl }
-          - { name: Linux ARM64, os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl }
-          - { name: macOS Apple Silicon, os: macos-15, target: aarch64-apple-darwin }
-          - { name: macOS Intel, os: macos-15-intel, target: x86_64-apple-darwin }
-          - { name: Windows x64, os: windows-latest, target: x86_64-pc-windows-msvc }
-          - { name: Windows ARM64, os: windows-11-arm, target: aarch64-pc-windows-msvc }
+          # Linux is measured as shipped: the static musl build (D-007). `p3` is the P-3 memory
+          # limit in bytes per entry: 80, relaxed to 88 on Apple Silicon for now (D-061).
+          - { name: Linux x86_64, os: ubuntu-latest, target: x86_64-unknown-linux-musl, p3: 80 }
+          - { name: Linux ARM64, os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, p3: 80 }
+          - { name: macOS Apple Silicon, os: macos-15, target: aarch64-apple-darwin, p3: 88 }
+          - { name: macOS Intel, os: macos-15-intel, target: x86_64-apple-darwin, p3: 80 }
+          - { name: Windows x64, os: windows-latest, target: x86_64-pc-windows-msvc, p3: 80 }
+          - { name: Windows ARM64, os: windows-11-arm, target: aarch64-pc-windows-msvc, p3: 80 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
@@ -82,9 +83,10 @@ jobs:
         shell: bash
         env:
           TARGET: ${{ matrix.target }}
+          P3: ${{ matrix.p3 }}
         run: |
           cargo xtask bench --target "$TARGET" --corpus-dir "$RUNNER_TEMP/corpus" \
-            --max-bytes-per-entry 80 --max-binary-size 5000000 realistic-1m flat-200k
+            --max-bytes-per-entry "$P3" --max-binary-size 5000000 realistic-1m flat-200k
       - name: Cold runs (Linux, macOS)
         if: github.event_name != 'pull_request' && runner.os != 'Windows'
         shell: bash

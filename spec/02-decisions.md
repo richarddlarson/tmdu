@@ -78,6 +78,11 @@ Template:
 - [D-054](#d-054--benchmark-corpora-the-floor-and-the-bench-workflow) Benchmark corpora, the floor, and the bench workflow
 - [D-055](#d-055--no-mimalloc-for-now) No `mimalloc` for now
 - [D-056](#d-056--windows-backend-details) Windows backend details
+- [D-057](#d-057--macos-backend-details) macOS backend details
+- [D-058](#d-058--linux-huge-folders-measured-by-several-threads) Linux: huge folders measured by several threads
+- [D-059](#d-059--records-reused-through-a-pool) Records reused through a pool
+- [D-060](#d-060--privacy-blocked-folders-and-explanation-overlays) Privacy-blocked folders and explanation overlays
+- [D-061](#d-061--p-3-relaxed-to-88-bytes-per-entry-on-apple-silicon-for-now) P-3 relaxed to 88 bytes per entry on Apple Silicon, for now
 <!-- index:end -->
 
 ---
@@ -925,3 +930,135 @@ Template:
   portable fallback keeps rare volumes correct with less code than a third listing method.
   Measuring each folder's own size costs one call per folder (about a tenth of the entries) and
   keeps the oracle comparison exact.
+
+## D-057 — macOS backend details
+- Date: 2026-12-06
+- Status: Accepted (by the owner, 2026-12-06)
+- Decision:
+  - **The backend** (spec 08, `scan/macos.rs`) is `--backend auto` on macOS, named `macos` in
+    `--version` and JSON. Folders are opened with the code the Linux backend uses, moved to
+    `scan/unix.rs`: relative to the parent's kept handle (D-053), or by path in pieces of under
+    900 bytes when longer than macOS's 1,024-byte `PATH_MAX`.
+  - **Listing:** `getattrlistbulk` into a 256 KiB per-thread buffer, asking for
+    `ATTR_CMN_RETURNED_ATTRS | NAME | ERROR | OBJTYPE | FLAGS | FILEID` and
+    `ATTR_FILE_LINKCOUNT | TOTALSIZE | ALLOCSIZE` (sizes over all forks, as spec 08 §1 says).
+    Unlike spec 08 as first written, **without `FSOPT_PACK_INVAL_ATTRS`**: then only returned
+    attributes are packed, so the returned bitmap says exactly where each field is. A bitmap with
+    anything not asked for is treated as malformed rather than guessed at. `ATTR_CMN_ERROR` comes
+    right after the bitmap, as in the man page's example.
+  - **Only regular files are measured from the listing.** Folders, links, other entries, and
+    entries with an error or missing attributes are measured with `fstatat` relative to the open
+    folder, exactly as the oracle's `lstat`. Unlike spec 08 as first written, there are no
+    directory attributes and no `ATTR_DIR_MOUNTSTATUS`: `fstatat` gives a folder the device
+    number the oracle sees, including at mount points (where the listing may describe the covered
+    folder) and firmlinks, and its own sizes, so mount classification and folder sizes match the
+    oracle with no special cases. It costs one call per folder, about a tenth of the entries.
+    A file's identity is its directory's device and `ATTR_CMN_FILEID` (the inode number, as
+    `st_ino`).
+  - **Parser:** `scan/attrbuf.rs`, plain bounds-checked code with no `unsafe` and no platform
+    `cfg`, unit-tested on every runner with buffers packed as the kernel packs them, and with
+    malformed ones. Its attribute bits are checked against `libc` at compile time. The only
+    `unsafe` block is the `getattrlistbulk` call.
+  - **Fallback:** `ENOTSUP` or `EINVAL` on a folder's first call lists that folder with the
+    portable backend, as on Windows (D-056), rather than with a `getdirentries` path.
+  - **Open files:** the soft open-file limit is raised once to `min(hard limit, 10,240)`
+    (`OPEN_MAX`); at most a quarter of the limit, and never more than 256, handles are kept for
+    subdirectories.
+  - **Dependencies:** `libc` (already listed in spec 05 §6 for this) is added on macOS;
+    `rustix` gains its `process` feature, for `getrlimit` and `setrlimit` (the same crate and
+    license).
+  - **Not yet:** the [measure] thread cap of spec 08 §2 and checking the backend against the
+    oracle on a real system volume (resource forks and compressed files, whose all-forks sizes
+    can differ from `lstat`'s data-fork sizes) wait for a Mac (R-025). Directory hard links on HFS+
+    (spec 08 §6) are not handled yet. The summary does not yet name privacy-protected folders
+    separately (spec 08 §3); they count as unreadable. (Since D-060 it does.)
+- Why: Spec 08 asks for no per-file `lstat`; files are most of a tree, so measuring only folders
+  and links with `fstatat` keeps most of the gain while staying exactly as right as the oracle.
+  Parsing by the returned bitmap removes any doubt about where packed invalid attributes go.
+
+## D-058 — Linux: huge folders measured by several threads
+- Date: 2026-12-06
+- Status: Accepted (by the owner, 2026-12-06)
+- Decision: (R-027) The Linux backend measures a folder's first 4,096 entries as it reads them, as
+  before. Past that, it collects the remaining names, then measures them on several threads: this
+  worker plus helper threads started for the folder (`std::thread::scope`), as many as the scan's
+  `-j` and at most one per 512 entries, each taking 512 entries at a time from a shared list. The
+  entries are added to the record first, in listing order, and measured in place; entries deleted
+  meanwhile or that fail are taken out after. The backend learns the thread count when it is
+  made (`Linux::new(threads)`).
+- Why: one worker lists one folder, so a single huge folder took as long on eight threads as on
+  one (R-009). Starting a few threads costs far less than measuring 4,096 entries, and folders
+  that size are rare, so the cost is paid only where it helps. Idle engine workers would avoid
+  starting threads, but would need a second kind of job in the engine; measured, this simpler
+  form is enough. Measurements (i7, 8 threads, warm, median of 15; spec 13 §6): `flat-200k`
+  0.504 s → 0.250 s (glibc) and 0.537 s → 0.285 s (musl), peak memory 40 → 45 MB; `realistic-1m`,
+  `deep-5k`, `hardlinks-50k`, and `/usr` within 2% of before.
+
+## D-059 — Records reused through a pool
+- Date: 2026-12-06
+- Status: Accepted (by the owner, 2026-12-06)
+- Decision: (R-028) The tree owner hands each merged record back (`Scan::recycle`, called by print
+  mode, JSON mode, the explorer, and `count`) to a pool (`RecordPool`, a `crossbeam-deque`
+  `Injector`) that workers take their next record from. The pool keeps at most 32 records and
+  frees records with more than 16 KiB of names or 512 entries of room, so it holds little memory.
+  Names are copied into the reused record's buffer; each worker also reuses one list for its
+  subdirectory jobs.
+- Why: workers allocated a record's buffers and the tree owner freed them on its own thread,
+  which musl's allocator handles slowly (D-055). Measured on the musl build (i7, 8 threads, warm,
+  median of 15): `realistic-1m` 0.728 s → 0.689 s and 5.03 → 4.77 s of CPU, `/usr` 1.414 s →
+  1.361 s; the glibc build is unchanged within noise. Peak memory is unchanged. Most of the gap
+  between musl and glibc remains (more system time on musl); that is left for later.
+
+## D-060 — Privacy-blocked folders and explanation overlays
+- Date: 2026-12-06
+- Status: Accepted (by the owner, 2026-12-06). The approach is the owner's: say "privacy blocked"
+  so users know exactly why a folder wasn't counted; outside the explorer, add only a short line
+  saying where the help explains it; long explanations only in the explorer, shown in the same way
+  wherever they come up. The owner approved the wording and details below, which the assistant
+  proposed.
+- Decision:
+  - **Label:** a folder macOS privacy protection kept the scan out of (`EPERM`, spec 08 §3) is
+    labeled `privacy blocked` in the list's count column, the explorer's status line (instead of
+    `unreadable` and `privacy`), and the print header. JSON keeps its flag names (`unreadable`,
+    `privacy`; spec 11 §6).
+  - **Print header:** `<n> privacy blocked` is counted on its own, and `<n> unreadable` counts the
+    other errors. When the counts (unreadable, privacy blocked, mounts skipped) don't fit on the
+    header line, they go on a second bold line instead of being cut off.
+  - **Print note:** after the list, in gray, one line (wrapped on narrow terminals):
+    `  Privacy blocked: see "Privacy blocked folders" in tmdu --help to include them.`
+  - **`--help`:** a section `Privacy blocked folders (macOS):` explains which folders macOS
+    protects, that tmdu shows only their own size, and the three steps to give the terminal app
+    Full Disk Access (System Settings > Privacy & Security > Full Disk Access; turn on or add the
+    terminal app; quit and reopen it). The Windows elevation note becomes its own `Windows:`
+    section. The text is one constant, shared with the explorer.
+  - **Explorer:** when the scan ends with privacy-blocked folders, the status line says
+    `<n> folders privacy blocked: open one to see why` (`1 folder … open it …`). Selecting one shows
+    `· privacy blocked, ⏎ explains`. Opening one (Enter, →, double-click) shows the explanation in
+    an **overlay**. The status line no longer shows `0 files  0 dirs` for any unreadable folder.
+  - **Overlays:** the `?` help and every explanation use one drawing: a titled box in the middle
+    of the screen, in the status line's colors, with the text wrapped to fit and
+    `Press any key to close.` at the bottom (the help's closing line was `… close this help.`).
+    Any key closes it without doing anything else. Later explanations (for example Windows
+    elevation, R-008) are added the same way: a `--help` section, a short pointer in print mode,
+    and an overlay in the explorer.
+- Why: "unreadable" didn't say why, and the fix (Full Disk Access for the terminal app) is
+  something only the user can do. A pointer keeps print output short and pipe-friendly while
+  still leading to the steps; the explorer has room to explain in place. Opening the folder is
+  where the user meets the problem, so that is where the overlay appears, with no new key to
+  learn. Alternatives considered: a dedicated key for notes (one more key to learn), and showing
+  the overlay as soon as the scan ends (it would interrupt every scan of a home folder).
+
+## D-061 — P-3 relaxed to 88 bytes per entry on Apple Silicon, for now
+- Date: 2026-12-06
+- Status: Accepted (by the owner, 2026-12-06: "relax the target for now as it seems we're not too
+  far from it"). The figure, 88, is the assistant's.
+- Decision: On macOS Apple Silicon the P-3 memory target (spec 13 §2) is at most **88** bytes per
+  entry on `realistic-1m` until the miss is understood; everywhere else it stays 80. The
+  `bench.yml` gate takes its limit from the runner's matrix entry (`p3`), so only that runner is
+  relaxed. This is temporary: the cause (the 16 KiB pages of Apple Silicon inflating the peak
+  resident size is the first guess) is to be checked when a Mac is at hand, and the target set
+  back to 80 if it can be met.
+- Why: the first full run measured 80.4 bytes per entry there (51.9 on macOS Intel, about 73 on
+  Linux, with the same code), 0.5% over. 88 leaves about 10% of room over that figure, so a gate
+  meant to catch real regressions doesn't fail on noise while the cause is unknown. That run used
+  the portable backend; the macOS backend (D-057) is measured by the next full run.
