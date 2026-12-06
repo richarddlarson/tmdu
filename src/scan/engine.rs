@@ -206,6 +206,7 @@ fn list(
         names: builder.names.clone(),
         entries: Vec::with_capacity(builder.entries.len()),
         skipped: builder.skipped,
+        own: builder.own,
     };
     let mut children: Vec<DirJob> = Vec::new();
 
@@ -216,7 +217,9 @@ fn list(
 
         // Hard links: count a file once, where the scan first meets it (spec 06 §3).
         if meta.kind != Kind::Dir
-            && meta.links.is_some_and(|links| links > 1)
+            // Where the listing has no link count (Windows), every file with an identity is
+            // checked (spec 09 §4).
+            && meta.links.map_or(meta.id.is_some(), |links| links > 1)
             && let Some(id) = meta.id
             && !shared.linked.first(id)
         {

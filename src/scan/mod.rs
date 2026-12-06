@@ -2,6 +2,7 @@
 //! thread; the caller owns the `Tree` and merges the records as they arrive.
 
 pub mod backend;
+pub mod dirinfo;
 pub mod engine;
 #[cfg(target_os = "linux")]
 pub mod linux;
@@ -60,6 +61,8 @@ const MAX_DEFAULT_THREADS: usize = 32;
 /// The backend `--backend auto` picks on this platform, as `--version` names it.
 pub const AUTO_BACKEND: &str = if cfg!(target_os = "linux") {
     "linux"
+} else if cfg!(windows) {
+    "windows"
 } else {
     "portable"
 };
@@ -78,7 +81,10 @@ fn backend(options: &ScanOptions) -> (Box<dyn Backend>, usize) {
     #[cfg(target_os = "linux")]
     let fast: Option<Box<dyn Backend>> = (options.backend == BackendKind::Auto)
         .then(|| Box::new(linux::Linux::new()) as Box<dyn Backend>);
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(windows)]
+    let fast: Option<Box<dyn Backend>> = (options.backend == BackendKind::Auto)
+        .then(|| Box::new(windows::Windows::new()) as Box<dyn Backend>);
+    #[cfg(not(any(target_os = "linux", windows)))]
     let fast: Option<Box<dyn Backend>> = None;
     match fast {
         Some(fast) => (fast, threads),

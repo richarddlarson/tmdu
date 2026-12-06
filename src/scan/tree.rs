@@ -181,6 +181,27 @@ impl Tree {
 
     /// Merges one directory's record (spec 05 §3). The engine sends a directory's record before
     /// any of its subdirectories' records.
+    /// How a directory's own size, as measured while listing it (D-056), changes its totals:
+    /// what to add and what to take away, for disk and apparent sizes. Until its record is merged
+    /// a node holds only the size its parent's listing gave, since a directory's record comes
+    /// before its children's.
+    fn own_change(&self, index: usize, own: Option<(u64, u64)>) -> ((u64, u64), (u64, u64)) {
+        let Some((disk, apparent)) = own else {
+            return ((0, 0), (0, 0));
+        };
+        let node = &self.nodes[index];
+        (
+            (
+                disk.saturating_sub(node.disk),
+                apparent.saturating_sub(node.apparent),
+            ),
+            (
+                node.disk.saturating_sub(disk),
+                node.apparent.saturating_sub(apparent),
+            ),
+        )
+    }
+
     pub fn merge(&mut self, record: &Record) {
         let dir = self.dir_nodes[record.dir as usize];
         let dir_index = dir as usize;
@@ -238,6 +259,10 @@ impl Tree {
             }
         }
 
+        let (own_add, own_sub) = self.own_change(dir_index, record.own);
+        let disk_change = disk.saturating_add(own_add.0);
+        let apparent_change = apparent.saturating_add(own_add.1);
+
         let node = &mut self.nodes[dir_index];
         node.children_start = children_start;
         node.children_len = to_u32(record.entries.len());
@@ -247,8 +272,14 @@ impl Tree {
         let mut at = dir;
         while at != NO_PARENT {
             let node = &mut self.nodes[at as usize];
-            node.disk = node.disk.saturating_add(disk);
-            node.apparent = node.apparent.saturating_add(apparent);
+            node.disk = node
+                .disk
+                .saturating_add(disk_change)
+                .saturating_sub(own_sub.0);
+            node.apparent = node
+                .apparent
+                .saturating_add(apparent_change)
+                .saturating_sub(own_sub.1);
             node.files = node.files.saturating_add(files);
             node.dirs = node.dirs.saturating_add(dirs);
             at = node.parent;
@@ -361,6 +392,35 @@ mod tests {
             .map(|&c| tree.name(c))
             .collect();
         assert_eq!(names, [b"sub".as_slice(), b"a.txt", b"b.txt"]);
+    }
+
+    /// A directory's own size measured while listing it replaces the one its parent's listing
+    /// gave, in it and every ancestor, up or down (D-056).
+    #[test]
+    fn own_size_replaces_the_listed_one() {
+        let mut tree = Tree::new(b"root", 10, 5, SizeMode::Disk);
+        tree.merge(&record(
+            0,
+            &[
+                ("up", Kind::Dir, 0, Some(1)),
+                ("down", Kind::Dir, 40, Some(2)),
+            ],
+        ));
+        assert_eq!(tree.node(Tree::ROOT).disk(), 50);
+        let mut up = record(1, &[("f", Kind::File, 100, None)]);
+        up.own = Some((4096, 0));
+        tree.merge(&up);
+        let mut down = record(2, &[]);
+        down.own = Some((8, 2));
+        tree.merge(&down);
+        assert!(tree.is_complete());
+        let root = tree.node(Tree::ROOT);
+        assert_eq!(
+            (root.disk(), root.apparent()),
+            (10 + 4096 + 100 + 8, 5 + 50 + 2)
+        );
+        let up_node = tree.node(tree.children(Tree::ROOT)[0]);
+        assert_eq!((up_node.disk(), up_node.apparent()), (4196, 50));
     }
 
     #[test]

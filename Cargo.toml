@@ -48,8 +48,14 @@ unicode-segmentation = "1.13"
 unicode-width = "0.2"
 
 [target.'cfg(windows)'.dependencies]
-# The portable backend's per-file attribute query (spec 09 §6).
-windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
+# The fast backend's directory listing and the portable backend's per-file attribute query
+# (spec 09); the backup privilege when elevated (D-033).
+windows-sys = { version = "0.101", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Threading",
+] }
 
 [target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
 # Linux: openat, getdents64, and statx for the fast backend (spec 07). macOS: statfs for mount

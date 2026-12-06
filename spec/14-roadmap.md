@@ -32,12 +32,29 @@ R-009 next. Done:
 - On this machine the home folder is on ecryptfs, which can't keep sparse files: corpora go in a
   folder on plain ext4 (`--corpus-dir`).
 
-- The owner accepted D-053 to D-055 and asked to push and open the PR.
+- The owner accepted D-053 to D-055 and had PR #7 pushed and merged: all 16 checks passed,
+  including the first `bench.yml` run on all six runners (spec 13 §6); CI, CodeQL, and Scorecard
+  passed on `main` at `bfca817`. On branch `session/2026-12-05-followups` (not pushed): those
+  numbers and the missing memory figure on Windows recorded in spec 13.
 
-**Next:** the R-009 PR (its `bench.yml` pull-request run is the workflow's first real run on all
-six runners), merged when the owner asks. Then R-007 or R-008,
-or R-026 to R-028. Waiting on the owner: the explorer on Windows and macOS, and R-025 when a Mac is
-at hand.
+- The owner had the full `bench.yml` run started on `main` and chose R-008 next. Done on the same
+  branch: **the Windows backend** (D-056): bulk listings with `FileIdExtdDirectoryInfo`, parsed by
+  `scan/dirinfo.rs` (no `unsafe`, tested here), folders' own sizes from `FileStandardInfo`, every
+  file id in the dedupe set on volumes with hard links, the backup privilege when held, and the
+  `FileIdBothDirectoryInfo` and portable fallbacks. Linted for both Windows targets here; not yet
+  run. The owner accepted D-056 on 2026-12-06 and asked for the push: PR #8. Its first Windows
+  run passed every backend test; one `--version` test failed (the string still said "portable"),
+  fixed. `realistic-100k` on Windows: 0.169 s (x64) and 0.131 s (ARM64), from 3.5 s and 4.3 s.
+
+- The full `bench.yml` run on `main` (spec 13 §6) failed one gate: P-3 on macOS Apple Silicon,
+  80.4 bytes per entry against 80 (51.9 on macOS Intel, about 73 on Linux). P-2 is missed on
+  Linux ARM64 (2.72× warm) and cold on both Linux runners (3.36×). Recorded in spec 13; not yet
+  pushed.
+
+**Next:** push so CI runs the Windows backend for the first time (every fixture is compared with
+the oracle there) and `bench.yml` shows its speed. Then R-007, or R-026 to R-028. Waiting on the
+owner: how to handle the Apple Silicon P-3 miss (investigate first, then reduce memory or measure
+P-3 per platform), the explorer on Windows and macOS, and R-025 when a Mac is at hand.
 
 Earlier sessions are in [session-log.md](session-log.md). At the end of a session, the entry above
 moves there (newest first) and is replaced by the new one.
@@ -131,7 +148,10 @@ moves there (newest first) and is replaced by the new one.
 - **Scope:** `getattrlistbulk` backend, firmlinks and volume groups, privacy reporting (spec 08).
 
 ### R-008 — Windows backend
-- **Status:** Planned
+- **Status:** In progress (2026-12-05; D-056). Written and linted for both Windows targets; its
+  tests (every fixture against the oracle, a new long-path fixture) run only in CI. Left:
+  measuring it (the [measure] items of spec 09, relative opens, a memory measurement for the
+  dedupe set) and the application manifest of §10 (with R-011).
 - **Scope:** directory information classes, reparse-tag rules, dedupe by file id, backup privilege,
   manifest (spec 09).
 
