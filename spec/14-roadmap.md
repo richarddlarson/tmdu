@@ -44,10 +44,15 @@ R-009 next. Done:
   `FileIdBothDirectoryInfo` and portable fallbacks. Linted for both Windows targets here; not yet
   run. The owner accepted D-056 on 2026-12-06 and asked for the push.
 
+- The full `bench.yml` run on `main` (spec 13 §6) failed one gate: P-3 on macOS Apple Silicon,
+  80.4 bytes per entry against 80 (51.9 on macOS Intel, about 73 on Linux). P-2 is missed on
+  Linux ARM64 (2.72× warm) and cold on both Linux runners (3.36×). Recorded in spec 13; not yet
+  pushed.
+
 **Next:** push so CI runs the Windows backend for the first time (every fixture is compared with
-the oracle there) and `bench.yml` shows its speed. Then R-007,
-or R-026 to R-028. Waiting on the owner: the explorer on Windows and macOS, and R-025 when a Mac is
-at hand.
+the oracle there) and `bench.yml` shows its speed. Then R-007, or R-026 to R-028. Waiting on the
+owner: how to handle the Apple Silicon P-3 miss (investigate first, then reduce memory or measure
+P-3 per platform), the explorer on Windows and macOS, and R-025 when a Mac is at hand.
 
 Earlier sessions are in [session-log.md](session-log.md). At the end of a session, the entry above
 moves there (newest first) and is replaced by the new one.

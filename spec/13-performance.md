@@ -116,6 +116,36 @@ The release binary is 1.18 MB (P-8). P-1, P-2, P-3, and P-8 are met on Linux. No
   `flat-200k` also holds its single 200,000-entry record while merging it (R-026).
 - P-4 to P-7 (explorer latency, frame time, redraw size) need the trace, not measured yet.
 
+### First full CI run (2026-12-06, `main` at `bfca817`, run 47622238721)
+`bench.yml` by hand on all six runners, 10 warm runs each, seconds. macOS and Windows still use
+the portable backend (the Windows backend came after this commit). No memory figure on Windows
+(§3).
+
+| Runner | Corpus | Floor | tmdu | P-1 | `du`/tmdu (P-2) | Bytes/entry (P-3) | Binary (P-8) |
+|---|---|---|---|---|---|---|---|
+| Linux x86_64 (musl) | `realistic-1m` | 0.919 | 0.919 | 1.00× | 4.02× | 72.9 | 1.28 MB |
+| | `flat-200k` | 0.338 | 0.418 | 1.24× | 1.11× | 191.0 | |
+| | `realistic-1m`, cold | 7.083 | 8.474 | 1.20× | 3.36× | 72.9 | |
+| Linux ARM64 (musl) | `realistic-1m` | 0.700 | 0.723 | 1.03× | 2.72× | 72.8 | 1.12 MB |
+| | `flat-200k` | 0.325 | 0.440 | 1.35× | 0.83× | 189.5 | |
+| | `realistic-1m`, cold | 5.104 | 5.105 | 1.00× | 3.36× | 72.8 | |
+| macOS Apple Silicon | `realistic-1m` | 17.465 | 15.556 | 0.89× | 0.64× | 80.4 | 0.95 MB |
+| | `flat-200k` | 8.536 | 6.600 | 0.77× | 0.35× | 378.6 | |
+| macOS Intel | `realistic-1m` | 42.213 | 40.568 | 0.96× | 0.68× | 51.9 | 1.06 MB |
+| | `flat-200k` | 1.120 | 1.150 | 1.03× | 0.44× | 354.2 | |
+| | `realistic-1m`, cold | 51.185 | 48.941 | 0.96× | 0.65× | 51.9 | |
+| Windows x64 | `realistic-1m` | 16.455 | 17.440 | 1.06× | – | – | 0.88 MB |
+| | `flat-200k` | 3.446 | 3.497 | 1.01× | – | – | |
+| Windows ARM64 | `realistic-1m` | 42.105 | 42.396 | 1.01× | – | – | 0.77 MB |
+| | `flat-200k` | 7.241 | 7.251 | 1.00× | – | – | |
+
+The run failed one gate: P-3 on macOS Apple Silicon, 80.4 bytes per entry against 80, while the
+same code measures 51.9 on macOS Intel and about 73 on Linux. Not yet explained; the 16 KiB pages
+of Apple Silicon inflating the peak resident size is a guess to check before changing anything.
+P-2 is not gated and is missed on Linux ARM64 (2.72× warm) and on both Linux runners cold (3.36×);
+the shared runners' `du` is faster relative to tmdu than on the i7 (5.68×). The cold Apple Silicon
+run was skipped after the failure.
+
 ### First CI run (2026-12-05, PR #7, `bench.yml --quick`)
 `realistic-100k`, 5 runs, shared GitHub runners, seconds. macOS and Windows still use the
 portable backend (one thread) until R-007 and R-008, so `du -s` beats tmdu on macOS; these are
