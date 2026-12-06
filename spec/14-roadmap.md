@@ -37,8 +37,15 @@ R-009 next. Done:
   passed on `main` at `bfca817`. On branch `session/2026-12-05-followups` (not pushed): those
   numbers and the missing memory figure on Windows recorded in spec 13.
 
-**Next:** the first full `bench.yml` run (weekly, or started by hand) for `realistic-1m` on every
-runner and the gates. Then R-007 or R-008,
+- The owner had the full `bench.yml` run started on `main` and chose R-008 next. Done on the same
+  branch: **the Windows backend** (D-056): bulk listings with `FileIdExtdDirectoryInfo`, parsed by
+  `scan/dirinfo.rs` (no `unsafe`, tested here), folders' own sizes from `FileStandardInfo`, every
+  file id in the dedupe set on volumes with hard links, the backup privilege when held, and the
+  `FileIdBothDirectoryInfo` and portable fallbacks. Linted for both Windows targets here; not yet
+  run.
+
+**Next:** push so CI runs the Windows backend for the first time (every fixture is compared with
+the oracle there) and `bench.yml` shows its speed. Then R-007,
 or R-026 to R-028. Waiting on the owner: the explorer on Windows and macOS, and R-025 when a Mac is
 at hand.
 
@@ -134,7 +141,10 @@ moves there (newest first) and is replaced by the new one.
 - **Scope:** `getattrlistbulk` backend, firmlinks and volume groups, privacy reporting (spec 08).
 
 ### R-008 — Windows backend
-- **Status:** Planned
+- **Status:** In progress (2026-12-05; D-056). Written and linted for both Windows targets; its
+  tests (every fixture against the oracle, a new long-path fixture) run only in CI. Left:
+  measuring it (the [measure] items of spec 09, relative opens, a memory measurement for the
+  dedupe set) and the application manifest of §10 (with R-011).
 - **Scope:** directory information classes, reparse-tag rules, dedupe by file id, backup privilege,
   manifest (spec 09).
 

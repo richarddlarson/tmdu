@@ -315,6 +315,46 @@ fn windows_directory_links_are_not_followed() {
     assert_eq!(tree.node(Tree::ROOT).dirs(), 1);
 }
 
+/// Paths far beyond Windows' 260-character `MAX_PATH`: the fast backend opens folders by their
+/// extended-length paths (spec 09 §1).
+#[cfg(windows)]
+#[test]
+fn windows_long_paths() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut path = tmp.path().to_path_buf();
+    for level in 0..12 {
+        path.push(format!("{level:02}-{}", "n".repeat(97)));
+    }
+    fs::create_dir_all(&path).unwrap();
+    write_file(&path.join("deep.bin"), 5_000);
+    assert!(path.as_os_str().len() > 1_200);
+    let tree = scan_dir(tmp.path());
+    let root = tree.node(Tree::ROOT);
+    assert_eq!((root.files(), root.dirs()), (1, 12));
+    assert_eq!(root.apparent(), 5_000 + directory_lengths(&tree));
+}
+
+/// The apparent sizes of every folder below the root (their own entries), which NTFS may report
+/// as nonzero for an index.
+#[cfg(windows)]
+fn directory_lengths(tree: &Tree) -> u64 {
+    let mut total = 0;
+    let mut stack = tree.children(Tree::ROOT).to_vec();
+    while let Some(id) = stack.pop() {
+        let node = tree.node(id);
+        if node.kind() == Kind::Dir {
+            let below: u64 = tree
+                .children(id)
+                .iter()
+                .map(|&c| tree.node(c).apparent())
+                .sum();
+            total += node.apparent() - below;
+            stack.extend_from_slice(tree.children(id));
+        }
+    }
+    total
+}
+
 #[test]
 fn starting_path_errors() {
     let tmp = tempfile::tempdir().unwrap();

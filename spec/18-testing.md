@@ -36,7 +36,8 @@ Real folders built in a temporary directory on each runner:
 - Unicode names (CJK, emoji, combining marks), names with control characters, and invalid names
   (non-UTF-8 bytes on Linux; unpaired surrogates on Windows);
 - a 2,000-deep chain and a path longer than 4,096 bytes (Linux, macOS) or 32,000 characters
-  (Windows), built with relative operations;
+  (Windows), built with relative operations; on Windows so far, 12 levels and over 1,200
+  characters, past `MAX_PATH` (D-056);
 - a folder with 100,000 entries;
 - **Linux, privileged** (CI only, with `sudo`): a tmpfs mount (normal class, `-x` boundary), an
   overlay mount (image class), and a proc mount (virtual class), built by

@@ -227,6 +227,9 @@ pub struct Record {
     pub entries: Vec<RecordEntry>,
     /// Entries skipped because their metadata could not be read (spec 06 §5).
     pub skipped: u32,
+    /// The directory's own disk and apparent size, when the backend measured it while listing
+    /// and it may differ from what the parent's listing said (Windows, D-056).
+    pub own: Option<(u64, u64)>,
 }
 
 impl Record {
@@ -245,9 +248,16 @@ pub struct RecordBuilder {
     pub(crate) skipped: u32,
     /// What the backend keeps for this directory's subdirectories.
     pub(crate) handle: Option<DirHandle>,
+    pub(crate) own: Option<(u64, u64)>,
 }
 
 impl RecordBuilder {
+    /// Reports the listed directory's own disk and apparent size, which replace the ones its
+    /// parent's listing gave (D-056).
+    pub fn own_size(&mut self, disk: u64, apparent: u64) {
+        self.own = Some((disk, apparent));
+    }
+
     /// Passes `handle` to every subdirectory of the directory being listed (D-053).
     pub fn keep_for_children(&mut self, handle: DirHandle) {
         self.handle = Some(handle);
@@ -271,6 +281,7 @@ impl RecordBuilder {
         self.entries.clear();
         self.skipped = 0;
         self.handle = None;
+        self.own = None;
     }
 }
 

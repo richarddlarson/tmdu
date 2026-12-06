@@ -48,6 +48,8 @@ tmdu/
 │   │   ├── linux.rs      Linux fast backend (spec 07)
 │   │   ├── macos.rs      macOS fast backend (spec 08)
 │   │   ├── windows.rs    Windows fast backend (spec 09)
+│   │   ├── dirinfo.rs    Windows listing records parsed as bytes, and what attributes mean; no
+│   │   │                 `unsafe`, tested on every platform (D-056)
 │   │   └── mounts.rs     mount tables and filesystem classification, per OS
 │   └── term/
 │       ├── caps.rs       color depth and size detection (spec 12)
@@ -150,7 +152,9 @@ pub trait Backend: Send + Sync {
 
 The entry record carries: name bytes, kind, disk size, apparent size, link count (if known), file
 identity (if needed for dedupe), mount identity (for `-x` and mount classification), and flags.
-Spec 06 defines what each field must mean, identically on every platform. While listing, a backend
+Spec 06 defines what each field must mean, identically on every platform. A backend that measures
+the listed directory's own size may report it with `RecordBuilder::own_size`; the tree uses it in
+place of the size the parent's listing gave (Windows, D-056). While listing, a backend
 may call `RecordBuilder::keep_for_children(handle)` to hand something (an `Arc<dyn Any + Send +
 Sync>`) to every subdirectory's job as `DirJob::parent` (D-053).
 

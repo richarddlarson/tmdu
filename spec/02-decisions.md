@@ -77,6 +77,7 @@ Template:
 - [D-053](#d-053--linux-open-subdirectories-relative-to-the-parents-handle) Linux: open subdirectories relative to the parent's handle
 - [D-054](#d-054--benchmark-corpora-the-floor-and-the-bench-workflow) Benchmark corpora, the floor, and the bench workflow
 - [D-055](#d-055--no-mimalloc-for-now) No `mimalloc` for now
+- [D-056](#d-056--windows-backend-details) Windows backend details
 <!-- index:end -->
 
 ---
@@ -883,3 +884,44 @@ Template:
   faster than `du -s`), and P-3. It would also add a C build (`cc`, a musl C compiler) to every
   Linux build. Fewer allocations per directory in the engine would help musl without these
   costs (R-028). macOS and Windows were not measured; their allocators are not known to be slow.
+
+## D-056 — Windows backend details
+- Date: 2026-12-05
+- Status: Proposed
+- Decision:
+  - **The backend** (spec 09, `scan/windows.rs`) is `--backend auto` on Windows. Each folder is
+    opened once by its path (`OpenOptions` with `FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES |
+    SYNCHRONIZE`, sharing read, write, and delete, `FILE_FLAG_BACKUP_SEMANTICS |
+    FILE_FLAG_OPEN_REPARSE_POINT`; the standard library adds the `\\?\` prefix to long paths) and
+    listed with `GetFileInformationByHandleEx` and `FileIdExtdDirectoryInfo` into a 256 KiB
+    per-thread buffer of 8-byte words. No file is opened.
+  - **Fallbacks**, remembered for the scan: `FileIdBothDirectoryInfo` (64-bit ids; the reparse
+    tag is in `EaSize`, MS-FSCC 2.4) when the first call says the class is unsupported, then the
+    **portable backend** for every directory, instead of `FindFirstFileExW`: such volumes are rare
+    (old FAT drivers, some network filesystems), and the oracle is already right for them.
+  - **The records are parsed by `scan/dirinfo.rs`**, plain bounds-checked code with no `unsafe`
+    and no platform `cfg`, so it is unit-tested on every runner, including malformed buffers. Its
+    field offsets are checked against `windows-sys`'s structs at compile time. The same module
+    decides kinds (a reparse point is a link only if its tag is a name surrogate) and the cloud
+    placeholder flag.
+  - **A folder's own size** comes from `FileStandardInfo` on the handle already open for listing
+    (one call per folder), carried in the record (`Record::own`) and applied by the tree in place
+    of what the parent's listing said, so it matches the oracle; a listing may report less for a
+    folder than its own record.
+  - **Hard links:** the listing has no link count, so on a volume with `FILE_SUPPORTS_HARD_LINKS`
+    every file's id (volume serial number, 128-bit file id) goes into the dedupe set: the engine
+    checks entries whose link count is unknown but whose identity is known. The set stores full
+    identities for now, about 32 bytes per file plus the set's overhead rather than the 12 of spec
+    13 P-3; folding them to 64 bits waits for a Windows memory measurement (R-009).
+  - **Backup privilege (D-033):** `SeBackupPrivilege` is enabled once per process with
+    `AdjustTokenPrivileges` if the token holds it, which only an elevated one does; there is no
+    separate elevation check, since enabling a privilege the token lacks changes nothing.
+  - **Not yet:** opening subfolders relative to the parent's handle (`NtCreateFile` with a root
+    directory, the Windows form of D-053) and the buffer-size and thread-count [measure] items
+    of spec 09 wait for Windows benchmark numbers.
+  - `windows-sys` gains its `Win32_Security` and `Win32_System_Threading` features (the same
+    crate and license).
+- Why: Spec 09 asks for one system call per batch of entries; the oracle opens every file. The
+  portable fallback keeps rare volumes correct with less code than a third listing method.
+  Measuring each folder's own size costs one call per folder (about a tenth of the entries) and
+  keeps the oracle comparison exact.

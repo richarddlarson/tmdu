@@ -1,7 +1,8 @@
 # 09 — Windows: Fast Path and Filesystems
 
-How the Windows backend (`scan/windows.rs`) produces the result defined in spec 06. Techniques marked
-**[measure]** are kept only if benchmarks show a gain (D-024).
+How the Windows backend (`scan/windows.rs`) produces the result defined in spec 06. Built in R-008;
+where the code differs from this page, D-056 says how and why. Techniques marked **[measure]** are
+kept only if benchmarks show a gain (D-024).
 
 ## 1. One call lists names and sizes together
 - Windows can return each entry's sizes and attributes **in the directory listing itself**, so the
@@ -16,9 +17,10 @@ How the Windows backend (`scan/windows.rs`) produces the result defined in spec 
   **[measure]** 64 KiB to 1 MiB). Each `FILE_ID_EXTD_DIR_INFO` entry has the name, attributes,
   `EndOfFile` (apparent size), `AllocationSize` (disk usage, already accounting for NTFS compression,
   sparse files, and data stored inside the MFT record), the reparse tag, and the 128-bit file id.
-- **Fallbacks**, chosen once per volume: `FileIdBothDirectoryInfo` (64-bit file ids) where the
-  extended class is not supported, then `FindFirstFileExW` with `FindExInfoBasic` (skips the 8.3
-  short-name lookup) and `FIND_FIRST_EX_LARGE_FETCH`.
+- **Fallbacks**, chosen once per volume: `FileIdBothDirectoryInfo` (64-bit file ids; the reparse
+  tag is in `EaSize`) where the extended class is not supported, then the portable backend (D-056).
+- The records are parsed by `scan/dirinfo.rs`, safe and bounds-checked code that is unit-tested on
+  every platform; its offsets are checked against `windows-sys` at compile time.
 - Extended-length paths avoid the 260-character `MAX_PATH` limit and the cost of Win32 path
   normalization. Paths are shown without the `\\?\` prefix.
 - **Later [measure]:** opening subdirectories relative to the parent's handle (`NtCreateFile` with
@@ -35,6 +37,8 @@ How the Windows backend (`scan/windows.rs`) produces the result defined in spec 
   CompactOS), and app execution aliases are reported as what they are.
 
 ## 3. Sizes and their quirks
+- **A folder's own size** comes from `FileStandardInfo` on the handle opened to list it, not from
+  its parent's listing, so it matches the oracle (D-056).
 - `AllocationSize` is the space NTFS has allocated for the file's main data stream. Tiny files whose
   data fits inside the MFT record show 0, which is correct: they use no extra clusters.
 - **Alternate data streams** (for example `Zone.Identifier` on downloads) are not included: listing
@@ -48,16 +52,16 @@ How the Windows backend (`scan/windows.rs`) produces the result defined in spec 
 
 ## 4. Hard links
 - The listing has no link count, so on volumes that support hard links (`FILE_SUPPORTS_HARD_LINKS`
-  from `GetVolumeInformationByHandleW`) every file's id goes into the dedupe set (spec 05 §4). NTFS
-  file ids are 64-bit and used as they are; ReFS 128-bit ids are folded to 64 bits with a strong
-  hash. The set costs about 12 bytes per file (spec 13 §2).
+  from `GetVolumeInformationByHandleW`) every file's id goes into the dedupe set (spec 05 §4). The
+  target is about 12 bytes per file (spec 13 §2), with ids folded to 64 bits; for now the set holds
+  full identities (volume serial number and 128-bit id), until Windows memory is measured (D-056).
 - This matters on system drives: `C:\Windows\WinSxS` hard-links many gigabytes into
   `C:\Windows\System32`, and counting both would badly overstate usage.
 - FAT, FAT32, and exFAT have no hard links, so the set is not used there.
 
 ## 5. Privileges and protected places
-- **Elevated runs (D-033):** if the process token is elevated, enable `SeBackupPrivilege` with
-  `AdjustTokenPrivileges`. Together with `FILE_FLAG_BACKUP_SEMANTICS`, this lets tmdu list folders
+- **Elevated runs (D-033):** enable `SeBackupPrivilege` with `AdjustTokenPrivileges` once per
+  process; only an elevated token holds it, and otherwise the call changes nothing (D-056). Together with `FILE_FLAG_BACKUP_SEMANTICS`, this lets tmdu list folders
   whose permissions exclude administrators (such as `System Volume Information`). tmdu never asks for
   elevation itself.
 - `pagefile.sys`, `hiberfil.sys`, and `swapfile.sys` are locked, but directory listings still
