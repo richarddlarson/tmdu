@@ -95,6 +95,7 @@ Results of adopted and rejected optimizations, newest first. Machine "i7" is an 
 
 | Date | Change | Platform, filesystem, machine | Before | After | Kept? |
 |------|--------|-------------------------------|--------|-------|-------|
+| 2026-12-06 | Windows backend (D-056), PR #8 `bench.yml --quick` | Windows x64 / ARM64 runners, NTFS, `realistic-100k` | 3.507 s / 4.317 s (portable) | 0.169 s / 0.131 s (P-1 1.06× / 1.05×) | Yes |
 | 2026-12-05 | `mimalloc` on musl (D-055) | Linux musl, i7, `realistic-1m` | 0.745 s, 74 B/entry | 0.584 s, 207 B/entry (v2 without huge pages: 0.600 s, 124) | No: breaks P-3 |
 | 2026-12-05 | Subdirectories opened relative to the parent's handle (D-053) | Linux glibc, i7 | `deep-5k` 1.075 s; `realistic-1m` 0.560 s; `/usr` 1.055 s | 0.089 s; 0.569 s; 1.046 s | Yes |
 

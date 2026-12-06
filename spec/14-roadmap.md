@@ -42,7 +42,9 @@ R-009 next. Done:
   `scan/dirinfo.rs` (no `unsafe`, tested here), folders' own sizes from `FileStandardInfo`, every
   file id in the dedupe set on volumes with hard links, the backup privilege when held, and the
   `FileIdBothDirectoryInfo` and portable fallbacks. Linted for both Windows targets here; not yet
-  run. The owner accepted D-056 on 2026-12-06 and asked for the push.
+  run. The owner accepted D-056 on 2026-12-06 and asked for the push: PR #8. Its first Windows
+  run passed every backend test; one `--version` test failed (the string still said "portable"),
+  fixed. `realistic-100k` on Windows: 0.169 s (x64) and 0.131 s (ARM64), from 3.5 s and 4.3 s.
 
 - The full `bench.yml` run on `main` (spec 13 §6) failed one gate: P-3 on macOS Apple Silicon,
   80.4 bytes per entry against 80 (51.9 on macOS Intel, about 73 on Linux). P-2 is missed on
