@@ -6,9 +6,13 @@ technique marked **[measure]** is kept only if the benchmarks in spec 13 show a 
 others are baseline.
 
 ## 1. Baseline system calls
-- **Open directories** with `openat(AT_FDCWD, path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW |
-  O_CLOEXEC)`. `O_NOFOLLOW` and `O_DIRECTORY` make a directory replaced by a symlink between listing
-  and opening fail safely instead of being followed (spec 17 §2).
+- **Open directories** with `openat(parent, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW |
+  O_CLOEXEC)`, relative to the parent directory's handle, which the backend keeps open for its
+  subdirectories (D-053): one path component per open, so a deep tree costs no more per folder
+  than a shallow one. Up to 256 handles are kept at once; beyond that, and for the starting folder,
+  the full path is opened from `AT_FDCWD`. `O_NOFOLLOW` and `O_DIRECTORY` make a directory
+  replaced by a symlink between listing and opening fail safely instead of being followed (spec 17
+  §2).
 - **List** with `getdents64` into a large reusable per-thread buffer (128 KiB) instead of
   `readdir`'s small default, cutting system calls on big directories. Each entry's `d_type` tells
   directories from files without a stat when the filesystem fills it in; `DT_UNKNOWN` falls back to
@@ -47,8 +51,10 @@ others are baseline.
 - Default threads: logical CPUs, capped at 32 (spec 05 §4).
 - **Network filesystems** (when entered with `--network`, or as the starting filesystem) are
   latency-bound, not CPU-bound: jobs on them may use up to 4× the CPU count of threads, up to 64,
-  **[measure]**.
-- `RLIMIT_NOFILE` is left alone: a worker holds one directory open at a time (D-052).
+  **[measure]**. Not implemented yet: no network filesystem was at hand for the first benchmarks
+  (R-009).
+- `RLIMIT_NOFILE` is left alone: a worker holds one directory open while listing it, and at most
+  256 more are kept for subdirectories (D-052, D-053), under the usual soft limit of 1,024.
 
 ## 4. Spinning disks
 - Detect rotational devices from `/sys/dev/block/<major>:<minor>/queue/rotational` (following the
@@ -58,6 +64,8 @@ others are baseline.
   XFS **[measure]**.
 - Fewer threads help a single spinning disk: default to 2× CPU count capped at 8 there
   **[measure]**.
+- Neither rule is implemented yet: no spinning disk was at hand for the first benchmarks (R-009);
+  they wait for a machine with one, cold-cache runs (spec 13 §3), and a measured gain.
 
 ## 5. Filesystem notes
 | Filesystem | Notes |
@@ -80,6 +88,7 @@ others are baseline.
 
 ## 7. Build
 - Targets `x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl`, fully static (D-007). musl's
-  allocator is slow under many threads, so `mimalloc` is the most likely gain here (D-023,
-  **[measure]**).
+  allocator makes the scan about 30% slower than with glibc on 8 threads (spec 13 §6); `mimalloc`
+  won that back but broke the memory target, so it is not used (D-055). Fewer allocations per
+  directory is the way forward (R-028).
 - No glibc-only features are used, so the static binary runs on any distribution.

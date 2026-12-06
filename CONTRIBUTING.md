@@ -36,6 +36,19 @@ which runs `cargo fmt --check`, `cargo clippy` (warnings are errors), `cargo tes
 check`, and a release build. `cargo fmt --all` fixes formatting. Install `cargo-deny` once with
 `cargo install --locked cargo-deny`.
 
+## Benchmarks
+
+```sh
+cargo install --locked hyperfine                            # once (version 2.0 or later)
+cargo xtask bench --corpus-dir /some/plain/local/folder     # all four corpora
+cargo xtask bench --quick                                   # 100,000 entries, a minute or two
+```
+
+`bench` builds release binaries, generates the test corpora (sparse files, so they take little
+space), and compares tmdu with the "floor" and `du -s`. Put the corpora on a plain local
+filesystem; an encrypted or network one slows the scan being measured. See
+[spec 13](spec/13-performance.md) for the targets and the method.
+
 ## Rules worth knowing
 
 - **Same experience everywhere:** a change must work on Linux, macOS, and Windows. CI tests all six

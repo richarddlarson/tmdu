@@ -9,25 +9,33 @@ Status values: **Idea** (captured, not designed) · **Planned** (designed, sched
 **In progress** · **Done**.
 
 ## Where we left off (updated at the end of each working session)
-**2026-12-04 (session 2, continued; branch `session/2026-12-04-linux-backend`, not pushed yet):**
-PR #5 (R-010) was pushed and merged as the owner asked, after a fix for path separators in the
-explorer snapshots on Windows: all checks passed on every runner, and CI, CodeQL, and Scorecard
-passed on `main` at `c924c5c`. Then the owner asked to start R-006 while CI ran. Done:
-- **R-006 done** (D-052): the parallel work-stealing engine and the Linux backend
-  (`openat`, `getdents64`, `statx`, mount ids; no `unsafe` code). `/usr` (1.8 million entries)
-  scans in 1.36 s against 6.00 s for the portable backend; `/` (7.1 million) in 6.1 s against
-  26.0 s. `crossbeam-deque` and `rustc-hash` are added, and `rustix` now builds on Linux too.
-- Every scanner fixture is checked against the oracle on one and eight threads and against
-  `du -sk`; new fixtures for a wide tree, a 2,000-deep chain with a 24,000-byte path, and
-  cancellation; privileged mount fixtures run in CI under `sudo` (checked here in a user namespace).
-- Left for R-026: chunked records and cancellation inside very large directories.
+**2026-12-05 (session 3; branch `session/2026-12-05-benchmarks`, not pushed yet):** PR #6 (R-006)
+was merged as the owner asked: all 11 checks passed, the privileged mount fixtures ran in CI for the
+first time and passed, and CI, CodeQL, and Scorecard passed on `main` at `6cb3171`. The owner chose
+R-009 next. Done:
+- **R-009, first pass** (D-054): `src/corpus.rs` generates the four corpora of spec 13 from a seed
+  (integer arithmetic only, the same tree on every platform; sparse files, capped at 4 KiB where
+  the filesystem can't keep them sparse); `cargo xtask corpus`, `floor`, and `bench` (hyperfine
+  2.0, which also measures peak memory, so tmdu needs no memory trace of its own); the
+  `bench.yml` workflow (weekly on six runners with the P-3 and P-8 gates; on pull requests, a quick
+  comparison with `main`); `realistic-100k` in the oracle-equivalence tests.
+- **First numbers** (spec 13 §6): on `realistic-1m` tmdu takes 0.565 s, the same as the floor
+  (P-1 0.99×) and 5.7× faster than `du -s` (P-2), at 77 bytes per entry (P-3). The musl build:
+  0.745 s, 4.35×, 74 bytes. The binary is 1.18 MB (P-8).
+- **D-053:** the benchmarks found the Linux backend 12× slower than `du` on `deep-5k`, because
+  every folder was opened by its full path. Subfolders now open relative to their parent's kept
+  handle (at most 256 kept): `deep-5k` 1.075 s → 0.089 s, neutral elsewhere.
+- **D-055:** `mimalloc` was measured on musl and not adopted (it breaks P-3).
+- Not measured (no hardware here): network threads and the spinning-disk rules of spec 07; they
+  stay unimplemented. P-4 to P-7 need the explorer trace. The macOS and Windows [measure] items
+  come with R-007 and R-008.
+- On this machine the home folder is on ecryptfs, which can't keep sparse files: corpora go in a
+  folder on plain ext4 (`--corpus-dir`).
 
-- The owner accepted D-052 and asked to push and open the PR.
-
-**Next:** the R-006 PR (CI runs the mount fixtures for the first time), merged when the owner asks.
-Then R-007 or R-008 (macOS and Windows backends) or R-009 (benchmarks). Waiting on the owner: the
-go-ahead to merge, a try of the explorer on Windows and macOS, R-025 when a Mac is at hand, and
-deleting the remote branch `session/2026-12-04-explorer` (the agent was not allowed to).
+**Next:** the owner's review of D-053 to D-055, then a push and PR when the owner asks (the
+`bench.yml` pull-request run will be its first real run on all six runners). Then R-007 or R-008,
+or R-026 to R-028. Waiting on the owner: the explorer on Windows and macOS, and R-025 when a Mac is
+at hand.
 
 Earlier sessions are in [session-log.md](session-log.md). At the end of a session, the entry above
 moves there (newest first) and is replaced by the new one.
@@ -88,7 +96,8 @@ moves there (newest first) and is replaced by the new one.
   - The privileged Linux mount fixtures (tmpfs, squashfs, proc under `sudo`) come with R-006
     (done, with overlay instead of squashfs; D-052).
   - Memory: about **103 bytes per entry** at peak on a 7.07-million-entry scan of `/` (target
-    P-3: 80). R-009 measures and tightens the node layout and vector growth.
+    P-3: 80). R-009 measured 77 bytes per entry on `realistic-1m` (74 with musl), which meets
+    P-3; real trees with longer names use more. A tighter node layout can wait.
 - **Scope:** the arena tree with merging, totals, completion, and sorting (spec 05 §3); the engine
   with the portable backend (spec 06 §7); sanitizing and size formatting (spec 10 §8); JSON output
   (spec 11 §6); scanner fixture tests on all platforms (spec 18 §3).
@@ -125,7 +134,12 @@ moves there (newest first) and is replaced by the new one.
   manifest (spec 09).
 
 ### R-009 — Benchmarks and performance targets
-- **Status:** Planned
+- **Status:** In progress (2026-12-05; D-053 to D-055). Done: the corpora, `xtask corpus`,
+  `floor`, and `bench`, `bench.yml`, the `realistic` oracle test, the first numbers on Linux
+  (spec 13 §6), the allocator decision, and the deep-tree fix it found. Left: the first runs of
+  `bench.yml` on all six runners (macOS and Windows numbers, cold runs, the CI gates);
+  the [measure] items that need hardware not at hand (network filesystems, spinning disks); P-4
+  to P-7, which need the explorer's `TMDU_TRACE` timings.
 - **Scope:** `xtask corpus` and `xtask bench` (spec 13 §3), the `bench` workflow, a first pass at
   P-1 to P-8, decisions on the **[measure]** items in spec 07–09 and the allocator; the
   `realistic` corpus in the oracle-equivalence tests (spec 18 §4).
@@ -136,6 +150,19 @@ moves there (newest first) and is replaced by the new one.
   them as they arrive and memory stays bounded (spec 05 §4, 17 §2), and check cancellation every
   few thousand entries inside a directory. The tree must accept a directory's children in several
   merges (today they are contiguous in the arena).
+
+### R-027 — Huge folders listed by several workers
+- **Status:** Idea (from R-009)
+- **Scope:** one folder is listed by one worker, so `flat-200k` gains nothing from threads (0.51 s
+  on eight threads, the same as on one). Measuring the entries of a very large folder could be
+  shared among idle workers once the listing is read. Kept only with a measured gain (D-024).
+
+### R-028 — Fewer allocations per directory
+- **Status:** Idea (from D-055)
+- **Scope:** the engine allocates a few buffers and paths per directory, on workers, which the tree
+  owner frees on its own thread. musl's allocator makes that about 30% slower on eight threads.
+  Reusing buffers (for example, returning emptied records to the workers) would close most of the
+  gap without changing the allocator. Measured on the musl build.
 
 ## Phase 3: The explorer
 

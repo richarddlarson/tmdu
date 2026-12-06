@@ -10,7 +10,8 @@ use std::ffi::CStr;
 use std::io;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Component, Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, OnceLock};
 
 use rustix::fd::{AsFd, OwnedFd};
 use rustix::fs::{
@@ -19,7 +20,8 @@ use rustix::fs::{
 use rustix::io::Errno;
 
 use super::backend::{
-    Backend, DirError, DirJob, EntryMeta, FileId, Flags, Kind, MountClass, MountKey, RecordBuilder,
+    Backend, DirError, DirHandle, DirJob, EntryMeta, FileId, Flags, Kind, MountClass, MountKey,
+    RecordBuilder,
 };
 use super::mounts::MountTable;
 
@@ -38,6 +40,10 @@ const MASK: StatxFlags = StatxFlags::TYPE
 /// Paths longer than this are opened a piece at a time (Linux's `PATH_MAX` is 4,096 bytes).
 const PATH_PIECE: usize = 3_800;
 
+/// The most directory handles kept open for subdirectories at once (D-053). Beyond it, a
+/// subdirectory is opened by its full path, as before.
+const MAX_KEPT: usize = 256;
+
 thread_local! {
     static LISTING: RefCell<Vec<u8>> = RefCell::new(Vec::with_capacity(BUFFER));
 }
@@ -47,6 +53,20 @@ pub struct Linux {
     /// Whether mount keys are mount ids (`statx` with `STATX_MNT_ID`, Linux 5.8 and later) or,
     /// failing that, device numbers. Decided once, from the starting directory.
     mount_ids: OnceLock<bool>,
+    /// Handles kept open for subdirectories right now.
+    kept: Arc<AtomicUsize>,
+}
+
+/// A directory handle kept open for its subdirectories, counted against `MAX_KEPT`.
+struct Kept {
+    fd: OwnedFd,
+    count: Arc<AtomicUsize>,
+}
+
+impl Drop for Kept {
+    fn drop(&mut self) {
+        self.count.fetch_sub(1, Ordering::Relaxed);
+    }
 }
 
 impl Linux {
@@ -54,6 +74,7 @@ impl Linux {
         Linux {
             mounts: MountTable::load(),
             mount_ids: OnceLock::new(),
+            kept: Arc::new(AtomicUsize::new(0)),
         }
     }
 
@@ -88,7 +109,23 @@ impl Backend for Linux {
     }
 
     fn read_dir(&self, dir: &DirJob, out: &mut RecordBuilder) -> Result<(), DirError> {
-        let fd = open_dir(&dir.path).map_err(|err| DirError::from_io(&err))?;
+        let fd = open_job(dir).map_err(|err| DirError::from_io(&err))?;
+        // Keep the handle for the subdirectories, unless too many are kept already (D-053).
+        let opened = if self.kept.fetch_add(1, Ordering::Relaxed) < MAX_KEPT {
+            let kept = Arc::new(Kept {
+                fd,
+                count: Arc::clone(&self.kept),
+            });
+            out.keep_for_children(Arc::clone(&kept) as DirHandle);
+            Ok(kept)
+        } else {
+            self.kept.fetch_sub(1, Ordering::Relaxed);
+            Err(fd)
+        };
+        let fd: &OwnedFd = match &opened {
+            Ok(kept) => &kept.fd,
+            Err(fd) => fd,
+        };
         let mount_ids = self.uses_mount_ids();
         LISTING.with(|buffer| {
             let mut buffer = buffer.borrow_mut();
@@ -104,7 +141,7 @@ impl Backend for Linux {
                 if bytes == b"." || bytes == b".." {
                     continue;
                 }
-                match measure(&fd, name, mount_ids) {
+                match measure(fd, name, mount_ids) {
                     Ok(meta) => out.push(bytes, meta),
                     // Deleted between listing and measuring: it no longer uses space.
                     Err(err) if err.kind() == io::ErrorKind::NotFound => {}
@@ -183,8 +220,29 @@ fn kind_of(file_type: FileType) -> Kind {
 /// Opens a directory for listing. `O_NOFOLLOW | O_DIRECTORY` make a directory that was replaced by
 /// a link fail instead of being followed (spec 17 §2). A path longer than the kernel accepts is
 /// opened a piece at a time, each piece relative to the last.
+/// How directories are opened: for listing, never through a link.
+const DIR_FLAGS: OFlags = OFlags::RDONLY
+    .union(OFlags::DIRECTORY)
+    .union(OFlags::NOFOLLOW)
+    .union(OFlags::CLOEXEC);
+
+/// Opens a job's directory: relative to its parent's kept handle if there is one (one path
+/// component, D-053), otherwise by its full path.
+fn open_job(dir: &DirJob) -> io::Result<OwnedFd> {
+    let parent = dir
+        .parent
+        .as_ref()
+        .and_then(|handle| handle.as_ref().downcast_ref::<Kept>());
+    if let Some(parent) = parent
+        && let Some(name) = dir.path.file_name()
+    {
+        return openat(&parent.fd, name, DIR_FLAGS, Mode::empty()).map_err(Into::into);
+    }
+    open_dir(&dir.path)
+}
+
 fn open_dir(path: &Path) -> io::Result<OwnedFd> {
-    let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+    let flags = DIR_FLAGS;
     match openat(CWD, path, flags, Mode::empty()) {
         Err(Errno::NAMETOOLONG) => {}
         result => return result.map_err(Into::into),
@@ -272,5 +330,49 @@ mod tests {
             rustix::fs::unlinkat(&fd, name.as_str(), AtFlags::REMOVEDIR).unwrap();
             depth -= 1;
         }
+    }
+
+    /// A listed directory's handle goes to its subdirectories, which open relative to it (one
+    /// path component), until `MAX_KEPT` handles are kept; then full paths are used (D-053).
+    #[test]
+    fn subdirectories_open_relative_to_the_kept_parent() {
+        let root = tempfile::tempdir().unwrap();
+        std::fs::create_dir(root.path().join("sub")).unwrap();
+        std::fs::write(root.path().join("sub/file"), b"x").unwrap();
+        let backend = Linux::new();
+        backend.root_meta(root.path()).unwrap();
+        let job = |path: PathBuf, parent| DirJob {
+            id: 0,
+            path,
+            depth: 0,
+            mount: 0,
+            parent,
+        };
+
+        let mut out = RecordBuilder::default();
+        backend
+            .read_dir(&job(root.path().to_path_buf(), None), &mut out)
+            .unwrap();
+        let handle = out.handle.take().expect("the handle is kept");
+        assert_eq!(backend.kept.load(Ordering::Relaxed), 1);
+
+        // Only the last component is used: the rest of this path doesn't exist.
+        let mut out = RecordBuilder::default();
+        let child = job(PathBuf::from("/no/such/folder/sub"), Some(handle));
+        backend.read_dir(&child, &mut out).unwrap();
+        assert_eq!(out.entries.len(), 1);
+        drop((child, out));
+        // The subdirectory's own handle was released with its builder; the root's with the job.
+        assert_eq!(backend.kept.load(Ordering::Relaxed), 0);
+
+        // At the limit, nothing more is kept.
+        backend.kept.store(MAX_KEPT, Ordering::Relaxed);
+        let mut out = RecordBuilder::default();
+        backend
+            .read_dir(&job(root.path().join("sub"), None), &mut out)
+            .unwrap();
+        assert!(out.handle.is_none());
+        assert_eq!(out.entries.len(), 1);
+        assert_eq!(backend.kept.load(Ordering::Relaxed), MAX_KEPT);
     }
 }

@@ -1,0 +1,5 @@
+---
+source: src/corpus.rs
+expression: stats.to_string()
+---
+10000 entries: 967 folders, 8989 files, 44 symlinks, 0 extra hard links; 1364072368 bytes apparent; deepest 14, widest folder 465

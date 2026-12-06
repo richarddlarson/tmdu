@@ -22,6 +22,8 @@ tmdu/
 │   ├── cli.rs            clap definitions (spec 11 §1)
 │   ├── print.rs          print mode (spec 11 §3)
 │   ├── json.rs           JSON writer (spec 11 §6)
+│   ├── corpus.rs         benchmark corpora: planned from a seed, created on disk (spec 13 §3); used
+│   │                     by xtask and the tests, never by the binary
 │   ├── app/              the interactive explorer (spec 11 §4)
 │   │   ├── mod.rs        event loop: input, resize, scan records, redraw scheduling
 │   │   ├── state.rs      navigation state, selection, style, view, color mode, caches
@@ -50,7 +52,8 @@ tmdu/
 │   └── term/
 │       ├── caps.rs       color depth and size detection (spec 12)
 │       └── session.rs    raw mode, alternate screen, mouse; restored on drop and on panic
-├── xtask/                developer tasks (D-031): gate, corpus, bench, dist, completions, man, notices
+├── xtask/                developer tasks (D-031): gate, corpus, floor, bench (D-054); later dist,
+│                         completions, man, notices
 ├── tests/                integration tests: scanner fixtures, oracle equivalence, print and explorer
 │                         snapshots (`common/` holds the shared synthetic tree)
 ├── install/              install.sh and install.ps1 (spec 16 §3)
@@ -108,9 +111,11 @@ explicitly.
 
 ## 4. The scan engine (D-011)
 
-- **Jobs:** a job is (directory id, path, depth). Directory ids come from a shared `AtomicU32`
-  counter, so a worker can queue a subdirectory the moment it sees it. The tree owner maps directory
-  ids to node indices.
+- **Jobs:** a job is (directory id, path, depth, mount, parent handle). Directory ids come from a
+  shared `AtomicU32` counter, so a worker can queue a subdirectory the moment it sees it. The tree
+  owner maps directory ids to node indices. The parent handle is whatever the backend kept of the
+  parent directory (on Linux its open handle, so the subdirectory opens relative to it, D-053); the
+  engine passes it along without looking inside.
 - **Ordering guarantee:** a worker sends a directory's record **before** it queues that directory's
   subdirectory jobs, so the owner always receives a parent's record before any of its children's.
 - **Queues:** each worker has a `crossbeam-deque` LIFO queue (depth-first locally, which keeps paths
@@ -145,7 +150,9 @@ pub trait Backend: Send + Sync {
 
 The entry record carries: name bytes, kind, disk size, apparent size, link count (if known), file
 identity (if needed for dedupe), mount identity (for `-x` and mount classification), and flags.
-Spec 06 defines what each field must mean, identically on every platform.
+Spec 06 defines what each field must mean, identically on every platform. While listing, a backend
+may call `RecordBuilder::keep_for_children(handle)` to hand something (an `Arc<dyn Any + Send +
+Sync>`) to every subdirectory's job as `DirJob::parent` (D-053).
 
 ## 6. Dependencies (D-022)
 
@@ -162,7 +169,7 @@ Only these crates may be used at the start. Each addition is a decision (spec 04
 | `rustix` | Safe wrappers for `openat`, `statx`, `getdents64`, `statfs`, `fstat` | Linux, macOS | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | `libc` | `getattrlistbulk` and other calls rustix doesn't wrap | macOS | MIT OR Apache-2.0 |
 | `windows-sys` | Win32 file, console, and security APIs | Windows | MIT OR Apache-2.0 |
-| `mimalloc` | Global allocator, only if benchmarks justify it (D-023) | per platform | MIT |
+| `mimalloc` | Global allocator, only if benchmarks justify it (D-023); measured and not used (D-055) | per platform | MIT |
 
 Development and build-time only (not shipped):
 

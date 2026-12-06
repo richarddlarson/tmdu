@@ -4,6 +4,7 @@
 
 pub mod app;
 pub mod cli;
+pub mod corpus;
 pub mod json;
 pub mod print;
 pub mod render;

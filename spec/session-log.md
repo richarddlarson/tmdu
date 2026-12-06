@@ -4,6 +4,26 @@ What each working session did, newest first. The latest session is at the top of
 [14-roadmap.md](14-roadmap.md) ("Where we left off"); it moves here when the next session ends.
 Never edited after the fact, like the decision log.
 
+**2026-12-04 (session 2, continued; branch `session/2026-12-04-linux-backend`, not pushed yet):**
+PR #5 (R-010) was pushed and merged as the owner asked, after a fix for path separators in the
+explorer snapshots on Windows: all checks passed on every runner, and CI, CodeQL, and Scorecard
+passed on `main` at `c924c5c`. Then the owner asked to start R-006 while CI ran. Done:
+- **R-006 done** (D-052): the parallel work-stealing engine and the Linux backend
+  (`openat`, `getdents64`, `statx`, mount ids; no `unsafe` code). `/usr` (1.8 million entries)
+  scans in 1.36 s against 6.00 s for the portable backend; `/` (7.1 million) in 6.1 s against
+  26.0 s. `crossbeam-deque` and `rustc-hash` are added, and `rustix` now builds on Linux too.
+- Every scanner fixture is checked against the oracle on one and eight threads and against
+  `du -sk`; new fixtures for a wide tree, a 2,000-deep chain with a 24,000-byte path, and
+  cancellation; privileged mount fixtures run in CI under `sudo` (checked here in a user namespace).
+- Left for R-026: chunked records and cancellation inside very large directories.
+
+- The owner accepted D-052 and asked to push and open the PR.
+
+**Next:** the R-006 PR (CI runs the mount fixtures for the first time), merged when the owner asks.
+Then R-007 or R-008 (macOS and Windows backends) or R-009 (benchmarks). Waiting on the owner: the
+go-ahead to merge, a try of the explorer on Windows and macOS, R-025 when a Mac is at hand, and
+deleting the remote branch `session/2026-12-04-explorer` (the agent was not allowed to).
+
 **2026-12-04 (session 2, continued; branch `session/2026-12-04-explorer`, not pushed yet):**
 The owner accepted D-042 to D-049, made the check of D-047 on Terminal.app a to-do item (R-025),
 and had PR #4 (R-005) pushed and merged: all 11 checks passed, including the first real runs of the
