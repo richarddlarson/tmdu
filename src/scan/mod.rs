@@ -3,6 +3,8 @@
 
 pub mod backend;
 pub mod engine;
+#[cfg(target_os = "linux")]
+pub mod linux;
 pub mod mounts;
 pub mod names;
 pub mod portable;
@@ -14,6 +16,7 @@ pub mod windows;
 use std::fmt;
 use std::fs;
 use std::io;
+use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -36,6 +39,52 @@ pub struct ScanOptions {
     pub all_mounts: bool,
     /// Which size orders the tree.
     pub size_mode: SizeMode,
+    /// `--backend`.
+    pub backend: BackendKind,
+    /// `-j`: worker threads for a fast backend (spec 05 §4). The portable backend always uses one.
+    pub threads: Option<NonZeroUsize>,
+}
+
+/// Which backend lists directories (`--backend`, spec 06 §7).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BackendKind {
+    /// The fast backend of this platform, or the portable one where none exists yet.
+    Auto,
+    /// The portable backend: standard library only, one thread; the correctness oracle.
+    Portable,
+}
+
+/// The most worker threads used by default (spec 05 §4).
+const MAX_DEFAULT_THREADS: usize = 32;
+
+/// The backend `--backend auto` picks on this platform, as `--version` names it.
+pub const AUTO_BACKEND: &str = if cfg!(target_os = "linux") {
+    "linux"
+} else {
+    "portable"
+};
+
+/// Makes the backend and the number of workers it runs with.
+fn backend(options: &ScanOptions) -> (Box<dyn Backend>, usize) {
+    let threads = options.threads.map_or_else(
+        || {
+            thread::available_parallelism()
+                .map_or(1, NonZeroUsize::get)
+                .min(MAX_DEFAULT_THREADS)
+        },
+        NonZeroUsize::get,
+    );
+    // The fast backend of this platform, if it has one yet.
+    #[cfg(target_os = "linux")]
+    let fast: Option<Box<dyn Backend>> = (options.backend == BackendKind::Auto)
+        .then(|| Box::new(linux::Linux::new()) as Box<dyn Backend>);
+    #[cfg(not(target_os = "linux"))]
+    let fast: Option<Box<dyn Backend>> = None;
+    match fast {
+        Some(fast) => (fast, threads),
+        // The oracle stays single-threaded, so it is obviously right (spec 06 §7).
+        None => (Box::new(portable::Portable::new()), 1),
+    }
 }
 
 impl Default for ScanOptions {
@@ -45,6 +94,8 @@ impl Default for ScanOptions {
             network: false,
             all_mounts: false,
             size_mode: SizeMode::Disk,
+            backend: BackendKind::Auto,
+            threads: None,
         }
     }
 }
@@ -89,6 +140,7 @@ pub struct Scan {
     started: SystemTime,
     clock: Instant,
     backend: &'static str,
+    threads: usize,
     root: PathBuf,
 }
 
@@ -114,7 +166,8 @@ pub fn start(path: &Path, options: &ScanOptions) -> Result<(Tree, Scan), StartEr
     }
     let resolved = fs::canonicalize(path).map_err(unreadable)?;
     fs::read_dir(&resolved).map_err(unreadable)?;
-    let root_meta = portable::root_meta(&resolved).map_err(unreadable)?;
+    let (backend, threads) = backend(options);
+    let root_meta = backend.root_meta(&resolved).map_err(unreadable)?;
 
     let root = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
     let root_name = root
@@ -127,7 +180,6 @@ pub fn start(path: &Path, options: &ScanOptions) -> Result<(Tree, Scan), StartEr
         options.size_mode,
     );
 
-    let backend: Box<dyn Backend> = Box::new(portable::Portable::new());
     let backend_name = backend.name();
     let cancel = Arc::new(AtomicBool::new(false));
     let (sender, events) = mpsc::channel();
@@ -142,7 +194,14 @@ pub fn start(path: &Path, options: &ScanOptions) -> Result<(Tree, Scan), StartEr
     thread::Builder::new()
         .name("tmdu-scan".to_owned())
         .spawn(move || {
-            engine::run(&*backend, job, &worker_options, &worker_cancel, &sender);
+            engine::run(
+                &*backend,
+                job,
+                &worker_options,
+                threads,
+                &worker_cancel,
+                &sender,
+            );
         })
         .map_err(unreadable)?;
 
@@ -152,6 +211,7 @@ pub fn start(path: &Path, options: &ScanOptions) -> Result<(Tree, Scan), StartEr
         started: SystemTime::now(),
         clock: Instant::now(),
         backend: backend_name,
+        threads,
         root,
     };
     Ok((tree, scan))
@@ -186,7 +246,7 @@ impl Scan {
             started: self.started,
             elapsed: self.clock.elapsed(),
             backend: self.backend,
-            threads: 1,
+            threads: self.threads,
         }
     }
 }

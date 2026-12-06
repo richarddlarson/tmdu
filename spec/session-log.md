@@ -4,6 +4,28 @@ What each working session did, newest first. The latest session is at the top of
 [14-roadmap.md](14-roadmap.md) ("Where we left off"); it moves here when the next session ends.
 Never edited after the fact, like the decision log.
 
+**2026-12-04 (session 2, continued; branch `session/2026-12-04-explorer`, not pushed yet):**
+The owner accepted D-042 to D-049, made the check of D-047 on Terminal.app a to-do item (R-025),
+and had PR #4 (R-005) pushed and merged: all 11 checks passed, including the first real runs of the
+color and terminal code on macOS and Windows; CI, CodeQL, and Scorecard passed on `main` at
+`7b9fa79`. Then the owner asked to start R-010 while CI ran. Done:
+- **R-010 done** (D-050, D-051): `tmdu [PATH]` on a terminal now opens the explorer. Terminal
+  session (raw mode, alternate screen, mouse; restored on exit, Ctrl-C, and panic), the event loop
+  with progressive scanning, every key and mouse action of spec 11 §4, hover, views, both styles
+  with selection, the extension legend, the help overlay, row-diff redraws in synchronized
+  updates, and resize. Checked by driving the binary in a pseudo-terminal on `/usr` (1.8 million
+  entries): live drawing doesn't slow the scan (5.2 s, against 5.6 s for print mode).
+- 13 explorer snapshots (`tests/explorer_snapshots.rs`); CI's smoke test now also runs print and
+  JSON modes on every runner and the explorer in a pseudo-terminal on Linux and macOS.
+- `crossterm` gains its `events` feature (indirect: `mio`, `signal-hook`; `cargo deny` passes).
+
+- The owner accepted D-050 and D-051 and asked to push and open the PR.
+
+**Next:** the R-010 PR (the explorer has only been run on Linux here; on Windows it is compiled and
+linted only, and CI can't run it in a console), merged when the owner asks. Then Phase 2 (R-006,
+the parallel engine and Linux backend). Waiting on the owner: the go-ahead to merge, a try of the
+explorer on Windows and macOS, and R-025 when a Mac is at hand.
+
 **2026-12-04 (session 2, continued; branch `session/2026-12-04-print-mode`, not pushed yet):**
 The owner had PR #3 (R-004) pushed and merged; CI, CodeQL, and Scorecard passed on `main` at
 `058b591`, including both macOS jobs, so R-003 is fully done (the Apple Silicon job of the earlier

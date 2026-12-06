@@ -38,15 +38,18 @@ Real folders built in a temporary directory on each runner:
 - a 2,000-deep chain and a path longer than 4,096 bytes (Linux, macOS) or 32,000 characters
   (Windows), built with relative operations;
 - a folder with 100,000 entries;
-- **Linux, privileged** (CI only, with `sudo`): a tmpfs mount (normal class, `-x` boundary), a
-  squashfs or overlay mount (image class), and a proc mount (virtual class).
+- **Linux, privileged** (CI only, with `sudo`): a tmpfs mount (normal class, `-x` boundary), an
+  overlay mount (image class), and a proc mount (virtual class), built by
+  `.github/scripts/make-mounts.sh`; the `mount_classes` test is `#[ignore]`d and CI runs it with
+  `--ignored` (D-052). Locally, `unshare -rmpf` gives a namespace where the script can mount.
 Each test checks the full tree against expected values: names, kinds, both sizes (where predictable
 on that filesystem), counts, flags, and totals.
 
 ## 4. Oracle equivalence (D-012)
 For every fixture of §3 and for the `realistic` corpus at 100,000 entries: scan with the fast backend
 and with the portable backend, sort both, and compare node by node (spec 06 §7). Any difference fails
-with a readable diff of the first mismatches. On Linux and macOS, the disk-usage total of the scan
+with a readable diff of the first mismatches. The fast backend runs twice: on one thread, where even
+the hard-link choice must match, and on eight (D-052). The `realistic` corpus comes with R-009. On Linux and macOS, the disk-usage total of the scan
 root is also compared with `du -sk` (both count hard links once).
 
 ## 5. Rendering snapshots (`insta`)

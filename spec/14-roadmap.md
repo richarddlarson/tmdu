@@ -9,27 +9,25 @@ Status values: **Idea** (captured, not designed) · **Planned** (designed, sched
 **In progress** · **Done**.
 
 ## Where we left off (updated at the end of each working session)
-**2026-12-04 (session 2, continued; branch `session/2026-12-04-explorer`, not pushed yet):**
-The owner accepted D-042 to D-049, made the check of D-047 on Terminal.app a to-do item (R-025),
-and had PR #4 (R-005) pushed and merged: all 11 checks passed, including the first real runs of the
-color and terminal code on macOS and Windows; CI, CodeQL, and Scorecard passed on `main` at
-`7b9fa79`. Then the owner asked to start R-010 while CI ran. Done:
-- **R-010 done** (D-050, D-051): `tmdu [PATH]` on a terminal now opens the explorer. Terminal
-  session (raw mode, alternate screen, mouse; restored on exit, Ctrl-C, and panic), the event loop
-  with progressive scanning, every key and mouse action of spec 11 §4, hover, views, both styles
-  with selection, the extension legend, the help overlay, row-diff redraws in synchronized
-  updates, and resize. Checked by driving the binary in a pseudo-terminal on `/usr` (1.8 million
-  entries): live drawing doesn't slow the scan (5.2 s, against 5.6 s for print mode).
-- 13 explorer snapshots (`tests/explorer_snapshots.rs`); CI's smoke test now also runs print and
-  JSON modes on every runner and the explorer in a pseudo-terminal on Linux and macOS.
-- `crossterm` gains its `events` feature (indirect: `mio`, `signal-hook`; `cargo deny` passes).
+**2026-12-04 (session 2, continued; branch `session/2026-12-04-linux-backend`, not pushed yet):**
+PR #5 (R-010) was pushed and merged as the owner asked, after a fix for path separators in the
+explorer snapshots on Windows: all checks passed on every runner, and CI, CodeQL, and Scorecard
+passed on `main` at `c924c5c`. Then the owner asked to start R-006 while CI ran. Done:
+- **R-006 done** (D-052): the parallel work-stealing engine and the Linux backend
+  (`openat`, `getdents64`, `statx`, mount ids; no `unsafe` code). `/usr` (1.8 million entries)
+  scans in 1.36 s against 6.00 s for the portable backend; `/` (7.1 million) in 6.1 s against
+  26.0 s. `crossbeam-deque` and `rustc-hash` are added, and `rustix` now builds on Linux too.
+- Every scanner fixture is checked against the oracle on one and eight threads and against
+  `du -sk`; new fixtures for a wide tree, a 2,000-deep chain with a 24,000-byte path, and
+  cancellation; privileged mount fixtures run in CI under `sudo` (checked here in a user namespace).
+- Left for R-026: chunked records and cancellation inside very large directories.
 
-- The owner accepted D-050 and D-051 and asked to push and open the PR.
+- The owner accepted D-052 and asked to push and open the PR.
 
-**Next:** the R-010 PR (the explorer has only been run on Linux here; on Windows it is compiled and
-linted only, and CI can't run it in a console), merged when the owner asks. Then Phase 2 (R-006,
-the parallel engine and Linux backend). Waiting on the owner: the go-ahead to merge, a try of the
-explorer on Windows and macOS, and R-025 when a Mac is at hand.
+**Next:** the R-006 PR (CI runs the mount fixtures for the first time), merged when the owner asks.
+Then R-007 or R-008 (macOS and Windows backends) or R-009 (benchmarks). Waiting on the owner: the
+go-ahead to merge, a try of the explorer on Windows and macOS, R-025 when a Mac is at hand, and
+deleting the remote branch `session/2026-12-04-explorer` (the agent was not allowed to).
 
 Earlier sessions are in [session-log.md](session-log.md). At the end of a session, the entry above
 moves there (newest first) and is replaced by the new one.
@@ -85,9 +83,10 @@ moves there (newest first) and is replaced by the new one.
   for later, on purpose:
   - The 2,000-deep chain and the over-long path fixtures (spec 18 §3) need the relative
     `openat`-style operations of the fast backends; the portable backend, which opens by full
-    path, records such folders as unreadable on Linux and macOS. They come with R-006.
-  - The privileged Linux mount fixtures (tmpfs, squashfs, proc under `sudo`) come with R-006;
-    mount classification is unit-tested on sample mount tables for now.
+    path, records such folders as unreadable on Linux and macOS. They come with R-006 (done on
+    Linux; macOS with R-007).
+  - The privileged Linux mount fixtures (tmpfs, squashfs, proc under `sudo`) come with R-006
+    (done, with overlay instead of squashfs; D-052).
   - Memory: about **103 bytes per entry** at peak on a 7.07-million-entry scan of `/` (target
     P-3: 80). R-009 measures and tightens the node layout and vector growth.
 - **Scope:** the arena tree with merging, totals, completion, and sorting (spec 05 §3); the engine
@@ -111,7 +110,8 @@ moves there (newest first) and is replaced by the new one.
 ## Phase 2: Fast scanners
 
 ### R-006 — Parallel engine and the Linux backend
-- **Status:** Planned
+- **Status:** Done (2026-12-04; D-052). Chunked records and cancellation inside a directory moved
+  to R-026; the [measure] items of spec 07 to R-009.
 - **Scope:** work stealing, termination, cancellation, dedupe sets (spec 05 §4); the Linux backend
   and mount classification (spec 07); oracle-equivalence tests (spec 18 §4).
 
@@ -127,7 +127,15 @@ moves there (newest first) and is replaced by the new one.
 ### R-009 — Benchmarks and performance targets
 - **Status:** Planned
 - **Scope:** `xtask corpus` and `xtask bench` (spec 13 §3), the `bench` workflow, a first pass at
-  P-1 to P-8, decisions on the **[measure]** items in spec 07–09 and the allocator.
+  P-1 to P-8, decisions on the **[measure]** items in spec 07–09 and the allocator; the
+  `realistic` corpus in the oracle-equivalence tests (spec 18 §4).
+
+### R-026 — Very large directories in chunks
+- **Status:** Planned (from R-006, D-052)
+- **Scope:** send directories with more than 64K entries in several records, so the explorer shows
+  them as they arrive and memory stays bounded (spec 05 §4, 17 §2), and check cancellation every
+  few thousand entries inside a directory. The tree must accept a directory's children in several
+  merges (today they are contiguous in the arena).
 
 ## Phase 3: The explorer
 
