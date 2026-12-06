@@ -82,6 +82,7 @@ Template:
 - [D-058](#d-058--linux-huge-folders-measured-by-several-threads) Linux: huge folders measured by several threads
 - [D-059](#d-059--records-reused-through-a-pool) Records reused through a pool
 - [D-060](#d-060--privacy-blocked-folders-and-explanation-overlays) Privacy-blocked folders and explanation overlays
+- [D-061](#d-061--p-3-relaxed-to-88-bytes-per-entry-on-apple-silicon-for-now) P-3 relaxed to 88 bytes per entry on Apple Silicon, for now
 <!-- index:end -->
 
 ---
@@ -932,7 +933,7 @@ Template:
 
 ## D-057 — macOS backend details
 - Date: 2026-12-06
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision:
   - **The backend** (spec 08, `scan/macos.rs`) is `--backend auto` on macOS, named `macos` in
     `--version` and JSON. Folders are opened with the code the Linux backend uses, moved to
@@ -977,7 +978,7 @@ Template:
 
 ## D-058 — Linux: huge folders measured by several threads
 - Date: 2026-12-06
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision: (R-027) The Linux backend measures a folder's first 4,096 entries as it reads them, as
   before. Past that, it collects the remaining names, then measures them on several threads: this
   worker plus helper threads started for the folder (`std::thread::scope`), as many as the scan's
@@ -995,7 +996,7 @@ Template:
 
 ## D-059 — Records reused through a pool
 - Date: 2026-12-06
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision: (R-028) The tree owner hands each merged record back (`Scan::recycle`, called by print
   mode, JSON mode, the explorer, and `count`) to a pool (`RecordPool`, a `crossbeam-deque`
   `Injector`) that workers take their next record from. The pool keeps at most 32 records and
@@ -1046,3 +1047,18 @@ Template:
   where the user meets the problem, so that is where the overlay appears, with no new key to
   learn. Alternatives considered: a dedicated key for notes (one more key to learn), and showing
   the overlay as soon as the scan ends (it would interrupt every scan of a home folder).
+
+## D-061 — P-3 relaxed to 88 bytes per entry on Apple Silicon, for now
+- Date: 2026-12-06
+- Status: Accepted (by the owner, 2026-12-06: "relax the target for now as it seems we're not too
+  far from it"). The figure, 88, is the assistant's.
+- Decision: On macOS Apple Silicon the P-3 memory target (spec 13 §2) is at most **88** bytes per
+  entry on `realistic-1m` until the miss is understood; everywhere else it stays 80. The
+  `bench.yml` gate takes its limit from the runner's matrix entry (`p3`), so only that runner is
+  relaxed. This is temporary: the cause (the 16 KiB pages of Apple Silicon inflating the peak
+  resident size is the first guess) is to be checked when a Mac is at hand, and the target set
+  back to 80 if it can be met.
+- Why: the first full run measured 80.4 bytes per entry there (51.9 on macOS Intel, about 73 on
+  Linux, with the same code), 0.5% over. 88 leaves about 10% of room over that figure, so a gate
+  meant to catch real regressions doesn't fail on noise while the cause is unknown. That run used
+  the portable backend; the macOS backend (D-057) is measured by the next full run.

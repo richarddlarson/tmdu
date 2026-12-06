@@ -27,15 +27,20 @@ measurements. Done:
   (under 2%) are within noise.
 - **PR #9** (the commit above) passed all 17 checks on its first run: the macOS backend passed
   every fixture against the oracle on both Mac runners. `realistic-100k` (quick run): Intel
-  0.640 s → 0.127 s (floor 0.124 s), Apple Silicon 0.591 s → 0.251 s (floor 0.209 s).
+  0.640 s → 0.127 s (floor 0.124 s), Apple Silicon 0.591 s → 0.251 s (floor 0.209 s); recorded
+  in spec 13 §6.
 - **Privacy-blocked folders** (D-060), following the owner's direction: labeled
   `privacy blocked`, counted in the print header, with a one-line pointer to a new
   `Privacy blocked folders` section of `--help`; in the explorer, opening one shows that text in
   an overlay drawn like the `?` help. Print-header counts that don't fit go on a second line.
-  The owner accepted D-060. Not pushed yet.
+  The owner accepted D-060; pushed to PR #9.
+- The owner accepted D-057 to D-059, relaxed P-3 to 88 bytes per entry on Apple Silicon for now
+  (D-061; `bench.yml` takes each runner's limit from its matrix entry), and asked for PR #9 to be
+  merged once green.
 
-**Next:** waiting on the owner: D-057 to D-059 (Proposed); whether to push D-060 to PR #9; how to handle the Apple Silicon P-3 miss (spec 13 §6); the
-explorer on Windows and macOS; R-025 when a Mac is at hand.
+**Next:** the next full `bench.yml` run measures the macOS backend on `realistic-1m` (P-1 to P-3).
+Waiting on the owner: the explorer on Windows and macOS; R-025 when a Mac is at hand (it also
+checks why Apple Silicon uses more memory, D-061); the Windows measurements (on hold).
 
 Earlier sessions are in [session-log.md](session-log.md). At the end of a session, the entry above
 moves there (newest first) and is replaced by the new one.
