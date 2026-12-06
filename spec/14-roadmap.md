@@ -32,10 +32,13 @@ R-009 next. Done:
 - On this machine the home folder is on ecryptfs, which can't keep sparse files: corpora go in a
   folder on plain ext4 (`--corpus-dir`).
 
-- The owner accepted D-053 to D-055 and asked to push and open the PR.
+- The owner accepted D-053 to D-055 and had PR #7 pushed and merged: all 16 checks passed,
+  including the first `bench.yml` run on all six runners (spec 13 §6); CI, CodeQL, and Scorecard
+  passed on `main` at `bfca817`. On branch `session/2026-12-05-followups` (not pushed): those
+  numbers and the missing memory figure on Windows recorded in spec 13.
 
-**Next:** the R-009 PR (its `bench.yml` pull-request run is the workflow's first real run on all
-six runners), merged when the owner asks. Then R-007 or R-008,
+**Next:** the first full `bench.yml` run (weekly, or started by hand) for `realistic-1m` on every
+runner and the gates. Then R-007 or R-008,
 or R-026 to R-028. Waiting on the owner: the explorer on Windows and macOS, and R-025 when a Mac is
 at hand.
 

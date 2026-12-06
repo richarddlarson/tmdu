@@ -54,7 +54,9 @@ minor release.
   `--max-bytes-per-entry` (P-3, `realistic-1m` only) and `--max-binary-size` (P-8). It writes a
   Markdown table to `target/bench/` and the GitHub job summary.
 - **Memory** is the peak resident memory hyperfine 2.0 records for each run, divided by the
-  entries (the root included).
+  entries (the root included). hyperfine 2.0 records it on Linux and macOS but not on Windows,
+  where the P-3 gate reports "not measured" and passes; measuring it there needs a small helper
+  that reads the process's peak working set (with R-008).
 - **Warm runs:** `hyperfine` with 3 warm-up runs and at least 10 measured runs.
 - **Cold runs:** Linux: `sync; echo 3 > /proc/sys/vm/drop_caches` before each run (passwordless
   `sudo` on CI runners). macOS: `sudo purge`. Windows has no supported equivalent; cold numbers there
@@ -113,3 +115,20 @@ The release binary is 1.18 MB (P-8). P-1, P-2, P-3, and P-8 are met on Linux. No
 - Bytes per entry are high on the small corpora because the process's fixed memory dominates;
   `flat-200k` also holds its single 200,000-entry record while merging it (R-026).
 - P-4 to P-7 (explorer latency, frame time, redraw size) need the trace, not measured yet.
+
+### First CI run (2026-12-05, PR #7, `bench.yml --quick`)
+`realistic-100k`, 5 runs, shared GitHub runners, seconds. macOS and Windows still use the
+portable backend (one thread) until R-007 and R-008, so `du -s` beats tmdu on macOS; these are
+the numbers those backends must beat. No memory figure on Windows (§3).
+
+| Runner | Floor | tmdu | P-1 | `main` | `du -s` | `du`/tmdu | Bytes/entry |
+|---|---|---|---|---|---|---|---|
+| Linux x86_64 (musl) | 0.081 | 0.086 | 1.06× | 0.082 | 0.243 | 2.83× | 91.6 |
+| Linux ARM64 (musl) | 0.077 | 0.080 | 1.03× | 0.077 | 0.192 | 2.40× | 88.0 |
+| macOS Apple Silicon | 0.453 | 0.480 | 1.06× | 0.434 | 0.268 | 0.56× | 146.0 |
+| macOS Intel | 0.827 | 0.850 | 1.03× | 0.988 | 0.554 | 0.65× | 125.0 |
+| Windows x64 | 2.340 | 2.516 | 1.08× | 2.258 | – | – | – |
+| Windows ARM64 | 3.935 | 4.028 | 1.02× | 3.773 | – | – | – |
+
+At 100,000 entries the process's fixed memory dominates the bytes per entry (P-3 is gated on
+`realistic-1m` only).
