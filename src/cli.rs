@@ -23,7 +23,15 @@ pub const VERSION: &str = concat!(
     ", windows backend)"
 );
 /// The `--version` line (spec 11 §1). Must name `scan::AUTO_BACKEND`.
-#[cfg(not(any(target_os = "linux", windows)))]
+#[cfg(target_os = "macos")]
+pub const VERSION: &str = concat!(
+    env!("CARGO_PKG_VERSION"),
+    " (",
+    env!("TMDU_TARGET"),
+    ", macos backend)"
+);
+/// The `--version` line (spec 11 §1). Must name `scan::AUTO_BACKEND`.
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 pub const VERSION: &str = concat!(
     env!("CARGO_PKG_VERSION"),
     " (",

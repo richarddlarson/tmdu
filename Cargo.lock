@@ -696,6 +696,7 @@ dependencies = [
  "crossbeam-deque",
  "crossterm",
  "insta",
+ "libc",
  "proptest",
  "rustc-hash",
  "rustix",

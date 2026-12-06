@@ -17,8 +17,12 @@ Next to the code they test (`#[cfg(test)]`):
 - `render/palette.rs` and `term/caps.rs`: 256-color quantization; every detection rule of spec 12 §2.
 - `scan/tree.rs`: merging out of order within the ordering guarantee, totals, completion, sorting
   ties, saturating sums.
-- Platform parsers: `getattrlistbulk` buffers and `FILE_ID_EXTD_DIR_INFO` buffers (captured from
-  real calls, plus hand-made malformed ones) parse correctly or fail safely.
+- Platform parsers: `getattrlistbulk` buffers (`scan/attrbuf.rs`) and `FILE_ID_EXTD_DIR_INFO`
+  buffers (`scan/dirinfo.rs`) parse correctly or fail safely. They run on every platform, on
+  buffers built by the tests the way the kernel packs them, plus malformed ones; buffers captured
+  from real calls come when a Mac and a Windows machine are at hand (R-025).
+- `scan/linux.rs`: a folder big enough to be measured by several threads (D-058) gives the same
+  entries, in the same order, as one thread.
 
 ## 2. Property tests (`proptest`)
 - Squarify: total area preserved within rounding; no overlaps; exact cover; deterministic.

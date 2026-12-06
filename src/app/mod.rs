@@ -57,6 +57,7 @@ pub fn run(root: &Path, options: ScanOptions, settings: Settings) -> Result<(), 
                 match running.events().try_recv() {
                     Ok(ScanEvent::Record(record)) => {
                         state.tree.merge(&record);
+                        running.recycle(record);
                         merged = true;
                         if Instant::now() >= budget {
                             break;

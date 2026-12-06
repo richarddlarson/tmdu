@@ -4,6 +4,53 @@ What each working session did, newest first. The latest session is at the top of
 [14-roadmap.md](14-roadmap.md) ("Where we left off"); it moves here when the next session ends.
 Never edited after the fact, like the decision log.
 
+**2026-12-05 (session 3; branch `session/2026-12-05-benchmarks`, not pushed yet):** PR #6 (R-006)
+was merged as the owner asked: all 11 checks passed, the privileged mount fixtures ran in CI for the
+first time and passed, and CI, CodeQL, and Scorecard passed on `main` at `6cb3171`. The owner chose
+R-009 next. Done:
+- **R-009, first pass** (D-054): `src/corpus.rs` generates the four corpora of spec 13 from a seed
+  (integer arithmetic only, the same tree on every platform; sparse files, capped at 4 KiB where
+  the filesystem can't keep them sparse); `cargo xtask corpus`, `floor`, and `bench` (hyperfine
+  2.0, which also measures peak memory, so tmdu needs no memory trace of its own); the
+  `bench.yml` workflow (weekly on six runners with the P-3 and P-8 gates; on pull requests, a quick
+  comparison with `main`); `realistic-100k` in the oracle-equivalence tests.
+- **First numbers** (spec 13 §6): on `realistic-1m` tmdu takes 0.565 s, the same as the floor
+  (P-1 0.99×) and 5.7× faster than `du -s` (P-2), at 77 bytes per entry (P-3). The musl build:
+  0.745 s, 4.35×, 74 bytes. The binary is 1.18 MB (P-8).
+- **D-053:** the benchmarks found the Linux backend 12× slower than `du` on `deep-5k`, because
+  every folder was opened by its full path. Subfolders now open relative to their parent's kept
+  handle (at most 256 kept): `deep-5k` 1.075 s → 0.089 s, neutral elsewhere.
+- **D-055:** `mimalloc` was measured on musl and not adopted (it breaks P-3).
+- Not measured (no hardware here): network threads and the spinning-disk rules of spec 07; they
+  stay unimplemented. P-4 to P-7 need the explorer trace. The macOS and Windows [measure] items
+  come with R-007 and R-008.
+- On this machine the home folder is on ecryptfs, which can't keep sparse files: corpora go in a
+  folder on plain ext4 (`--corpus-dir`).
+
+- The owner accepted D-053 to D-055 and had PR #7 pushed and merged: all 16 checks passed,
+  including the first `bench.yml` run on all six runners (spec 13 §6); CI, CodeQL, and Scorecard
+  passed on `main` at `bfca817`. On branch `session/2026-12-05-followups` (not pushed): those
+  numbers and the missing memory figure on Windows recorded in spec 13.
+
+- The owner had the full `bench.yml` run started on `main` and chose R-008 next. Done on the same
+  branch: **the Windows backend** (D-056): bulk listings with `FileIdExtdDirectoryInfo`, parsed by
+  `scan/dirinfo.rs` (no `unsafe`, tested here), folders' own sizes from `FileStandardInfo`, every
+  file id in the dedupe set on volumes with hard links, the backup privilege when held, and the
+  `FileIdBothDirectoryInfo` and portable fallbacks. Linted for both Windows targets here; not yet
+  run. The owner accepted D-056 on 2026-12-06 and asked for the push: PR #8. Its first Windows
+  run passed every backend test; one `--version` test failed (the string still said "portable"),
+  fixed. `realistic-100k` on Windows: 0.169 s (x64) and 0.131 s (ARM64), from 3.5 s and 4.3 s.
+
+- The full `bench.yml` run on `main` (spec 13 §6) failed one gate: P-3 on macOS Apple Silicon,
+  80.4 bytes per entry against 80 (51.9 on macOS Intel, about 73 on Linux). P-2 is missed on
+  Linux ARM64 (2.72× warm) and cold on both Linux runners (3.36×). Recorded in spec 13; not yet
+  pushed.
+
+**Next:** push so CI runs the Windows backend for the first time (every fixture is compared with
+the oracle there) and `bench.yml` shows its speed. Then R-007, or R-026 to R-028. Waiting on the
+owner: how to handle the Apple Silicon P-3 miss (investigate first, then reduce memory or measure
+P-3 per platform), the explorer on Windows and macOS, and R-025 when a Mac is at hand.
+
 **2026-12-04 (session 2, continued; branch `session/2026-12-04-linux-backend`, not pushed yet):**
 PR #5 (R-010) was pushed and merged as the owner asked, after a fix for path separators in the
 explorer snapshots on Windows: all checks passed on every runner, and CI, CodeQL, and Scorecard

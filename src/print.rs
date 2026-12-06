@@ -149,6 +149,7 @@ fn scan_with_progress(root: &Path, options: ScanOptions) -> Result<(Tree, Summar
             Ok(ScanEvent::Record(record)) => {
                 recent = Some(record.dir);
                 tree.merge(&record);
+                scan.recycle(record);
             }
             Ok(ScanEvent::Finished) | Err(RecvTimeoutError::Disconnected) => break,
             Err(RecvTimeoutError::Timeout) => {}

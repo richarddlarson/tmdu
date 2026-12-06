@@ -78,6 +78,9 @@ Template:
 - [D-054](#d-054--benchmark-corpora-the-floor-and-the-bench-workflow) Benchmark corpora, the floor, and the bench workflow
 - [D-055](#d-055--no-mimalloc-for-now) No `mimalloc` for now
 - [D-056](#d-056--windows-backend-details) Windows backend details
+- [D-057](#d-057--macos-backend-details) macOS backend details
+- [D-058](#d-058--linux-huge-folders-measured-by-several-threads) Linux: huge folders measured by several threads
+- [D-059](#d-059--records-reused-through-a-pool) Records reused through a pool
 <!-- index:end -->
 
 ---
@@ -925,3 +928,82 @@ Template:
   portable fallback keeps rare volumes correct with less code than a third listing method.
   Measuring each folder's own size costs one call per folder (about a tenth of the entries) and
   keeps the oracle comparison exact.
+
+## D-057 — macOS backend details
+- Date: 2026-12-06
+- Status: Proposed
+- Decision:
+  - **The backend** (spec 08, `scan/macos.rs`) is `--backend auto` on macOS, named `macos` in
+    `--version` and JSON. Folders are opened with the code the Linux backend uses, moved to
+    `scan/unix.rs`: relative to the parent's kept handle (D-053), or by path in pieces of under
+    900 bytes when longer than macOS's 1,024-byte `PATH_MAX`.
+  - **Listing:** `getattrlistbulk` into a 256 KiB per-thread buffer, asking for
+    `ATTR_CMN_RETURNED_ATTRS | NAME | ERROR | OBJTYPE | FLAGS | FILEID` and
+    `ATTR_FILE_LINKCOUNT | TOTALSIZE | ALLOCSIZE` (sizes over all forks, as spec 08 §1 says).
+    Unlike spec 08 as first written, **without `FSOPT_PACK_INVAL_ATTRS`**: then only returned
+    attributes are packed, so the returned bitmap says exactly where each field is. A bitmap with
+    anything not asked for is treated as malformed rather than guessed at. `ATTR_CMN_ERROR` comes
+    right after the bitmap, as in the man page's example.
+  - **Only regular files are measured from the listing.** Folders, links, other entries, and
+    entries with an error or missing attributes are measured with `fstatat` relative to the open
+    folder, exactly as the oracle's `lstat`. Unlike spec 08 as first written, there are no
+    directory attributes and no `ATTR_DIR_MOUNTSTATUS`: `fstatat` gives a folder the device
+    number the oracle sees, including at mount points (where the listing may describe the covered
+    folder) and firmlinks, and its own sizes, so mount classification and folder sizes match the
+    oracle with no special cases. It costs one call per folder, about a tenth of the entries.
+    A file's identity is its directory's device and `ATTR_CMN_FILEID` (the inode number, as
+    `st_ino`).
+  - **Parser:** `scan/attrbuf.rs`, plain bounds-checked code with no `unsafe` and no platform
+    `cfg`, unit-tested on every runner with buffers packed as the kernel packs them, and with
+    malformed ones. Its attribute bits are checked against `libc` at compile time. The only
+    `unsafe` block is the `getattrlistbulk` call.
+  - **Fallback:** `ENOTSUP` or `EINVAL` on a folder's first call lists that folder with the
+    portable backend, as on Windows (D-056), rather than with a `getdirentries` path.
+  - **Open files:** the soft open-file limit is raised once to `min(hard limit, 10,240)`
+    (`OPEN_MAX`); at most a quarter of the limit, and never more than 256, handles are kept for
+    subdirectories.
+  - **Dependencies:** `libc` (already listed in spec 05 §6 for this) is added on macOS;
+    `rustix` gains its `process` feature, for `getrlimit` and `setrlimit` (the same crate and
+    license).
+  - **Not yet:** the [measure] thread cap of spec 08 §2 and checking the backend against the
+    oracle on a real system volume (resource forks and compressed files, whose all-forks sizes
+    can differ from `lstat`'s data-fork sizes) wait for a Mac (R-025). Directory hard links on HFS+
+    (spec 08 §6) are not handled yet. The summary does not yet name privacy-protected folders
+    separately (spec 08 §3); they count as unreadable.
+- Why: Spec 08 asks for no per-file `lstat`; files are most of a tree, so measuring only folders
+  and links with `fstatat` keeps most of the gain while staying exactly as right as the oracle.
+  Parsing by the returned bitmap removes any doubt about where packed invalid attributes go.
+
+## D-058 — Linux: huge folders measured by several threads
+- Date: 2026-12-06
+- Status: Proposed
+- Decision: (R-027) The Linux backend measures a folder's first 4,096 entries as it reads them, as
+  before. Past that, it collects the remaining names, then measures them on several threads: this
+  worker plus helper threads started for the folder (`std::thread::scope`), as many as the scan's
+  `-j` and at most one per 512 entries, each taking 512 entries at a time from a shared list. The
+  entries are added to the record first, in listing order, and measured in place; entries deleted
+  meanwhile or that fail are taken out after. The backend learns the thread count when it is
+  made (`Linux::new(threads)`).
+- Why: one worker lists one folder, so a single huge folder took as long on eight threads as on
+  one (R-009). Starting a few threads costs far less than measuring 4,096 entries, and folders
+  that size are rare, so the cost is paid only where it helps. Idle engine workers would avoid
+  starting threads, but would need a second kind of job in the engine; measured, this simpler
+  form is enough. Measurements (i7, 8 threads, warm, median of 15; spec 13 §6): `flat-200k`
+  0.504 s → 0.250 s (glibc) and 0.537 s → 0.285 s (musl), peak memory 40 → 45 MB; `realistic-1m`,
+  `deep-5k`, `hardlinks-50k`, and `/usr` within 2% of before.
+
+## D-059 — Records reused through a pool
+- Date: 2026-12-06
+- Status: Proposed
+- Decision: (R-028) The tree owner hands each merged record back (`Scan::recycle`, called by print
+  mode, JSON mode, the explorer, and `count`) to a pool (`RecordPool`, a `crossbeam-deque`
+  `Injector`) that workers take their next record from. The pool keeps at most 32 records and
+  frees records with more than 16 KiB of names or 512 entries of room, so it holds little memory.
+  Names are copied into the reused record's buffer; each worker also reuses one list for its
+  subdirectory jobs.
+- Why: workers allocated a record's buffers and the tree owner freed them on its own thread,
+  which musl's allocator handles slowly (D-055). Measured on the musl build (i7, 8 threads, warm,
+  median of 15): `realistic-1m` 0.728 s → 0.689 s and 5.03 → 4.77 s of CPU, `/usr` 1.414 s →
+  1.361 s; the glibc build is unchanged within noise. Peak memory is unchanged. Most of the gap
+  between musl and glibc remains (more system time on musl); that is left for later.
+

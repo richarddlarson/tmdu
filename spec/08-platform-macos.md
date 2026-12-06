@@ -1,34 +1,46 @@
 # 08 — macOS: Fast Path and Filesystems
 
-How the macOS backend (`scan/macos.rs`) produces the result defined in spec 06. Techniques marked
-**[measure]** are kept only if benchmarks show a gain (D-024).
+How the macOS backend (`scan/macos.rs`) produces the result defined in spec 06. Built in R-007;
+where the code differs from this page, D-057 says how and why. Techniques marked **[measure]** are
+kept only if benchmarks show a gain (D-024).
 
 ## 1. Bulk attributes: one call per batch of entries
 - macOS's fastest way to list a directory is **`getattrlistbulk(2)`** (macOS 10.10 and later): one
   call returns the names **and** the requested attributes of many entries, so there is no per-file
   `lstat` at all. The Linux backend needs one `statx` per entry; this one needs about one system call
   per few hundred entries.
-- Open the directory with `open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)`, then call
-  `getattrlistbulk(fd, &attrlist, buf, 256 KiB, FSOPT_PACK_INVAL_ATTRS)` until it returns 0.
+- Open the directory with `openat(parent, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)`
+  relative to the parent's kept handle, as on Linux (D-053; the code is shared, `scan/unix.rs`),
+  then call `getattrlistbulk(fd, &attrlist, buf, 256 KiB, 0)` until it returns 0. A path longer
+  than macOS's `PATH_MAX` (1,024 bytes) is opened in pieces of under 900 bytes.
 - Attributes requested:
   - common: `ATTR_CMN_RETURNED_ATTRS`, `ATTR_CMN_NAME`, `ATTR_CMN_ERROR`, `ATTR_CMN_OBJTYPE`,
     `ATTR_CMN_FILEID`, `ATTR_CMN_FLAGS`;
   - files: `ATTR_FILE_LINKCOUNT`, `ATTR_FILE_TOTALSIZE` (apparent, all forks),
     `ATTR_FILE_ALLOCSIZE` (disk usage, all forks);
-  - directories: `ATTR_DIR_MOUNTSTATUS` (marks mount points without another call).
+  - no directory attributes (below).
 - Parse the packed buffer exactly as the man page defines it: each entry starts with its length,
-  then the returned-attributes bitmap; fields appear in the fixed attribute order, only when returned;
-  variable-length data (the name) is reached through an `attrreference`. `ATTR_CMN_ERROR` reports
-  a per-entry failure without failing the whole call.
-- The parser is covered by unit tests on captured buffers and by the oracle comparison (spec 18).
-- **Fallback:** if `getattrlistbulk` fails with `ENOTSUP` (some network and third-party
-  filesystems), use `getdirentries` and `fstatat`, as on Linux.
+  then the returned-attributes bitmap, then `ATTR_CMN_ERROR` if returned, then the other fields in
+  the fixed attribute order, only when returned; variable-length data (the name) is reached through
+  an `attrreference`. Without `FSOPT_PACK_INVAL_ATTRS` only returned attributes are packed, so the
+  bitmap says exactly where each field is (D-057). `ATTR_CMN_ERROR` reports a per-entry failure
+  without failing the whole call.
+- **Regular files** (most entries) are measured from the listing alone. **Folders, links, other
+  entries, and any entry with an error or missing attributes** are measured with `fstatat(fd,
+  name, AT_SYMLINK_NOFOLLOW)`, as the oracle measures them: that gives a folder its own size and
+  its device number, which finds mount points and firmlinks (§4) the way `lstat` does, with one
+  call per folder (D-057).
+- The parser (`scan/attrbuf.rs`) has no `unsafe` code and is unit-tested on every platform, with
+  built buffers including malformed ones; the oracle comparison (spec 18) checks the rest.
+- **Fallback:** if `getattrlistbulk` fails with `ENOTSUP` or `EINVAL` on a folder (some network and
+  third-party filesystems), that folder is listed by the portable backend (D-057).
 
 ## 2. Concurrency and limits
 - Default threads: logical CPUs, capped at 32. APFS on fast SSDs scales well; **[measure]** whether
   a lower cap is better.
 - macOS's default soft open-file limit is only 256. Raise it to `min(hard limit, OPEN_MAX)` at
-  startup so workers don't run out of descriptors.
+  startup so workers don't run out of descriptors. At most a quarter of the limit, and never more
+  than 256, are kept open for subdirectories (D-057).
 
 ## 3. Privacy protection (TCC)
 - Since macOS 10.14, folders such as Mail, Messages, Safari data, and parts of `~/Library` need

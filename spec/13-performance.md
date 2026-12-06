@@ -95,6 +95,8 @@ Results of adopted and rejected optimizations, newest first. Machine "i7" is an 
 
 | Date | Change | Platform, filesystem, machine | Before | After | Kept? |
 |------|--------|-------------------------------|--------|-------|-------|
+| 2026-12-06 | Huge folders measured by several threads (D-058) | Linux glibc / musl, i7, `flat-200k` | 0.504 s / 0.537 s, 40 MB | 0.250 s / 0.285 s, 45 MB; `realistic-1m`, `deep-5k`, `hardlinks-50k`, `/usr` within 2% | Yes |
+| 2026-12-06 | Records reused through a pool (D-059) | Linux musl, i7, `realistic-1m` / `/usr` | 0.728 s (5.03 s CPU) / 1.414 s | 0.689 s (4.77 s CPU) / 1.361 s; glibc unchanged within noise | Yes |
 | 2026-12-06 | Windows backend (D-056), PR #8 `bench.yml --quick` | Windows x64 / ARM64 runners, NTFS, `realistic-100k` | 3.507 s / 4.317 s (portable) | 0.169 s / 0.131 s (P-1 1.06× / 1.05×) | Yes |
 | 2026-12-05 | `mimalloc` on musl (D-055) | Linux musl, i7, `realistic-1m` | 0.745 s, 74 B/entry | 0.584 s, 207 B/entry (v2 without huge pages: 0.600 s, 124) | No: breaks P-3 |
 | 2026-12-05 | Subdirectories opened relative to the parent's handle (D-053) | Linux glibc, i7 | `deep-5k` 1.075 s; `realistic-1m` 0.560 s; `/usr` 1.055 s | 0.089 s; 0.569 s; 1.046 s | Yes |

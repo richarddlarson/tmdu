@@ -8,22 +8,19 @@
 use std::cell::RefCell;
 use std::ffi::CStr;
 use std::io;
-use std::os::unix::ffi::OsStrExt;
-use std::path::{Component, Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, OnceLock};
+use std::path::Path;
+use std::sync::{Mutex, OnceLock, PoisonError};
+use std::thread;
 
 use rustix::fd::{AsFd, OwnedFd};
-use rustix::fs::{
-    AtFlags, CWD, FileType, Mode, OFlags, RawDir, Statx, StatxFlags, openat, statat, statx,
-};
+use rustix::fs::{AtFlags, CWD, FileType, RawDir, Statx, StatxFlags, statat, statx};
 use rustix::io::Errno;
 
 use super::backend::{
-    Backend, DirError, DirHandle, DirJob, EntryMeta, FileId, Flags, Kind, MountClass, MountKey,
-    RecordBuilder,
+    Backend, DirError, DirJob, EntryMeta, FileId, Flags, Kind, MountClass, MountKey, RecordBuilder,
 };
 use super::mounts::MountTable;
+use super::unix::{Keeper, MAX_KEPT, open_job};
 
 /// The listing buffer of each worker thread (spec 07 §1).
 const BUFFER: usize = 128 * 1024;
@@ -37,44 +34,54 @@ const MASK: StatxFlags = StatxFlags::TYPE
     .union(StatxFlags::BLOCKS)
     .union(StatxFlags::MNT_ID);
 
-/// Paths longer than this are opened a piece at a time (Linux's `PATH_MAX` is 4,096 bytes).
-const PATH_PIECE: usize = 3_800;
-
-/// The most directory handles kept open for subdirectories at once (D-053). Beyond it, a
-/// subdirectory is opened by its full path, as before.
-const MAX_KEPT: usize = 256;
+/// Entries of a folder beyond this many are measured by several threads (R-027).
+const SPLIT: usize = 4096;
+/// How many entries a thread measures at a time when a folder's entries are shared.
+const CHUNK: usize = 512;
 
 thread_local! {
     static LISTING: RefCell<Vec<u8>> = RefCell::new(Vec::with_capacity(BUFFER));
+    /// The names of the directory being listed, NUL-terminated, and where each starts.
+    static NAMES: RefCell<(Vec<u8>, Vec<usize>)> = const { RefCell::new((Vec::new(), Vec::new())) };
 }
 
+/// What measuring one entry of a huge folder gave (R-027).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Status {
+    Measured,
+    /// Deleted between listing and measuring: it no longer uses space.
+    Gone,
+    Failed,
+}
+
+/// The metadata an entry holds until it is measured.
+const UNMEASURED: EntryMeta = EntryMeta {
+    kind: Kind::Other,
+    disk: 0,
+    apparent: 0,
+    links: None,
+    id: None,
+    mount: 0,
+    flags: Flags::NONE,
+};
 pub struct Linux {
     mounts: MountTable,
     /// Whether mount keys are mount ids (`statx` with `STATX_MNT_ID`, Linux 5.8 and later) or,
     /// failing that, device numbers. Decided once, from the starting directory.
     mount_ids: OnceLock<bool>,
-    /// Handles kept open for subdirectories right now.
-    kept: Arc<AtomicUsize>,
-}
-
-/// A directory handle kept open for its subdirectories, counted against `MAX_KEPT`.
-struct Kept {
-    fd: OwnedFd,
-    count: Arc<AtomicUsize>,
-}
-
-impl Drop for Kept {
-    fn drop(&mut self) {
-        self.count.fetch_sub(1, Ordering::Relaxed);
-    }
+    /// Keeps directory handles open for subdirectories (D-053).
+    keeper: Keeper,
+    /// The scan's worker threads: how many threads may measure one huge folder (R-027).
+    threads: usize,
 }
 
 impl Linux {
-    pub fn new() -> Linux {
+    pub fn new(threads: usize) -> Linux {
         Linux {
             mounts: MountTable::load(),
             mount_ids: OnceLock::new(),
-            kept: Arc::new(AtomicUsize::new(0)),
+            keeper: Keeper::new(MAX_KEPT),
+            threads: threads.max(1),
         }
     }
 
@@ -85,7 +92,7 @@ impl Linux {
 
 impl Default for Linux {
     fn default() -> Self {
-        Linux::new()
+        Linux::new(1)
     }
 }
 
@@ -111,42 +118,49 @@ impl Backend for Linux {
     fn read_dir(&self, dir: &DirJob, out: &mut RecordBuilder) -> Result<(), DirError> {
         let fd = open_job(dir).map_err(|err| DirError::from_io(&err))?;
         // Keep the handle for the subdirectories, unless too many are kept already (D-053).
-        let opened = if self.kept.fetch_add(1, Ordering::Relaxed) < MAX_KEPT {
-            let kept = Arc::new(Kept {
-                fd,
-                count: Arc::clone(&self.kept),
-            });
-            out.keep_for_children(Arc::clone(&kept) as DirHandle);
-            Ok(kept)
-        } else {
-            self.kept.fetch_sub(1, Ordering::Relaxed);
-            Err(fd)
-        };
-        let fd: &OwnedFd = match &opened {
-            Ok(kept) => &kept.fd,
-            Err(fd) => fd,
-        };
+        let opened = self.keeper.keep(fd, out);
+        let fd = opened.fd();
         let mount_ids = self.uses_mount_ids();
-        LISTING.with(|buffer| {
-            let mut buffer = buffer.borrow_mut();
-            let mut entries = RawDir::new(fd.as_fd(), buffer.spare_capacity_mut());
-            while let Some(entry) = entries.next() {
-                let Ok(entry) = entry else {
-                    // The listing broke off (an I/O error): what was read is kept.
-                    out.skip();
-                    break;
-                };
-                let name = entry.file_name();
-                let bytes = name.to_bytes();
-                if bytes == b"." || bytes == b".." {
-                    continue;
+        // Up to `SPLIT` entries are measured as they are read; past that, the rest of a huge
+        // folder's names are collected and measured by several threads (R-027).
+        let share = self.threads > 1;
+        NAMES.with(|names| {
+            let (bytes, starts) = &mut *names.borrow_mut();
+            bytes.clear();
+            starts.clear();
+            LISTING.with(|buffer| {
+                let mut buffer = buffer.borrow_mut();
+                let mut entries = RawDir::new(fd.as_fd(), buffer.spare_capacity_mut());
+                let mut listed = 0usize;
+                while let Some(entry) = entries.next() {
+                    let Ok(entry) = entry else {
+                        // The listing broke off (an I/O error): what was read is kept.
+                        out.skip();
+                        break;
+                    };
+                    let name = entry.file_name();
+                    let bytes_of_name = name.to_bytes();
+                    if bytes_of_name == b"." || bytes_of_name == b".." {
+                        continue;
+                    }
+                    listed += 1;
+                    if share && listed > SPLIT {
+                        starts.push(bytes.len());
+                        bytes.extend_from_slice(name.to_bytes_with_nul());
+                        continue;
+                    }
+                    match measure(fd, name, mount_ids) {
+                        Ok(meta) => out.push(bytes_of_name, meta),
+                        // Deleted between listing and measuring: it no longer uses space.
+                        Err(err) if err.kind() == io::ErrorKind::NotFound => {}
+                        Err(_) => out.skip(),
+                    }
                 }
-                match measure(fd, name, mount_ids) {
-                    Ok(meta) => out.push(bytes, meta),
-                    // Deleted between listing and measuring: it no longer uses space.
-                    Err(err) if err.kind() == io::ErrorKind::NotFound => {}
-                    Err(_) => out.skip(),
-                }
+            });
+            if !starts.is_empty() {
+                let name = |i: usize| CStr::from_bytes_until_nul(&bytes[starts[i]..]).ok();
+                let threads = self.threads.min(starts.len().div_ceil(CHUNK));
+                measure_shared(fd, starts.len(), &name, mount_ids, threads, out);
             }
         });
         Ok(())
@@ -160,6 +174,67 @@ impl Backend for Linux {
             self.mounts.classify(path)
         }
     }
+}
+
+/// Measures the `count` entries of a huge folder on `threads` threads, this one included, each
+/// taking `CHUNK` entries at a time (R-027). The entries are added to `out` first, in listing
+/// order, and measured in place; those that could not be measured are taken out again.
+fn measure_shared<'a>(
+    dir: &OwnedFd,
+    count: usize,
+    name: &(dyn Fn(usize) -> Option<&'a CStr> + Sync),
+    mount_ids: bool,
+    threads: usize,
+    out: &mut RecordBuilder,
+) {
+    let base = out.entries.len();
+    for i in 0..count {
+        out.push(name(i).map_or(&[], CStr::to_bytes), UNMEASURED);
+    }
+    let mut status = vec![Status::Measured; count];
+    let work = Mutex::new(
+        out.entries[base..]
+            .chunks_mut(CHUNK)
+            .zip(status.chunks_mut(CHUNK))
+            .enumerate(),
+    );
+    let measure_chunks = || {
+        loop {
+            let next = work.lock().unwrap_or_else(PoisonError::into_inner).next();
+            let Some((chunk, (entries, statuses))) = next else {
+                break;
+            };
+            for (k, (entry, status)) in entries.iter_mut().zip(statuses).enumerate() {
+                let measured = name(chunk * CHUNK + k)
+                    .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))
+                    .and_then(|name| measure(dir, name, mount_ids));
+                match measured {
+                    Ok(meta) => entry.2 = meta,
+                    Err(err) if err.kind() == io::ErrorKind::NotFound => *status = Status::Gone,
+                    Err(_) => *status = Status::Failed,
+                }
+            }
+        }
+    };
+    thread::scope(|scope| {
+        for _ in 1..threads {
+            // A helper that can't start leaves its share to the others.
+            let _ = thread::Builder::new()
+                .name("tmdu-measure".to_owned())
+                .spawn_scoped(scope, measure_chunks);
+        }
+        measure_chunks();
+    });
+    let failed = status.iter().filter(|&&s| s == Status::Failed).count();
+    out.skipped = out
+        .skipped
+        .saturating_add(u32::try_from(failed).unwrap_or(u32::MAX));
+    let mut index = 0;
+    out.entries.retain(|_| {
+        let keep = index < base || status[index - base] == Status::Measured;
+        index += 1;
+        keep
+    });
 }
 
 /// Measures one entry relative to its open directory, without following a link (spec 07 §1).
@@ -217,162 +292,49 @@ fn kind_of(file_type: FileType) -> Kind {
     }
 }
 
-/// Opens a directory for listing. `O_NOFOLLOW | O_DIRECTORY` make a directory that was replaced by
-/// a link fail instead of being followed (spec 17 §2). A path longer than the kernel accepts is
-/// opened a piece at a time, each piece relative to the last.
-/// How directories are opened: for listing, never through a link.
-const DIR_FLAGS: OFlags = OFlags::RDONLY
-    .union(OFlags::DIRECTORY)
-    .union(OFlags::NOFOLLOW)
-    .union(OFlags::CLOEXEC);
-
-/// Opens a job's directory: relative to its parent's kept handle if there is one (one path
-/// component, D-053), otherwise by its full path.
-fn open_job(dir: &DirJob) -> io::Result<OwnedFd> {
-    let parent = dir
-        .parent
-        .as_ref()
-        .and_then(|handle| handle.as_ref().downcast_ref::<Kept>());
-    if let Some(parent) = parent
-        && let Some(name) = dir.path.file_name()
-    {
-        return openat(&parent.fd, name, DIR_FLAGS, Mode::empty()).map_err(Into::into);
-    }
-    open_dir(&dir.path)
-}
-
-fn open_dir(path: &Path) -> io::Result<OwnedFd> {
-    let flags = DIR_FLAGS;
-    match openat(CWD, path, flags, Mode::empty()) {
-        Err(Errno::NAMETOOLONG) => {}
-        result => return result.map_err(Into::into),
-    }
-    let mut fd: Option<OwnedFd> = None;
-    let mut piece = PathBuf::new();
-    let mut components = path.components().peekable();
-    while let Some(component) = components.next() {
-        match component {
-            Component::RootDir => piece.push("/"),
-            Component::Normal(name) => piece.push(name),
-            // Scan paths are absolute and normalized; anything else is opened as given.
-            _ => piece.push(component.as_os_str()),
-        }
-        let full = piece.as_os_str().as_bytes().len();
-        let last = components.peek().is_none();
-        let next = components
-            .peek()
-            .map_or(0, |c| c.as_os_str().as_bytes().len() + 1);
-        if last || full + next > PATH_PIECE {
-            let opened = match &fd {
-                Some(at) => openat(at, &piece, flags, Mode::empty())?,
-                None => openat(CWD, &piece, flags, Mode::empty())?,
-            };
-            fd = Some(opened);
-            piece = PathBuf::new();
-        }
-    }
-    fd.ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
 
+    /// A folder big enough to be measured by several threads gives the same entries, in the same
+    /// order, as one thread (R-027).
     #[test]
-    fn long_paths_open_in_pieces() {
+    fn huge_folders_are_measured_the_same_on_several_threads() {
         let root = tempfile::tempdir().unwrap();
-        // 60 levels of 100-byte names: about 6,000 bytes, beyond PATH_MAX.
-        let name = "d".repeat(100);
-        let mut at = rustix::fs::open(
-            root.path(),
-            OFlags::RDONLY | OFlags::DIRECTORY,
-            Mode::empty(),
-        )
-        .unwrap();
-        let mut path = root.path().to_path_buf();
-        for _ in 0..60 {
-            rustix::fs::mkdirat(&at, name.as_str(), Mode::from_raw_mode(0o755)).unwrap();
-            at = openat(
-                &at,
-                name.as_str(),
-                OFlags::RDONLY | OFlags::DIRECTORY,
-                Mode::empty(),
-            )
-            .unwrap();
-            path.push(&name);
+        // Past `SPLIT`, three chunks' worth: shared by three threads.
+        for i in 0..SPLIT + 2 * CHUNK + 7 {
+            std::fs::write(root.path().join(format!("f{i}")), vec![0; i % 3]).unwrap();
         }
-        assert!(path.as_os_str().len() > 4096);
-        let fd = open_dir(&path).unwrap();
-        let here = rustix::fs::fstat(&fd).unwrap();
-        let expected = rustix::fs::fstat(&at).unwrap();
-        assert_eq!(
-            (here.st_dev, here.st_ino),
-            (expected.st_dev, expected.st_ino)
-        );
-        // Clean up from the bottom, relative to each parent (rm -r would hit the same limit).
-        drop(at);
-        let mut depth = 60;
-        while depth > 0 {
-            let mut parent = root.path().to_path_buf();
-            let mut fd =
-                rustix::fs::open(&parent, OFlags::RDONLY | OFlags::DIRECTORY, Mode::empty())
-                    .unwrap();
-            for _ in 0..depth - 1 {
-                fd = openat(
-                    &fd,
-                    name.as_str(),
-                    OFlags::RDONLY | OFlags::DIRECTORY,
-                    Mode::empty(),
-                )
-                .unwrap();
-                parent.push(&name);
-            }
-            rustix::fs::unlinkat(&fd, name.as_str(), AtFlags::REMOVEDIR).unwrap();
-            depth -= 1;
-        }
-    }
-
-    /// A listed directory's handle goes to its subdirectories, which open relative to it (one
-    /// path component), until `MAX_KEPT` handles are kept; then full paths are used (D-053).
-    #[test]
-    fn subdirectories_open_relative_to_the_kept_parent() {
-        let root = tempfile::tempdir().unwrap();
         std::fs::create_dir(root.path().join("sub")).unwrap();
-        std::fs::write(root.path().join("sub/file"), b"x").unwrap();
-        let backend = Linux::new();
-        backend.root_meta(root.path()).unwrap();
-        let job = |path: PathBuf, parent| DirJob {
-            id: 0,
-            path,
-            depth: 0,
-            mount: 0,
-            parent,
+        let list = |threads| {
+            let backend = Linux::new(threads);
+            let meta = backend.root_meta(root.path()).unwrap();
+            let job = DirJob {
+                id: 0,
+                path: PathBuf::from(root.path()),
+                depth: 0,
+                mount: meta.mount,
+                parent: None,
+            };
+            let mut out = RecordBuilder::default();
+            backend.read_dir(&job, &mut out).unwrap();
+            let entries: Vec<(Vec<u8>, EntryMeta)> = out
+                .entries
+                .iter()
+                .map(|&(start, len, meta)| {
+                    (
+                        out.names[start as usize..(start + len) as usize].to_vec(),
+                        meta,
+                    )
+                })
+                .collect();
+            (entries, out.skipped)
         };
-
-        let mut out = RecordBuilder::default();
-        backend
-            .read_dir(&job(root.path().to_path_buf(), None), &mut out)
-            .unwrap();
-        let handle = out.handle.take().expect("the handle is kept");
-        assert_eq!(backend.kept.load(Ordering::Relaxed), 1);
-
-        // Only the last component is used: the rest of this path doesn't exist.
-        let mut out = RecordBuilder::default();
-        let child = job(PathBuf::from("/no/such/folder/sub"), Some(handle));
-        backend.read_dir(&child, &mut out).unwrap();
-        assert_eq!(out.entries.len(), 1);
-        drop((child, out));
-        // The subdirectory's own handle was released with its builder; the root's with the job.
-        assert_eq!(backend.kept.load(Ordering::Relaxed), 0);
-
-        // At the limit, nothing more is kept.
-        backend.kept.store(MAX_KEPT, Ordering::Relaxed);
-        let mut out = RecordBuilder::default();
-        backend
-            .read_dir(&job(root.path().join("sub"), None), &mut out)
-            .unwrap();
-        assert!(out.handle.is_none());
-        assert_eq!(out.entries.len(), 1);
-        assert_eq!(backend.kept.load(Ordering::Relaxed), MAX_KEPT);
+        let (one, skipped) = list(1);
+        assert_eq!(one.len(), SPLIT + 2 * CHUNK + 8);
+        assert_eq!(skipped, 0);
+        assert!(one.iter().all(|(_, meta)| meta.kind != Kind::Other));
+        assert_eq!(list(4), (one, 0));
     }
 }

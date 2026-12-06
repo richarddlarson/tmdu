@@ -1,16 +1,21 @@
 //! The scanner (spec 06 to 09): `start` checks the starting folder, then lists it on a worker
 //! thread; the caller owns the `Tree` and merges the records as they arrive.
 
+pub mod attrbuf;
 pub mod backend;
 pub mod dirinfo;
 pub mod engine;
 #[cfg(target_os = "linux")]
 pub mod linux;
+#[cfg(target_os = "macos")]
+pub mod macos;
 pub mod mounts;
 pub mod names;
 pub mod portable;
 pub mod synthetic;
 pub mod tree;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod unix;
 #[cfg(windows)]
 pub mod windows;
 
@@ -26,6 +31,7 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
 use backend::{Backend, DirJob};
+use engine::RecordPool;
 pub use engine::ScanEvent;
 use tree::{SizeMode, Tree};
 
@@ -61,6 +67,8 @@ const MAX_DEFAULT_THREADS: usize = 32;
 /// The backend `--backend auto` picks on this platform, as `--version` names it.
 pub const AUTO_BACKEND: &str = if cfg!(target_os = "linux") {
     "linux"
+} else if cfg!(target_os = "macos") {
+    "macos"
 } else if cfg!(windows) {
     "windows"
 } else {
@@ -80,11 +88,14 @@ fn backend(options: &ScanOptions) -> (Box<dyn Backend>, usize) {
     // The fast backend of this platform, if it has one yet.
     #[cfg(target_os = "linux")]
     let fast: Option<Box<dyn Backend>> = (options.backend == BackendKind::Auto)
-        .then(|| Box::new(linux::Linux::new()) as Box<dyn Backend>);
+        .then(|| Box::new(linux::Linux::new(threads)) as Box<dyn Backend>);
     #[cfg(windows)]
     let fast: Option<Box<dyn Backend>> = (options.backend == BackendKind::Auto)
         .then(|| Box::new(windows::Windows::new()) as Box<dyn Backend>);
-    #[cfg(not(any(target_os = "linux", windows)))]
+    #[cfg(target_os = "macos")]
+    let fast: Option<Box<dyn Backend>> = (options.backend == BackendKind::Auto)
+        .then(|| Box::new(macos::MacOs::new()) as Box<dyn Backend>);
+    #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
     let fast: Option<Box<dyn Backend>> = None;
     match fast {
         Some(fast) => (fast, threads),
@@ -143,6 +154,7 @@ pub fn display_path(path: &Path) -> String {
 pub struct Scan {
     events: Receiver<ScanEvent>,
     cancel: Arc<AtomicBool>,
+    pool: Arc<RecordPool>,
     started: SystemTime,
     clock: Instant,
     backend: &'static str,
@@ -196,6 +208,8 @@ pub fn start(path: &Path, options: &ScanOptions) -> Result<(Tree, Scan), StartEr
         mount: root_meta.mount,
         parent: None,
     };
+    let pool = Arc::new(RecordPool::default());
+    let worker_pool = Arc::clone(&pool);
     let worker_cancel = Arc::clone(&cancel);
     let worker_options = *options;
     thread::Builder::new()
@@ -208,6 +222,7 @@ pub fn start(path: &Path, options: &ScanOptions) -> Result<(Tree, Scan), StartEr
                 threads,
                 &worker_cancel,
                 &sender,
+                &worker_pool,
             );
         })
         .map_err(unreadable)?;
@@ -215,6 +230,7 @@ pub fn start(path: &Path, options: &ScanOptions) -> Result<(Tree, Scan), StartEr
     let scan = Scan {
         events,
         cancel,
+        pool,
         started: SystemTime::now(),
         clock: Instant::now(),
         backend: backend_name,
@@ -230,6 +246,11 @@ impl Scan {
         &self.events
     }
 
+    /// Hands a merged record back, so the scan reuses its buffers (R-028).
+    pub fn recycle(&self, record: backend::Record) {
+        self.pool.give(record);
+    }
+
     /// Asks the scan to stop soon (checked before each directory).
     pub fn cancel(&self) {
         self.cancel.store(true, Ordering::Relaxed);
@@ -239,7 +260,10 @@ impl Scan {
     pub fn finish(self, tree: &mut Tree) -> Summary {
         while let Ok(event) = self.events.recv() {
             match event {
-                ScanEvent::Record(record) => tree.merge(&record),
+                ScanEvent::Record(record) => {
+                    tree.merge(&record);
+                    self.recycle(record);
+                }
                 ScanEvent::Finished => break,
             }
         }
@@ -279,7 +303,10 @@ pub fn count(path: &Path, options: &ScanOptions) -> Result<(u64, Summary), Start
     let mut entries = 1;
     while let Ok(event) = scan.events.recv() {
         match event {
-            ScanEvent::Record(record) => entries += record.entries.len() as u64,
+            ScanEvent::Record(record) => {
+                entries += record.entries.len() as u64;
+                scan.recycle(record);
+            }
             ScanEvent::Finished => break,
         }
     }
