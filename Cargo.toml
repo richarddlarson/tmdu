@@ -36,7 +36,13 @@ repository.workspace = true
 readme = "README.md"
 keywords = ["disk-usage", "treemap", "du", "tui", "cli"]
 categories = ["command-line-utilities", "filesystem"]
-exclude = ["/.github/", "/.claude/", "/.clusterfuzzlite/", "/fuzz/", "/spec/", "/xtask/", "/CLAUDE.md"]
+# The crate holds what building and testing tmdu needs; the developer setup stays in the repository
+# (D-070).
+exclude = [
+  "/.cargo/", "/.claude/", "/.clusterfuzzlite/", "/.github/", "/fuzz/", "/spec/", "/xtask/",
+  "/.editorconfig", "/.gitattributes", "/.gitignore", "/CLAUDE.md", "/clippy.toml", "/deny.toml",
+  "/rust-toolchain.toml",
+]
 
 # Dependencies: only those of spec 05 §6 (D-022); each addition is a decision.
 [dependencies]
@@ -81,6 +87,45 @@ workspace = true
 # Linux packages (spec 16 §1, D-064), built by `cargo xtask dist` from the static musl binary, so
 # they depend on nothing. `target/release/` means the target being packaged; the man page and
 # completions are generated into `target/dist-assets/` first.
+# `cargo binstall tmdu` downloads the release archive instead of building (spec 16 §4, D-070).
+[package.metadata.binstall]
+pkg-fmt = "tgz"
+disabled-strategies = ["quick-install"]
+
+[package.metadata.binstall.overrides.x86_64-unknown-linux-gnu]
+pkg-url = "{ repo }/releases/download/v{ version }/tmdu-{ version }-x86_64-linux.tar.gz"
+bin-dir = "tmdu-{ version }-x86_64-linux/{ bin }{ binary-ext }"
+
+[package.metadata.binstall.overrides.x86_64-unknown-linux-musl]
+pkg-url = "{ repo }/releases/download/v{ version }/tmdu-{ version }-x86_64-linux.tar.gz"
+bin-dir = "tmdu-{ version }-x86_64-linux/{ bin }{ binary-ext }"
+
+[package.metadata.binstall.overrides.aarch64-unknown-linux-gnu]
+pkg-url = "{ repo }/releases/download/v{ version }/tmdu-{ version }-aarch64-linux.tar.gz"
+bin-dir = "tmdu-{ version }-aarch64-linux/{ bin }{ binary-ext }"
+
+[package.metadata.binstall.overrides.aarch64-unknown-linux-musl]
+pkg-url = "{ repo }/releases/download/v{ version }/tmdu-{ version }-aarch64-linux.tar.gz"
+bin-dir = "tmdu-{ version }-aarch64-linux/{ bin }{ binary-ext }"
+
+[package.metadata.binstall.overrides.x86_64-apple-darwin]
+pkg-url = "{ repo }/releases/download/v{ version }/tmdu-{ version }-universal-macos.tar.gz"
+bin-dir = "tmdu-{ version }-universal-macos/{ bin }{ binary-ext }"
+
+[package.metadata.binstall.overrides.aarch64-apple-darwin]
+pkg-url = "{ repo }/releases/download/v{ version }/tmdu-{ version }-universal-macos.tar.gz"
+bin-dir = "tmdu-{ version }-universal-macos/{ bin }{ binary-ext }"
+
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-url = "{ repo }/releases/download/v{ version }/tmdu-{ version }-x86_64-windows.zip"
+bin-dir = "tmdu-{ version }-x86_64-windows/{ bin }{ binary-ext }"
+pkg-fmt = "zip"
+
+[package.metadata.binstall.overrides.aarch64-pc-windows-msvc]
+pkg-url = "{ repo }/releases/download/v{ version }/tmdu-{ version }-aarch64-windows.zip"
+bin-dir = "tmdu-{ version }-aarch64-windows/{ bin }{ binary-ext }"
+pkg-fmt = "zip"
+
 [package.metadata.deb]
 maintainer = "Rich <49679068+richarddlarson@users.noreply.github.com>"
 copyright = "2026, the tmdu authors"

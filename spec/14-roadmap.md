@@ -30,12 +30,19 @@ measurements and, while they ran, relative opens:
 - The owner accepted D-066 to D-068, and relaxed P-3 on Windows to 96 for now (D-069). No
   decision is Proposed.
 
-- At the owner's request, **0.1.1** is prepared on branch `session/2026-12-07-release-0.1.1`:
-  the version, the changelog (the WOF fix; faster Windows scans with less memory), and the JSON
-  snapshot that shows the version. Next: its PR, then the `v0.1.1` tag on the merge commit.
+- **0.1.1 published** by the owner on 2026-12-07 (PRs #13 to #15): the WOF fix, faster Windows
+  scans with less memory. The changelog section heads its release notes.
+- **R-012 started** (branch `session/2026-12-07-package-managers`, D-070 Proposed). The owner
+  chose: the assistant creates `richarddlarson/homebrew-tap` and `richarddlarson/scoop-bucket`
+  (done); winget automatic, its classic token in the `publish` environment; the owner publishes
+  0.1.1 to crates.io by hand to claim the name; the channels are filled for 0.1.1 at once.
+  Written: `cargo xtask manifests` and `publish.yml` (checks on all platforms, then the tap, the
+  bucket, winget, crates.io). The binstall metadata is untested (building `cargo-binstall` here
+  was refused); try `cargo binstall tmdu` after the first release that carries it.
 
-**Next:** release 0.1.1; then R-012 (Homebrew, Scoop, winget, crates.io), which brings the package
-managers back into the release header and README. The next
+**Next:** merge the R-012 branch; the owner adds `TAP_TOKEN` and `WINGET_TOKEN` to the `publish`
+environment, publishes 0.1.1 to crates.io, and turns on trusted publishing; then `publish.yml`
+by hand for `v0.1.1`, and the package managers go into the README and release header. The next
 full `bench.yml` run measures the macOS backend on `realistic-1m` (P-1 to P-3) and gates Windows
 at 96.
 Waiting on the owner: the explorer on Windows and macOS; R-025 when a Mac is at hand (it
@@ -204,7 +211,9 @@ moves there (newest first) and is replaced by the new one.
   section; first draft release `v0.1.0` for the owner to publish (spec 16).
 
 ### R-012 — Package-manager channels
-- **Status:** Planned
+- **Status:** In progress (2026-12-07; D-070). The tap and bucket repositories exist (created at
+  the owner's request); `cargo xtask manifests` and `publish.yml` are written. Left: the owner's
+  tokens and the first crates.io publish, the 0.1.1 run, then the README and release header.
 - **Scope:** Homebrew tap `richarddlarson/homebrew-tap`, a Scoop bucket and a winget manifest,
   publishing to crates.io (claim the `tmdu` name with the first real release), each updated
   automatically when the owner publishes a release (spec 16 §4).
