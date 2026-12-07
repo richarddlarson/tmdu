@@ -2,6 +2,7 @@
 
 mod bench;
 mod dist;
+mod manifests;
 #[cfg(windows)]
 mod peak;
 
@@ -44,7 +45,10 @@ tasks:
       --max-binary-size <n>      fail if the tmdu binary is larger, in bytes (P-8)
   dist --target <triple> [--out <dir>] [--no-packages]
                             build a release archive, and on Linux the .deb and .rpm (spec 16 §1);
-                            `cargo xtask dist --help` lists the targets";
+                            `cargo xtask dist --help` lists the targets
+  manifests --version <X.Y.Z> --sums <SHA256SUMS> [--out <dir>]
+                            write the Homebrew, Scoop, and winget manifests of a release from its
+                            checksums (spec 16 §4) [default out: target/manifests]";
 
 /// The commit gate, in the order CI runs it (spec 04). Each step must pass before the next runs.
 const GATE: &[&[&str]] = &[
@@ -71,6 +75,7 @@ fn main() -> ExitCode {
         Some("floor") => floor_task(&args[1..]),
         Some("bench") => bench::run(&args[1..]),
         Some("dist") => dist::run(&args[1..]),
+        Some("manifests") => manifests::run(&args[1..]),
         Some("help" | "--help" | "-h") | None => {
             println!("{USAGE}");
             Ok(())

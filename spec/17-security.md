@@ -58,8 +58,10 @@ programs (D-010).
 - **Releases:** built only by CI from a protected tag; draft until the owner publishes;
   `SHA256SUMS`, build-provenance attestations, and an SBOM on every release; builds are reproducible
   in practice (pinned toolchain, locked dependencies, build paths removed).
-- **Publishing:** crates.io via trusted publishing (no stored token); the Homebrew and Scoop tokens
-  are fine-grained and limited to their own repositories.
+- **Publishing:** crates.io via trusted publishing (no stored token); the Homebrew and Scoop token
+  is fine-grained and limited to the tap and the bucket; the winget token is classic
+  (`public_repo`), because wingetcreate accepts nothing narrower. Both are secrets of the GitHub
+  environment `publish`, which only `main` and `v*` tags can use (D-070).
 
 ## 5. Reporting
 `SECURITY.md` asks for private reports through GitHub's private vulnerability reporting, explains

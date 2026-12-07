@@ -1,0 +1,283 @@
+# Package-manager channels (spec 16 §4, §5; D-070). When the owner publishes a release, its
+# Homebrew, Scoop, and winget manifests are written from its SHA256SUMS and checked on real
+# runners, then the Homebrew tap and the Scoop bucket are updated, a winget pull request is opened,
+# and the crate goes to crates.io. Run by hand with a tag to fill the channels for an existing
+# release. On pull requests that touch it, it is a dry run on the latest release: everything but
+# the publishing. The publishing jobs use the `publish` environment, which holds the tokens and
+# only `main` and `v*` tags can use. Every action is pinned to a full commit SHA.
+name: Publish
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The published release to send to the package managers (for example v0.1.1)"
+        required: true
+  pull_request:
+    paths:
+      - ".github/workflows/publish.yml"
+      - ".github/scripts/check-windows-manifests.ps1"
+      - "xtask/src/manifests.rs"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.release.tag_name || inputs.tag || github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  HOMEBREW_NO_ANALYTICS: "1"
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+  HOMEBREW_NO_INSTALL_CLEANUP: "1"
+
+jobs:
+  manifests:
+    name: Manifests
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Choose the release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          tag="${EVENT_TAG:-$INPUT_TAG}"
+          if [ -z "$tag" ]; then
+            tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName)
+          fi
+          if ! printf '%s\n' "$tag" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+'; then
+            echo "::error::not a release tag: $tag"; exit 1
+          fi
+          draft=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft -q .isDraft)
+          if [ "$draft" != false ]; then
+            echo "::error::$tag is not a published release"; exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+          echo "Release: $tag"
+      - name: Download its checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --dir release
+      - name: Install the pinned toolchain
+        run: rustup toolchain install && rustc --version
+      - name: Write the manifests
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          cargo xtask manifests --version "$VERSION" --sums release/SHA256SUMS --out manifests
+          find manifests -type f | sort
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: manifests
+          path: manifests/
+          if-no-files-found: error
+          retention-days: 30
+
+  check-homebrew:
+    name: Check the Homebrew formula (${{ matrix.name }})
+    needs: manifests
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macOS, os: macos-15 }
+          - { name: Linux, os: ubuntu-latest }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: manifests
+          path: manifests
+      - name: Install, test, and audit it from a local tap
+        env:
+          VERSION: ${{ needs.manifests.outputs.version }}
+          HOMEBREW_GITHUB_API_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"; fi
+          brew tap-new --no-git tmdu-check/local
+          cp manifests/homebrew/Formula/tmdu.rb "$(brew --repository tmdu-check/local)/Formula/"
+          brew install tmdu-check/local/tmdu
+          brew test tmdu-check/local/tmdu
+          brew audit --strict --online tmdu-check/local/tmdu
+          tmdu --version | grep -q "^tmdu $VERSION "
+          prefix=$(brew --prefix)
+          ls -l "$prefix/share/man/man1/tmdu.1" "$prefix/etc/bash_completion.d/tmdu" \
+            "$prefix/share/zsh/site-functions/_tmdu" "$prefix/share/fish/vendor_completions.d/tmdu.fish"
+          tmdu -p --color never -W 60 -H 8 "$(brew --prefix)/share/man"
+
+  check-windows:
+    name: Check the Scoop and winget manifests (${{ matrix.name }})
+    needs: manifests
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows x64, os: windows-latest }
+          - { name: Windows ARM64, os: windows-11-arm }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: manifests
+          path: manifests
+      - name: Download, verify, and run what the manifests point at
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.manifests.outputs.version }}
+        run: ./.github/scripts/check-windows-manifests.ps1 -Manifests manifests -Version $env:VERSION
+
+  homebrew:
+    name: Update the Homebrew tap
+    if: github.event_name != 'pull_request'
+    needs: [manifests, check-homebrew]
+    runs-on: ubuntu-latest
+    environment: publish
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: manifests
+          path: manifests
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: richarddlarson/homebrew-tap
+          token: ${{ secrets.TAP_TOKEN }}
+          path: tap
+      - name: Commit and push the formula
+        env:
+          VERSION: ${{ needs.manifests.outputs.version }}
+        run: |
+          mkdir -p tap/Formula
+          cp manifests/homebrew/Formula/tmdu.rb tap/Formula/tmdu.rb
+          cd tap
+          git add Formula/tmdu.rb
+          if git diff --cached --quiet; then echo "The tap already has tmdu $VERSION."; exit 0; fi
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m "tmdu $VERSION"
+          git push origin HEAD
+
+  scoop:
+    name: Update the Scoop bucket
+    if: github.event_name != 'pull_request'
+    needs: [manifests, check-windows]
+    runs-on: ubuntu-latest
+    environment: publish
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: manifests
+          path: manifests
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: richarddlarson/scoop-bucket
+          token: ${{ secrets.TAP_TOKEN }}
+          path: bucket
+      - name: Commit and push the manifest
+        env:
+          VERSION: ${{ needs.manifests.outputs.version }}
+        run: |
+          mkdir -p bucket/bucket
+          cp manifests/scoop/bucket/tmdu.json bucket/bucket/tmdu.json
+          cd bucket
+          git add bucket/tmdu.json
+          if git diff --cached --quiet; then echo "The bucket already has tmdu $VERSION."; exit 0; fi
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m "tmdu $VERSION"
+          git push origin HEAD
+
+  winget:
+    name: Open the winget pull request
+    if: github.event_name != 'pull_request'
+    needs: [manifests, check-windows]
+    runs-on: windows-latest
+    environment: publish
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: manifests
+          path: manifests
+      - name: Submit the manifests with wingetcreate
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.manifests.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
+          $base = 'repos/microsoft/winget-pkgs/contents/manifests/r/richarddlarson/tmdu'
+          gh api "$base/$env:VERSION" --silent 2>$null
+          if ($LASTEXITCODE -eq 0) { Write-Host "winget-pkgs already has tmdu $env:VERSION."; exit 0 }
+          gh api $base --silent 2>$null
+          $kind = if ($LASTEXITCODE -eq 0) { 'New version' } else { 'New package' }
+          $global:LASTEXITCODE = 0
+          # wingetcreate 1.28.1.0, the standalone x64 build (spec 16 §7), checked by SHA-256.
+          $exe = Join-Path $env:RUNNER_TEMP 'wingetcreate.exe'
+          Invoke-WebRequest -UseBasicParsing -OutFile $exe `
+            -Uri 'https://github.com/microsoft/winget-create/releases/download/v1.28.1.0/wingetcreate.exe'
+          $hash = (Get-FileHash -Algorithm SHA256 $exe).Hash
+          if ($hash -ne '63D980BA79E97042395BD6EB5992C2DB9E01E9E7A8A22958A95C288F27310413') {
+            throw "wingetcreate.exe has SHA-256 $hash, not the pinned one"
+          }
+          $dir = "manifests/winget/manifests/r/richarddlarson/tmdu/$env:VERSION"
+          & $exe submit --no-open --prtitle "${kind}: richarddlarson.tmdu version $env:VERSION" $dir
+          if ($LASTEXITCODE -ne 0) { throw "wingetcreate submit failed ($LASTEXITCODE)" }
+
+  crates:
+    name: Publish to crates.io
+    if: github.event_name != 'pull_request'
+    needs: manifests
+    runs-on: ubuntu-latest
+    environment: publish
+    permissions:
+      contents: read
+      id-token: write # trusted publishing: a short-lived crates.io token for this run only
+    steps:
+      - name: Skip if crates.io already has this version
+        id: known
+        env:
+          VERSION: ${{ needs.manifests.outputs.version }}
+        run: |
+          status=$(curl -sS -o /dev/null -w '%{http_code}' \
+            -A 'tmdu-publish-workflow (https://github.com/richarddlarson/tmdu)' \
+            "https://crates.io/api/v1/crates/tmdu/$VERSION")
+          echo "crates.io answered $status for tmdu $VERSION"
+          case "$status" in
+            200) echo "published=true" >> "$GITHUB_OUTPUT" ;;
+            404) echo "published=false" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::unexpected answer from crates.io: $status"; exit 1 ;;
+          esac
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.known.outputs.published == 'false'
+        with:
+          ref: ${{ needs.manifests.outputs.tag }}
+          persist-credentials: false
+      - name: Install the pinned toolchain
+        if: steps.known.outputs.published == 'false'
+        run: rustup toolchain install && rustc --version
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        if: steps.known.outputs.published == 'false'
+        id: auth
+      - name: Publish
+        if: steps.known.outputs.published == 'false'
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: cargo publish --locked

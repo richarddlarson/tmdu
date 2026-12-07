@@ -91,6 +91,7 @@ Template:
 - [D-067](#d-067--windows-open-subdirectories-relative-to-the-parents-handle) Windows: open subdirectories relative to the parent's handle
 - [D-068](#d-068--what-the-first-windows-measurements-changed) What the first Windows measurements changed
 - [D-069](#d-069--p-3-relaxed-to-96-bytes-per-entry-on-windows-for-now) P-3 relaxed to 96 bytes per entry on Windows, for now
+- [D-070](#d-070--package-manager-channels-how-they-are-published) Package-manager channels: how they are published
 <!-- index:end -->
 
 ---
@@ -1286,3 +1287,47 @@ Template:
   `realistic-1m`, from 122.7 and 129.6 (spec 13 §6). Most of the rest is Windows' larger fixed
   footprint (9 to 14 MB at 5,001 entries, against 4 MB on Linux), not the cost per entry. As with
   D-061, the limit can be tightened again after more memory work.
+
+## D-070 — Package-manager channels: how they are published
+- Date: 2026-12-07
+- Status: Proposed. The owner chose the parts users see or that concern their accounts
+  (2026-12-07): the assistant creates the tap and bucket repositories; winget is automatic, with
+  its token kept in a guarded environment; the owner publishes 0.1.1 to crates.io by hand to claim
+  the name; the new channels are filled for 0.1.1 at once. The rest is the assistant's.
+- Decision:
+  - **Manifests from the checksums.** `cargo xtask manifests --version X.Y.Z --sums SHA256SUMS`
+    writes the Homebrew formula, the Scoop manifest, and the three winget manifests (schema
+    1.28.0) from the release's `SHA256SUMS` alone, with no network access. They point at the
+    release archives: Homebrew the universal macOS and the musl Linux ones, and installs the man
+    page and the bash, zsh, and fish completions; Scoop and winget the Windows zips, `tmdu.exe`
+    installed as a portable command. The one-line summary is "Fast terminal disk-usage visualizer
+    with cushion treemaps"; the winget publisher is `richarddlarson`, the identifier
+    `richarddlarson.tmdu`.
+  - **`publish.yml`** runs when a release is published, or by hand with a tag (to fill the
+    channels for an existing release). It writes the manifests, then checks them on real runners
+    before anything is sent: the formula installed from a local tap, tested, and audited
+    (`brew audit --strict --online`) on macOS and Linux; the Scoop and winget downloads verified,
+    unpacked, and run on Windows x64 and ARM64. Then it commits the formula to
+    `richarddlarson/homebrew-tap` (`Formula/tmdu.rb`) and the manifest to
+    `richarddlarson/scoop-bucket` (`bucket/tmdu.json`), opens the winget pull request with
+    `wingetcreate submit` (1.28.1.0, downloaded and checked by SHA-256), and publishes the crate
+    with `cargo publish` through trusted publishing. Each step is skipped when its channel already
+    has the version, so a run can be repeated. On pull requests that touch it, it is a dry run on
+    the latest release, without the publishing jobs.
+  - **Tokens.** The publishing jobs use the GitHub environment **`publish`**, which only `main`
+    and `v*` tags can use, so pull requests and other branches never see its secrets:
+    `TAP_TOKEN`, one fine-grained token with contents write on the tap and the bucket only, and
+    `WINGET_TOKEN`, a classic token with `public_repo` (wingetcreate doesn't accept fine-grained
+    ones). crates.io trusted publishing is tied to `publish.yml` and that environment; it needs no
+    stored token. `main` is allowed as well as tags so a release can be filled in by hand
+    (`main` changes only through reviewed pull requests).
+  - **crates.io package.** The crate leaves out the developer setup (`.cargo/`, lint and policy
+    files, `rust-toolchain.toml`, which would otherwise pin the toolchain of anyone building the
+    downloaded source), and has `[package.metadata.binstall]` so `cargo binstall tmdu` downloads
+    the release archive for the platform.
+- Why: Writing the manifests in xtask keeps them in one reviewed place, testable without a
+  release; checking what they point at on each platform catches a wrong hash or path before a
+  package manager sees it. The environment is the strongest guard GitHub offers for a token that
+  can write to every public repository of the owner's, without a manual approval on every
+  release. `wingetcreate` is Microsoft's own tool and runs on the Windows runner; Komac (GPL-3.0,
+  cross-platform) needs the same kind of token and adds nothing here.

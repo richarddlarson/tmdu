@@ -34,15 +34,15 @@ Every release `vX.Y.Z` attaches:
 ## 2. Install routes per OS
 | OS | Route (recommended first) | Command |
 |----|---------------------------|---------|
-| macOS | Homebrew tap (R-012) | `brew install richarddlarson/tap/tmdu` |
+| macOS | Homebrew tap | `brew install richarddlarson/tap/tmdu` |
 | macOS, Linux | Install script | `curl --proto '=https' --tlsv1.2 -LsSf https://github.com/richarddlarson/tmdu/releases/latest/download/install.sh \| sh` |
 | Linux (Debian family) | `.deb` | `sudo apt install ./tmdu_X.Y.Z-1_amd64.deb` |
 | Linux (Fedora family) | `.rpm` | `sudo dnf install ./tmdu-X.Y.Z-1.x86_64.rpm` |
 | Linux | Homebrew tap | `brew install richarddlarson/tap/tmdu` |
-| Windows | winget (R-012) | `winget install richarddlarson.tmdu` |
-| Windows | Scoop (R-012) | `scoop bucket add tmdu https://github.com/richarddlarson/scoop-bucket` then `scoop install tmdu` |
+| Windows | winget | `winget install richarddlarson.tmdu` |
+| Windows | Scoop | `scoop bucket add tmdu https://github.com/richarddlarson/scoop-bucket` then `scoop install tmdu` |
 | Windows | Install script | `powershell -ExecutionPolicy Bypass -c "irm https://github.com/richarddlarson/tmdu/releases/latest/download/install.ps1 \| iex"` |
-| Any, with Rust | crates.io (R-012) | `cargo install --locked tmdu`, or `cargo binstall tmdu` (prebuilt) |
+| Any, with Rust | crates.io | `cargo install --locked tmdu`, or `cargo binstall tmdu` (prebuilt) |
 
 Each route installs the same binary and gives the same experience (N-5). Updating is the same route
 again (or the package manager's upgrade command).
@@ -65,19 +65,32 @@ running.
   `TMDU_INSTALL_FROM` is set (with an explicit version); the release workflow's smoke tests use
   this (D-064).
 
-## 4. Package-manager channels (R-012)
-Updated by the `publish` workflow when the owner publishes a release (§5), never before:
-- **Homebrew:** the tap repository `richarddlarson/homebrew-tap`, formula `tmdu.rb` installing the
-  prebuilt binaries (macOS universal, Linux musl) with their SHA-256s, the man page, and completions.
-  The workflow pushes the updated formula with a fine-grained token limited to that repository.
-  Submission to homebrew-core is Q2.
-- **Scoop:** the bucket repository `richarddlarson/scoop-bucket`, manifest `tmdu.json` (x64 and ARM64
-  URLs and hashes, `bin`, `checkver`, `autoupdate`).
+## 4. Package-manager channels (R-012, D-070)
+Updated by the `publish` workflow when the owner publishes a release (§5), never before. Its
+manifests come from `cargo xtask manifests --version X.Y.Z --sums SHA256SUMS`, which writes them
+from the release's checksums alone; the workflow checks each one against the real downloads
+before sending it.
+- **Homebrew:** the tap repository `richarddlarson/homebrew-tap`, formula `Formula/tmdu.rb`
+  installing the prebuilt binaries (macOS universal, Linux musl) with their SHA-256s, the man page,
+  and the bash, zsh, and fish completions. Checked by installing it from a local tap, `brew test`,
+  and `brew audit --strict --online` on macOS and Linux. Submission to homebrew-core is Q2.
+- **Scoop:** the bucket repository `richarddlarson/scoop-bucket`, manifest `bucket/tmdu.json` (x64
+  and ARM64 URLs, hashes, and `extract_dir`; `bin`, `checkver`, `autoupdate`).
 - **winget:** a pull request to `microsoft/winget-pkgs` for `richarddlarson.tmdu` (installer type
-  zip, nested portable `tmdu.exe`), created with `wingetcreate`.
-- **crates.io:** `cargo publish` through crates.io **trusted publishing** (GitHub OIDC), so no
-  long-lived token is stored. `Cargo.toml` has `[package.metadata.binstall]` pointing at the release
-  archives.
+  zip, nested portable `tmdu.exe`, schema 1.28.0), sent with `wingetcreate submit`. Microsoft's
+  reviewers merge it, usually within a few days; the first one takes longest.
+- **Checks on Windows:** for Scoop and winget, each runner (x64 and ARM64) downloads the zip for
+  its architecture, checks its SHA-256, unpacks it, and runs the `tmdu.exe` the manifest names. Where
+  winget is installed, `winget validate` must pass; the one warning accepted is the schema-link
+  warning a winget older than the manifests' schema gives.
+- **crates.io:** `cargo publish` through crates.io **trusted publishing** (GitHub OIDC, tied to
+  `publish.yml` and the `publish` environment), so no long-lived token is stored. The first
+  version (0.1.1) was published by the owner by hand, as crates.io requires. `Cargo.toml` has
+  `[package.metadata.binstall]` pointing at the release archives, and the crate leaves out the
+  developer setup.
+- **Tokens:** the publishing jobs run in the GitHub environment `publish`, which only `main` and
+  `v*` tags can use. It holds `TAP_TOKEN` (fine-grained: contents write on the tap and the bucket
+  only) and `WINGET_TOKEN` (classic, `public_repo`: wingetcreate accepts nothing narrower).
 - Later, if asked for: AUR (`tmdu-bin`), nixpkgs, an apt/dnf repository.
 
 ## 5. Workflows
@@ -89,7 +102,7 @@ runs, `cargo` always with `--locked`.
 |----------|---------|------|
 | `ci.yml` | pull request, push to `main`, manual | **Check** (Linux): `cargo fmt --check`, `cargo deny check`. **Test** on six runners: `cargo clippy --all-targets -- -D warnings` (per OS, because platform modules only compile there), `cargo test`, then build release and smoke-test the binary (`--version`; print mode on a fixture with `--color never` and `--color always`). Linux also runs the privileged scanner tests (tmpfs and other mounts) with `sudo`. |
 | `release.yml` | tag `v*`; pull requests touching the release files and manual runs (a dry run without the release) | **Build** with `cargo xtask dist` on native runners for the six targets, with build paths remapped (D-037) (macOS builds both architectures on `macos-15`, joins them with `lipo`, ad-hoc signs, and checks with `lipo -archs` and `codesign --verify`); packages (`.deb`, `.rpm`, archives); notices and SBOM in a job of their own; **smoke test** each artifact on its own runner kind (the macOS archive on both `macos-15` and `macos-15-intel`), installed with `install.sh` or `install.ps1` (Windows PowerShell 5.1 and PowerShell 7), plus the `.deb` installed and the `.rpm` inspected; **Release** (the only job with write access): check the tag equals `Cargo.toml`'s version, write `SHA256SUMS`, create the attestation, attach its bundle, and create a **draft** release with `.github/release-header.md` prepended to the generated notes; `0.x` releases are titled and introduced as betas, not marked as pre-releases (D-065). Pull requests touching the release files run it as a dry run too (D-064). |
-| `publish.yml` | release published | Update the Homebrew tap, the Scoop bucket, open the winget PR, publish to crates.io (R-012). |
+| `publish.yml` | release published; manual with a tag (to fill the channels for an existing release); pull requests touching it or `xtask/src/manifests.rs` (a dry run on the latest release) | **Manifests** with `cargo xtask manifests` from the release's `SHA256SUMS`; **checks**: the formula installed, tested, and audited on macOS and Linux, the Scoop and winget downloads verified and run on Windows x64 and ARM64; then, not on pull requests and in the `publish` environment: commit the formula to the tap and the manifest to the bucket, open the winget PR, publish to crates.io. Each publishing step is skipped when its channel already has the version (R-012, D-070). |
 | `bench.yml` | weekly, manual; pull requests touching `src/scan/`, `src/render/`, or the benchmark code | Benchmarks on six runners (spec 13 §4, D-054): weekly, `realistic-1m` and `flat-200k` warm (gating P-3 and P-8) and `realistic-1m` cold on Linux and macOS; on pull requests, `realistic-100k` next to a build of `main`; by hand with `windows_measurements`, the Windows measurements instead (D-066). Linux benchmarks the musl build. hyperfine is built with `cargo install --locked` at the version in §7. Results are kept as an artifact for 30 days. Never a required check. |
 | `scorecard.yml` | weekly, push to `main` | OpenSSF Scorecard, results to code scanning and the README badge. |
 | `fuzz.yml` | pull requests touching the code or fuzzing files, weekly, manual | ClusterFuzzLite builds the targets in `fuzz/` with AddressSanitizer in the image of `.clusterfuzzlite/` and runs them: five minutes in code-change mode on pull requests, an hour in batch mode weekly (D-063). Never a required check. |
@@ -130,7 +143,8 @@ Recorded here when installed (R-002), and updated with each change. Install them
 | cargo-deb | 3.8.0 | MIT | `.deb` packages |
 | cargo-generate-rpm | 0.21.1 | MIT | `.rpm` packages |
 | hyperfine | 2.0.0 | MIT OR Apache-2.0 | Benchmarks |
-| wingetcreate | (R-012) | MIT | winget manifests |
+| wingetcreate | 1.28.1.0 | MIT | Sending the winget pull request (standalone `wingetcreate.exe`, checked by SHA-256; D-070) |
+| `rust-lang/crates-io-auth-action` | v1.0.6 | Apache-2.0 | crates.io trusted publishing (D-070) |
 | `actions/checkout` | v7.0.1 | MIT | Checking out the code in every workflow |
 | `ossf/scorecard-action` | v2.6.0 | Apache-2.0 | OpenSSF Scorecard |
 | `actions/upload-artifact` | v7.0.2 | MIT | Keeping the Scorecard and benchmark results |
