@@ -7,14 +7,13 @@
 use std::io;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Component, Path, PathBuf};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 use rustix::fd::OwnedFd;
 use rustix::fs::{CWD, Mode, OFlags, openat};
 use rustix::io::Errno;
 
-use super::backend::{DirHandle, DirJob, RecordBuilder};
+use super::backend::DirJob;
+use super::keep;
 
 /// Paths longer than this are opened a piece at a time: Linux's `PATH_MAX` is 4,096 bytes,
 /// macOS's 1,024.
@@ -23,10 +22,6 @@ const PATH_PIECE: usize = 3_800;
 #[cfg(not(target_os = "linux"))]
 const PATH_PIECE: usize = 900;
 
-/// The most directory handles kept open for subdirectories at once (D-053). Beyond it, a
-/// subdirectory is opened by its full path.
-pub const MAX_KEPT: usize = 256;
-
 /// How directories are opened: for listing, never through a link. `O_NOFOLLOW | O_DIRECTORY`
 /// make a directory that was replaced by a link fail instead of being followed (spec 17 §2).
 pub const DIR_FLAGS: OFlags = OFlags::RDONLY
@@ -34,76 +29,13 @@ pub const DIR_FLAGS: OFlags = OFlags::RDONLY
     .union(OFlags::NOFOLLOW)
     .union(OFlags::CLOEXEC);
 
-/// A directory handle kept open for its subdirectories, counted against the keeper's limit.
-pub struct Kept {
-    pub fd: OwnedFd,
-    count: Arc<AtomicUsize>,
-}
-
-impl Drop for Kept {
-    fn drop(&mut self) {
-        self.count.fetch_sub(1, Ordering::Relaxed);
-    }
-}
-
-/// Decides which listed directories keep their handle for their subdirectories.
-pub struct Keeper {
-    /// Handles kept right now.
-    pub count: Arc<AtomicUsize>,
-    limit: usize,
-}
-
-/// A listed directory's handle: kept for its subdirectories, or only this worker's.
-pub enum Opened {
-    Kept(Arc<Kept>),
-    Own(OwnedFd),
-}
-
-impl Opened {
-    pub fn fd(&self) -> &OwnedFd {
-        match self {
-            Opened::Kept(kept) => &kept.fd,
-            Opened::Own(fd) => fd,
-        }
-    }
-}
-
-impl Keeper {
-    pub fn new(limit: usize) -> Keeper {
-        Keeper {
-            count: Arc::new(AtomicUsize::new(0)),
-            limit,
-        }
-    }
-
-    /// Keeps `fd` for the subdirectories of the directory `out` is listing, unless too many are
-    /// kept already (D-053).
-    pub fn keep(&self, fd: OwnedFd, out: &mut RecordBuilder) -> Opened {
-        if self.count.fetch_add(1, Ordering::Relaxed) < self.limit {
-            let kept = Arc::new(Kept {
-                fd,
-                count: Arc::clone(&self.count),
-            });
-            out.keep_for_children(Arc::clone(&kept) as DirHandle);
-            Opened::Kept(kept)
-        } else {
-            self.count.fetch_sub(1, Ordering::Relaxed);
-            Opened::Own(fd)
-        }
-    }
-}
-
 /// Opens a job's directory: relative to its parent's kept handle if there is one (one path
 /// component, D-053), otherwise by its full path.
 pub fn open_job(dir: &DirJob) -> io::Result<OwnedFd> {
-    let parent = dir
-        .parent
-        .as_ref()
-        .and_then(|handle| handle.as_ref().downcast_ref::<Kept>());
-    if let Some(parent) = parent
+    if let Some(parent) = keep::parent::<OwnedFd>(dir.parent.as_ref())
         && let Some(name) = dir.path.file_name()
     {
-        return openat(&parent.fd, name, DIR_FLAGS, Mode::empty()).map_err(Into::into);
+        return openat(&parent.handle, name, DIR_FLAGS, Mode::empty()).map_err(Into::into);
     }
     open_dir(&dir.path)
 }
@@ -146,7 +78,10 @@ pub fn open_dir(path: &Path) -> io::Result<OwnedFd> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::scan::backend::RecordBuilder;
+    use crate::scan::keep::{Keeper, Opened};
     use rustix::fs::AtFlags;
+    use std::sync::atomic::Ordering;
 
     #[test]
     fn long_paths_open_in_pieces() {

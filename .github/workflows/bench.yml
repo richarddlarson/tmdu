@@ -102,7 +102,8 @@ jobs:
           retention-days: 30
 
   # The Windows measurements of spec 09 (D-066): compressed files against the oracle, then every
-  # corpus with other thread counts and listing-buffer sizes, and peak memory (spec 13 §3).
+  # corpus with other thread counts and listing-buffer sizes, next to main's build, and peak
+  # memory (spec 13 §3).
   windows:
     name: Windows measurements (${{ matrix.name }})
     if: ${{ inputs.windows_measurements }}
@@ -118,6 +119,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Install rustup if the runner lacks it
         shell: bash
         run: bash .github/scripts/install-rustup.sh
@@ -126,12 +128,15 @@ jobs:
         run: rustup toolchain install && rustc --version --verbose
       - name: Install hyperfine
         run: cargo install --locked hyperfine@2.0.0
-      - name: Build tmdu, and the variants with other listing-buffer sizes
+      - name: Build tmdu, main's tmdu, and the variants with other listing-buffer sizes
         shell: bash
         env:
           TARGET: ${{ matrix.target }}
         run: |
           cargo build --release --locked --target "$TARGET" -p tmdu
+          git worktree add --detach "$RUNNER_TEMP/main" origin/main
+          cargo build --release --locked --target "$TARGET" \
+            --manifest-path "$RUNNER_TEMP/main/Cargo.toml" --target-dir "$RUNNER_TEMP/main-target"
           for kib in 64 128 512 1024; do
             TMDU_LISTING_KIB=$kib cargo build --release --locked --target "$TARGET" -p tmdu \
               --target-dir "$RUNNER_TEMP/kib-$kib"
@@ -146,7 +151,7 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
         run: |
-          variants=()
+          variants=(--variant "main=$RUNNER_TEMP/main-target/$TARGET/release/tmdu.exe")
           for kib in 64 128 512 1024; do
             variants+=(--variant "buffer $kib KiB=$RUNNER_TEMP/kib-$kib/$TARGET/release/tmdu.exe")
           done
@@ -159,8 +164,8 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
         run: |
-          cargo xtask bench --target "$TARGET" --corpus-dir "$RUNNER_TEMP/corpus" \
-            --jobs 2 deep-5k
+          cargo xtask bench --target "$TARGET" --corpus-dir "$RUNNER_TEMP/corpus" --jobs 2 \
+            --variant "main=$RUNNER_TEMP/main-target/$TARGET/release/tmdu.exe" deep-5k
       - name: Keep the results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -24,8 +24,10 @@ kept only if benchmarks show a gain (D-024).
   every platform; its offsets are checked against `windows-sys` at compile time.
 - Extended-length paths avoid the 260-character `MAX_PATH` limit and the cost of Win32 path
   normalization. Paths are shown without the `\\?\` prefix.
-- **Later [measure]:** opening subdirectories relative to the parent's handle (`NtCreateFile` with
-  a root directory) instead of by full path, the Windows equivalent of `openat`.
+- **Subdirectories open relative to the parent's handle** (`NtCreateFile` with a root directory,
+  the Windows equivalent of `openat`; at most 256 handles kept, D-067) instead of by full path;
+  **[measure]** kept only if it helps. The starting folder, and directories whose parent kept no
+  handle, are opened by full path.
 
 ## 2. Reparse points: which are links
 - An entry with `FILE_ATTRIBUTE_REPARSE_POINT` is treated as a **link** (kind `symlink`, never

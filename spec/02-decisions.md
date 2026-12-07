@@ -88,6 +88,7 @@ Template:
 - [D-064](#d-064--the-release-pipeline) The release pipeline
 - [D-065](#d-065--0x-releases-are-betas-not-pre-releases) `0.x` releases are betas, not pre-releases
 - [D-066](#d-066--how-windows-is-measured) How Windows is measured
+- [D-067](#d-067--windows-open-subdirectories-relative-to-the-parents-handle) Windows: open subdirectories relative to the parent's handle
 <!-- index:end -->
 
 ---
@@ -1205,3 +1206,29 @@ Template:
   settings as builds side by side, on the same runner in the same job, keeps the comparison fair
   on noisy shared runners, and keeps measurement switches out of the shipped program.
   Relative opens, the remaining item, are new scanner code and come after these numbers.
+
+## D-067 — Windows: open subdirectories relative to the parent's handle
+- Date: 2026-12-07
+- Status: Proposed (kept only if the measurements show a gain, D-024)
+- Decision: (R-008; spec 09 §1's "later [measure]"; the owner asked to start it while the
+  measurements run) The Windows backend does what D-053 does on Linux and macOS:
+  - After listing a directory it keeps the directory's handle for its subdirectories, and opens
+    each with **`NtCreateFile`** relative to it (`OBJECT_ATTRIBUTES.RootDirectory`, one name),
+    with the same access, sharing, and options as the full-path open: list and read
+    attributes, share everything, `FILE_DIRECTORY_FILE`, synchronous, backup intent, and
+    `FILE_OPEN_REPARSE_POINT`; names are matched case-insensitively, as `CreateFileW` does. A
+    failure's status is turned into a Win32 error code (`RtlNtStatusToDosError`), so errors are
+    classified as before.
+  - At most 256 handles are kept at once, as on Linux; past that, and for the starting folder,
+    directories are opened by full path as before.
+  - The bookkeeping (which handles are kept, the limit, release on drop) moves from
+    `scan/unix.rs` to a new safe module, `scan/keep.rs`, generic over the handle type and shared
+    by all three platforms, with its own test; Linux and macOS behave as before.
+  - `windows-sys` gains the features `Wdk_Foundation`, `Wdk_Storage_FileSystem`, and
+    `Win32_System_IO`, for `NtCreateFile` (no new crate).
+- Why: A full path is parsed and walked component by component on every open, so a chain N
+  folders deep costs O(N²), the cost that made Linux 12× slower than `du` on `deep-5k` (D-053).
+  `NtCreateFile` is the documented way to open relative to a handle on Windows; `CreateFileW` has
+  none. It also opens names exactly as listed: a folder named with a trailing dot or space,
+  which Win32 path rules would change, now opens instead of failing or opening another folder.
+  The measurement run times it next to `main`'s build on every corpus (D-066).
