@@ -75,8 +75,12 @@ root is also compared with `du -sk` (both count hard links once).
 - Snapshot changes are reviewed like code (`cargo insta review`), never accepted blindly.
 
 ## 6. Fuzzing (not in the per-PR CI)
-`cargo fuzz` targets for the sanitizer, the platform buffer parsers, and the layout, run by the
-weekly `bench` workflow for a few minutes each and locally before releases.
+`cargo fuzz` targets in `fuzz/` (D-063): `text` (the name sanitizer, truncation, and wrapping),
+`layout`, `macos_listing` and `windows_listing` (the platform buffer parsers), and `mountinfo`.
+The `fuzz` workflow runs them through ClusterFuzzLite with AddressSanitizer: five minutes on pull
+requests that touch the code, an hour weekly. Before a release, each also runs locally for a few
+minutes: `cd fuzz && cargo +nightly-2026-12-05 fuzz run <target> -- -max_total_time=300`. A new
+parser of outside bytes gets a target in the same change.
 
 ## 7. Smoke and end-to-end tests
 - CI builds the release binary on every runner and runs it: `--version`, `--help`, `--credits`,

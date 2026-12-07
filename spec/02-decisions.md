@@ -83,6 +83,10 @@ Template:
 - [D-059](#d-059--records-reused-through-a-pool) Records reused through a pool
 - [D-060](#d-060--privacy-blocked-folders-and-explanation-overlays) Privacy-blocked folders and explanation overlays
 - [D-061](#d-061--p-3-relaxed-to-88-bytes-per-entry-on-apple-silicon-for-now) P-3 relaxed to 88 bytes per entry on Apple Silicon, for now
+- [D-062](#d-062--rustup-installed-in-ci-from-a-pinned-checked-download) rustup installed in CI from a pinned, checked download
+- [D-063](#d-063--fuzzing-with-clusterfuzzlite) Fuzzing with ClusterFuzzLite
+- [D-064](#d-064--the-release-pipeline) The release pipeline
+- [D-065](#d-065--0x-releases-are-betas-not-pre-releases) `0.x` releases are betas, not pre-releases
 <!-- index:end -->
 
 ---
@@ -113,7 +117,7 @@ Template:
 
 ## D-003 — Target platforms and minimum versions
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision: Six builds: Linux x86_64 and ARM64; macOS Apple Silicon and Intel (one universal
   binary); Windows x64 and ARM64. Minimum versions:
   - **Linux:** kernel 3.2 or later (Rust's own minimum), any distribution, any C library (the binary
@@ -126,7 +130,7 @@ Template:
 
 ## D-004 — Rust, with a pinned toolchain
 - Date: 2026-12-04
-- Status: Accepted (language); Proposed (version and edition)
+- Status: Accepted (language; version and edition by the owner, 2026-12-06)
 - Decision: tmdu is written in Rust, **edition 2024**, built with a stable toolchain pinned exactly
   in `rust-toolchain.toml` (**1.100.1** at kick-off, with `rustfmt` and `clippy`). The pin moves
   forward deliberately, in its own commit, after the gate (spec 04) passes on every platform.
@@ -156,7 +160,7 @@ Template:
 
 ## D-007 — One self-contained executable per platform
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision: Each build is one executable, `tmdu` (`tmdu.exe` on Windows), with nothing else needed at
   run time. Linux builds target musl and are fully static; Windows builds link the C runtime
   statically (`+crt-static`), so no Visual C++ redistributable is needed; macOS ships one universal
@@ -166,7 +170,7 @@ Template:
 
 ## D-008 — Interactive by default on a terminal; print mode otherwise
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision: `tmdu [PATH]` opens the interactive explorer when both standard input and standard output
   are terminals. `tmdu -p [PATH]` prints one picture and exits, and print mode is automatic when
   output is redirected or piped. `--json` writes JSON instead (spec 11).
@@ -175,7 +179,7 @@ Template:
 
 ## D-009 — Disk usage by default, binary units
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision: Sizes are **disk usage** (space allocated on disk, which accounts for sparse files,
   compression, and cluster rounding where the OS reports them) by default; `--apparent` switches to
   apparent size (the file length). Sizes are shown in binary (IEC) units, `B`, `KiB`, `MiB`, `GiB`,
@@ -187,7 +191,7 @@ Template:
 
 ## D-010 — Strictly read-only and offline
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision: tmdu 1.x never creates, changes, deletes, renames, or opens a file for reading. It only
   lists directories and reads metadata. It never makes a network connection: no telemetry, no update
   check, no crash reporting. It has no configuration file in 1.0.
@@ -197,7 +201,7 @@ Template:
 
 ## D-011 — Scanner architecture: parallel workers, one tree owner
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision: A pool of worker threads lists directories in parallel, with per-thread work-stealing
   queues (`crossbeam-deque`). A worker that finds a subdirectory gives it an id from a shared atomic
   counter and queues it at once. Workers send one compact record per finished directory over a
@@ -210,7 +214,7 @@ Template:
 
 ## D-012 — Platform backends, with a portable oracle
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision: The scanner has one **portable backend** built only on Rust's `std::fs`, and one **fast
   backend per platform** (Linux, macOS, Windows) using the native APIs in spec 07–09. The fast
   backend is the default on its platform. The portable backend is the fallback (`--backend
@@ -222,7 +226,7 @@ Template:
 
 ## D-013 — Compact tree in arenas
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision: The tree is stored in flat arrays indexed by `u32`: one array of fixed-size nodes, one
   byte arena holding all names, and one array of children lists sorted by size. No per-node heap
   allocation. Names keep the platform's raw form (bytes on Linux and macOS, UTF-16-derived WTF-8 on
@@ -232,7 +236,7 @@ Template:
 
 ## D-014 — Links, mounts, and special filesystems
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision: tmdu never follows symbolic links, junctions, or other reparse points, and counts a link
   as the link itself. It does cross into other mounted filesystems by default, except:
   - **virtual filesystems** (for example procfs, sysfs, devtmpfs, cgroup, devfs), always skipped;
@@ -249,7 +253,7 @@ Template:
 
 ## D-015 — Hard links counted once; clones counted per file
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision: A file with more than one hard link is counted once per scan, at the first place the
   scan meets it, identified by (device, inode) on Linux and macOS and by (volume, file id) on
   Windows. Files that share blocks without being the same file (APFS clones, btrfs and XFS reflinks,
@@ -294,7 +298,7 @@ Template:
 
 ## D-019 — Color depth detection and fallbacks
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision: tmdu detects 24-bit color support and falls back to the 256-color palette, then to no
   color. With no color, the box style is used. `NO_COLOR` is honored. `--color auto|always|never` and
   `--color-depth auto|truecolor|256` override detection. Rules in spec 12 §2.
@@ -303,7 +307,7 @@ Template:
 
 ## D-020 — Own renderer on crossterm, no TUI framework
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision: tmdu draws into its own grid of cells (character, foreground, background, bold) and
   writes only the rows that changed, inside synchronized-update markers. `crossterm` provides raw
   mode, the alternate screen, input events (keys, mouse, resize), and Windows console support. No
@@ -314,7 +318,7 @@ Template:
 
 ## D-021 — Progressive scanning in the explorer
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision: The explorer opens before the scan finishes and redraws as results arrive (at most 20
   times a second). The header shows progress (entries, bytes, elapsed time, rate). Folders still
   being scanned are marked, and their totals grow live. The user can navigate while the scan runs.
@@ -324,7 +328,7 @@ Template:
 
 ## D-022 — Initial dependency set
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision: The dependencies allowed at the start are listed in spec 05 §6, each with its purpose
   and license. Adding any other dependency is a decision recorded here, with the license checked
   (spec 15).
@@ -332,7 +336,7 @@ Template:
 
 ## D-023 — Release build profile
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision: Release builds use `opt-level = 3`, `lto = "fat"`, `codegen-units = 1`,
   `panic = "abort"` (with a panic hook that restores the terminal first), `strip = "symbols"`, and
   no CPU-specific tuning (`target-cpu` stays the default). Build-machine paths are removed from the
@@ -344,7 +348,7 @@ Template:
 
 ## D-024 — Performance targets measured, not assumed
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision: Performance claims are backed by the benchmark method in spec 13: deterministic
   synthetic corpora, warm-cache and cold-cache runs, a "floor" benchmark (a bare parallel walk with
   the same backend) to measure tmdu's overhead, and comparison with `du` and well-known tools. Every
@@ -354,7 +358,7 @@ Template:
 
 ## D-025 — Test strategy
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision: Unit tests, snapshot tests of rendered output (`insta`), property tests of the layout
   (`proptest`), scanner integration tests on real temporary folders on all six CI runners, and
   oracle-equivalence tests (D-012). Spec 18.
@@ -363,7 +367,7 @@ Template:
 
 ## D-026 — Continuous integration on all six targets
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision: Every pull request runs: format check, Clippy with warnings as errors, `cargo-deny`, and
   the test suite on native GitHub runners for Linux x86_64 and ARM64, macOS Apple Silicon and Intel,
   and Windows x64 and ARM64. Workflows are in spec 16 §5.
@@ -372,7 +376,7 @@ Template:
 
 ## D-027 — Release artifacts and install routes
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision: Each release attaches archives for all six builds, `.deb` and `.rpm` packages for Linux,
   install scripts for macOS/Linux (`install.sh`) and Windows (`install.ps1`) that verify checksums and
   need no administrator rights, shell completions, a man page, checksums, build-provenance
@@ -383,7 +387,7 @@ Template:
 
 ## D-028 — Supply-chain and repository protection
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision: `Cargo.lock` is committed and every build uses `--locked`. `cargo-deny` checks licenses,
   security advisories (RustSec), banned crates, and that every crate comes from crates.io. Actions are
   pinned to full commit SHAs. Dependabot updates Cargo and Actions weekly. CodeQL, secret scanning
@@ -394,8 +398,9 @@ Template:
 
 ## D-029 — Versioning and releases
 - Date: 2026-12-04
-- Status: Proposed
-- Decision: Semantic Versioning. `0.x` releases are marked as pre-releases. A release starts when
+- Status: Accepted (by the owner, 2026-12-06)
+- Decision: Semantic Versioning. `0.x` releases are marked as pre-releases (replaced by D-065:
+  they are betas, not marked as pre-releases). A release starts when
   the owner pushes a tag `vX.Y.Z` that must equal the version in `Cargo.toml`. CI builds everything
   and creates a **draft** GitHub Release; the owner reviews and publishes it. `CHANGELOG.md` is
   updated in the release's pull request.
@@ -413,7 +418,7 @@ Template:
 
 ## D-031 — Developer tasks in `cargo xtask`
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision: Tasks beyond plain `cargo` commands (the full gate, generating benchmark corpora,
   running benchmarks, packaging, generating completions, the man page, and the third-party notices)
   are subcommands of an `xtask` binary in the workspace, written in Rust, so they run identically on
@@ -423,7 +428,7 @@ Template:
 
 ## D-032 — Text safety for file names
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision: Every file name is sanitized before it reaches the terminal: control characters, escape
   sequences, and Unicode bidirectional controls are shown as `?`, and names that are not valid
   Unicode are shown with `?` in place of the invalid parts. Spec 10 §8.
@@ -432,7 +437,7 @@ Template:
 
 ## D-033 — Windows: backup privilege when elevated
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision: When tmdu runs elevated on Windows, it enables `SeBackupPrivilege` and opens directories
   with backup semantics, so it can list folders whose permissions would otherwise block an
   administrator. It never asks for elevation itself. Reading the NTFS master file table directly is
@@ -451,7 +456,7 @@ Template:
 
 ## D-035 — Workspace layout, lints, and package metadata
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision: The repository is a Cargo workspace: the root package `tmdu` plus the member `xtask`
   (`publish = false`), run through the alias `cargo xtask` in `.cargo/config.toml`. Shared
   settings (edition 2024, `rust-version = "1.100"`, MIT, repository URL) and lints live in
@@ -480,7 +485,7 @@ Template:
 
 ## D-037 — Build paths removed with `--remap-path-prefix`
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision: Release builds (the release workflow and `cargo xtask dist`) set
   `RUSTFLAGS="--remap-path-prefix=<cargo registry src>=/cargo --remap-path-prefix=<checkout>=/tmdu"`.
   Cargo's `trim-paths` profile option, the cleaner way, is not stable in Cargo 1.100.1; it replaces
@@ -505,7 +510,7 @@ Template:
 
 ## D-039 — Merge settings applied when the repository was created
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision: The repository settings "merge commits only" (squash and rebase merging turned off) and
   "delete merged branches" from spec 04 §Repository protection were applied in R-001, when the
   repository was created, instead of waiting for R-003. The rulesets still wait for R-003.
@@ -514,13 +519,18 @@ Template:
 
 ## D-040 — CI installs its toolchain with rustup only
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision: CI jobs install the pinned toolchain with `rustup toolchain install` (reading
   `rust-toolchain.toml`), installing `rustup` first on a runner image that lacks it, and build
   `cargo-deny` with `cargo install --locked`. No third-party Actions for toolchains or caching:
-  the only Actions are `actions/checkout`, and in the Scorecard workflow `ossf/scorecard-action`,
-  `actions/upload-artifact`, and `github/codeql-action/upload-sarif`. Every checkout sets
-  `persist-credentials: false`. A cache can be added later as its own decision if CI time
+  the only Actions are `actions/checkout`; `ossf/scorecard-action` and
+  `github/codeql-action/upload-sarif` in the Scorecard workflow; `github/codeql-action/init` and
+  `analyze` in the CodeQL workflow (D-041); and `actions/upload-artifact` for the Scorecard and
+  benchmark results. Each is pinned to a full commit hash and listed in spec 16 §7. (Since then:
+  ClusterFuzzLite's Actions, the one exception, D-063; GitHub's own `actions/download-artifact`
+  and `actions/attest-build-provenance` for releases, D-064; `rustup` itself comes from a checked
+  download, D-062.) Every checkout
+  sets `persist-credentials: false`. A cache can be added later as its own decision if CI time
   becomes a problem.
 - Why: Each Action is code that runs with the repository's token; fewer of them means less to pin,
   update, and trust (D-028). `rust-toolchain.toml` already says exactly what to install, so a
@@ -1062,3 +1072,102 @@ Template:
   Linux, with the same code), 0.5% over. 88 leaves about 10% of room over that figure, so a gate
   meant to catch real regressions doesn't fail on noise while the cause is unknown. That run used
   the portable backend; the macOS backend (D-057) is measured by the next full run.
+
+## D-062 — rustup installed in CI from a pinned, checked download
+- Date: 2026-12-06
+- Status: Accepted (by the owner, 2026-12-06)
+- Decision: A runner that lacks `rustup` gets it from `.github/scripts/install-rustup.sh`, used by
+  every workflow that builds: it downloads `rustup-init` **1.29.3** for the runner's platform from
+  `static.rust-lang.org/rustup/archive/`, checks it against a SHA-256 written in the script, and
+  only then runs it. This replaces `curl https://sh.rustup.rs | sh` on Linux and macOS and an
+  unchecked download on Windows. Moving to a newer rustup means changing the version and the six
+  hashes together (the script says how); Dependabot can't do it.
+- Why: OpenSSF Scorecard's Pinned-Dependencies check counted the two piped installs as unpinned
+  (it scored 5 of 10 on 2026-12-06), and rightly: whatever the server sent would have run. One
+  hash for the Linux x86_64 file was checked by downloading it.
+
+## D-063 — Fuzzing with ClusterFuzzLite
+- Date: 2026-12-06
+- Status: Accepted (by the owner, 2026-12-06: "make a single exception to D-040 to allow for
+  adding clusterfuzzlite since they don't accept rust's own fuzzer tool's output"). The details
+  below are the assistant's.
+- Decision:
+  - **Targets:** the crate `fuzz/` (outside the workspace, never shipped, `cargo fuzz` with
+    `libfuzzer-sys`, licensed `(MIT OR Apache-2.0) AND NCSA`, all permissive) has five targets: `text` (decoding, sanitizing, truncating, and wrapping
+    names: nothing unsafe gets through, nothing is wider than asked), `layout` (squarified
+    rectangles stay inside their area and fill it), `macos_listing` (`scan/attrbuf.rs`),
+    `windows_listing` (`scan/dirinfo.rs` in both layouts, and names through WTF-8 and back), and
+    `mountinfo` (`scan/mounts.rs`). Each ran for a minute here with no findings.
+  - **In CI:** `fuzz.yml` runs every target through **ClusterFuzzLite** with AddressSanitizer: five
+    minutes on pull requests that touch the code, an hour weekly (its corpus kept between weekly
+    runs as an Actions artifact), and on demand. Never a required check. Its Actions,
+    `google/clusterfuzzlite/actions/build_fuzzers` and `run_fuzzers`, are pinned by commit and are
+    the **only exception to D-040**'s list of Actions; they receive the read-only token.
+  - **The build image** (`.clusterfuzzlite/Dockerfile`) is `base-builder-rust`, pinned by digest.
+    Its Rust is older than tmdu's minimum, so it installs **nightly-2026-12-05**, which is also
+    the nightly for running the fuzzers locally (`cargo +nightly-2026-12-05 fuzz run <target>`).
+  - Dependabot updates the fuzz crate's dependencies and the image digest weekly.
+  - This replaces the plan in spec 18 §6 to fuzz in the weekly benchmark workflow.
+- Why: Scorecard's Fuzzing check recognizes OSS-Fuzz and ClusterFuzzLite but not `cargo fuzz` on
+  its own (its documentation, read 2026-12-06), and the parsers of untrusted bytes are exactly
+  what fuzzing is for (spec 17). The owner preferred one exception to D-040 to leaving the check
+  at 0. OSS-Fuzz itself would need Google to accept the project.
+
+## D-064 — The release pipeline
+- Date: 2026-12-06
+- Status: Proposed
+- Decision: (R-011) How spec 16's plan is built:
+  - **`cargo xtask dist --target <triple>`** makes one platform's files: it writes the notices
+    with cargo-about, builds the release binary with them embedded and the build paths remapped
+    (D-037), generates the man page (`clap_mangen`) and completions for bash, zsh, fish,
+    PowerShell, and elvish (`clap_complete`) from the command line's own definition, and packs
+    `tmdu-<version>-<platform>.tar.gz` (`.zip` on Windows, with Windows' own `tar.exe`). The
+    archive holds one folder of the same name, so unpacking it never scatters files. On Linux it
+    also builds the `.deb` (cargo-deb) and `.rpm` (cargo-generate-rpm) from the musl binary, with
+    the man page, completions, README, and notices; the `.deb` maintainer is
+    `Rich <49679068+richarddlarson@users.noreply.github.com>` (the address of D-005; the owner
+    chose to keep it, 2026-12-06). For
+    `universal-apple-darwin` it builds both Mac targets, joins them with `lipo`, ad-hoc signs, and
+    checks the result.
+  - **`release.yml`**, on a `v*` tag: five build jobs (Linux and Windows on both architectures,
+    the Mac universal binary on `macos-15`); a job writing `THIRD_PARTY_LICENSES.md` and the
+    SBOM; six smoke-test jobs, one per runner kind (the Mac archive on both Mac runners), which
+    install with the real install script (both PowerShells on Windows) and run the installed
+    program, plus the explorer smoke test on Linux and macOS, and on Linux install the `.deb` and
+    inspect the `.rpm`; then the release job (the only one with write access) checks the tag
+    against `Cargo.toml`, writes `SHA256SUMS`, creates the build-provenance attestation, and
+    creates the draft release. On pull requests that touch the release files (the workflow, the
+    release header, the install scripts, `xtask/src/dist.rs`, the notices configuration, and
+    `build.rs`), and when started by hand, it is a **dry run**: everything but the release. (A
+    workflow can be started by hand only once it is on `main`, so pull requests are also how a
+    change to it is tested before merging.)
+  - **Signatures for Scorecard:** the attestation's Sigstore bundle is attached to the release as
+    `tmdu-<version>.sigstore.json` (GitHub keeps attestations apart from the release files, where
+    Scorecard's Signed-Releases check doesn't look).
+  - **The install scripts** can install from a folder instead of GitHub when
+    `TMDU_INSTALL_FROM` is set (with an explicit version); the smoke tests use it to test the
+    scripts before a release exists.
+  - Two GitHub-owned Actions are added, `actions/download-artifact` (v8.0.2) and
+    `actions/attest-build-provenance` (v4.2.2), pinned by commit; `clap_complete` and
+    `clap_mangen` (already approved, spec 05 §6) are dependencies of `xtask` only and are not in
+    the binary or its notices.
+- Why: Each artifact is tested where users will run it, through the same install script they will
+  use, before anything is published. Packaging in `xtask` follows D-031 and runs the same way on
+  a laptop. Measured locally (Linux x86_64): the archive, `.deb`, and `.rpm` build; the binary is
+  static, has no build-machine paths, and prints its notices; `install.sh` (under `dash`)
+  installs and stops on a checksum mismatch.
+
+## D-065 — `0.x` releases are betas, not pre-releases
+- Date: 2026-12-06
+- Status: Accepted (by the owner, 2026-12-06: "let's not mark 0.x.0 as pre-release, we can call
+  them "beta" releases and just not put the pre-release marking on them"). The wording below is
+  the assistant's.
+- Decision: `0.x` releases are **not** marked as pre-releases on GitHub. They are called betas:
+  the release title is `tmdu X.Y.Z (beta)`, and the notes start with "**This is a beta
+  release.** tmdu works and is tested on every platform, but it is new: please report anything
+  that looks wrong." (linking to the issue forms). `CHANGELOG.md` says `0.x` releases are betas.
+  This replaces D-029's "`0.x` releases are marked as pre-releases".
+- Why: GitHub's `/releases/latest` address skips pre-releases, and the install commands
+  (`…/releases/latest/download/install.sh`), the install scripts' "latest version", and
+  SECURITY.md's supported-version link all rely on it; with only pre-releases, all of them would
+  fail. The word "beta" still tells users what to expect.

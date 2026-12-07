@@ -9,7 +9,7 @@ Status values: **Idea** (captured, not designed) · **Planned** (designed, sched
 **In progress** · **Done**.
 
 ## Where we left off (updated at the end of each working session)
-**2026-12-06 (session 4; branch `session/2026-12-06-macos`, PR #9):** PR #8 (the Windows
+**2026-12-06 (session 4; branch `session/2026-12-06-macos`, PR #9, then `session/2026-12-06-decisions`):** PR #8 (the Windows
 backend, D-056) was pushed, fixed (the `--version` text), and merged as the owner asked: all 17
 checks passed, the Windows backend's tests passed on its first run, and CI, CodeQL, and Scorecard
 passed on `main` at `5e88c2e`. On Windows `realistic-100k` takes 0.167 s (x64) and 0.133 s (ARM64),
@@ -37,8 +37,30 @@ measurements. Done:
 - The owner accepted D-057 to D-059, relaxed P-3 to 88 bytes per entry on Apple Silicon for now
   (D-061; `bench.yml` takes each runner's limit from its matrix entry), and asked for PR #9 to be
   merged once green.
+- **PR #9 merged** as `c86b60a`; CI, CodeQL, and Scorecard passed on `main`. The owner then
+  accepted D-037, D-039, and D-040 (D-040's list of Actions now includes the CodeQL and benchmark
+  ones added since), then as a batch the 25 still Proposed from the kick-off session (D-003 to
+  D-035) and D-004's toolchain version and edition. No decision is Proposed now.
+- **OpenSSF Scorecard** (6.4 on 2026-12-06): the owner asked for what can be done now. The
+  rustup install in CI is pinned and checked by hash (D-062, Pinned-Dependencies); the parsers
+  are fuzzed with ClusterFuzzLite, the owner's one exception to D-040 (D-063, Fuzzing);
+  `CONTRIBUTING.md` states the test policy. The Best Practices badge needs the owner to register
+  the project at bestpractices.dev (answers drafted for them). What the score still lacks needs
+  time (Maintained, after 2027-03-04), releases (Signed-Releases, Packaging), or other people
+  (Code-Review, Contributors, Branch-Protection).
+- **R-011 started** (D-064): `cargo xtask dist`, the install scripts, and `release.yml`, which
+  runs as a dry run on pull requests that touch the release files and when started by hand.
+- The owner accepted D-062, kept the `.deb` maintainer line of D-064, and decided that `0.x`
+  releases are betas, not marked as pre-releases (D-065).
 
-**Next:** the next full `bench.yml` run measures the macOS backend on `realistic-1m` (P-1 to P-3).
+- The owner had the branch pushed as **PR #10**: every check passed, including the first release
+  dry run and the first ClusterFuzzLite run (each target fuzzed for about a minute, no findings).
+  Then the 0.1.0 commit: the changelog entry and the README's beta status and install section.
+
+**Next:** merge PR #10 when the owner asks; the owner tags `v0.1.0` on the merge commit (spec 16
+§8), reviews the draft release, and publishes it. Then the Best Practices registration (answers
+drafted) and R-012. The next full `bench.yml` run measures the
+macOS backend on `realistic-1m` (P-1 to P-3).
 Waiting on the owner: the explorer on Windows and macOS; R-025 when a Mac is at hand (it also
 checks why Apple Silicon uses more memory, D-061); the Windows measurements (on hold).
 
@@ -188,7 +210,12 @@ moves there (newest first) and is replaced by the new one.
 ## Phase 4: Release
 
 ### R-011 — Packaging, release workflow, and v0.1.0
-- **Status:** Planned
+- **Status:** In progress (2026-12-06; D-064, D-065). Written: `cargo xtask dist`, the install
+  scripts, and `release.yml`. Its first dry run (PR #10) passed: every artifact built, and each was
+  installed by its install script (both PowerShells on Windows) and run on its own runner kind;
+  the `.deb` installed on both Linux architectures. The 0.1.0 changelog entry and the README's
+  install section are written. Left: merging, and the owner's `v0.1.0` tag and review of the
+  draft release.
 - **Scope:** `release.yml`, archives, `.deb`/`.rpm`, universal macOS binary, install scripts,
   completions and man page, checksums, attestations, SBOM, notices, release header; README install
   section; first draft release `v0.1.0` for the owner to publish (spec 16).

@@ -8,6 +8,10 @@ license.workspace = true
 publish = false
 
 [dependencies]
+# Shell completions and the man page for releases (spec 05 §6, spec 16 §1).
+clap = "4"
+clap_complete = "4"
+clap_mangen = "0.3"
 # The corpus generator and the floor walk live in the tmdu library (spec 13 §3).
 tmdu = { path = ".." }
 

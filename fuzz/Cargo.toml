@@ -1,0 +1,56 @@
+# Fuzz targets (spec 18 §6, D-063), run by ClusterFuzzLite in CI and with `cargo fuzz` locally.
+# A crate of its own, outside the workspace: it needs a nightly toolchain and is never shipped.
+[package]
+name = "tmdu-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+tmdu = { path = ".." }
+
+[workspace]
+members = ["."]
+
+[profile.release]
+debug = 1
+
+[[bin]]
+name = "text"
+path = "fuzz_targets/text.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "layout"
+path = "fuzz_targets/layout.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "macos_listing"
+path = "fuzz_targets/macos_listing.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "windows_listing"
+path = "fuzz_targets/windows_listing.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "mountinfo"
+path = "fuzz_targets/mountinfo.rs"
+test = false
+doc = false
+bench = false
