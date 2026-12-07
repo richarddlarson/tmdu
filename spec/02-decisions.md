@@ -1115,7 +1115,7 @@ Template:
 
 ## D-064 — The release pipeline
 - Date: 2026-12-06
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision: (R-011) How spec 16's plan is built:
   - **`cargo xtask dist --target <triple>`** makes one platform's files: it writes the notices
     with cargo-about, builds the release binary with them embedded and the build paths remapped
