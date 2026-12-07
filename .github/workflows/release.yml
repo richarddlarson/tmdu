@@ -1,12 +1,21 @@
 # Releases (spec 16 §5, §8; D-064). A `v*` tag builds every artifact on its own platform,
 # smoke-tests each one where it will run, and creates a **draft** release for the owner to review
-# and publish. Run by hand (workflow_dispatch), it is a dry run: everything but the release.
-# Every action is pinned to a full commit SHA.
+# and publish. On pull requests that touch the release machinery, and when run by hand, it is a dry
+# run: everything but the release. Every action is pinned to a full commit SHA.
 name: Release
 
 on:
   push:
     tags: ["v*"]
+  pull_request:
+    paths:
+      - ".github/workflows/release.yml"
+      - ".github/release-header.md"
+      - "install/**"
+      - "xtask/src/dist.rs"
+      - "about.toml"
+      - "about.hbs"
+      - "build.rs"
   workflow_dispatch:
 
 permissions:
@@ -211,7 +220,16 @@ jobs:
           # The attestation bundle is attached too, so that anyone (and OpenSSF Scorecard) can find
           # the signature next to the files (D-064).
           cp "$BUNDLE" "dist/tmdu-$VERSION.sigstore.json"
-          prerelease=()
-          case "$VERSION" in 0.*) prerelease=(--prerelease) ;; esac
-          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --draft "${prerelease[@]}" \
-            --verify-tag --title "tmdu $VERSION" --notes-file .github/release-header.md --generate-notes
+          # 0.x releases are betas: said in the title and the notes, but not marked as
+          # pre-releases, so that /releases/latest (the install scripts' address) finds them (D-065).
+          title="tmdu $VERSION"
+          : > notes.md
+          case "$VERSION" in
+            0.*)
+              title="tmdu $VERSION (beta)"
+              printf '%s\n\n' "**This is a beta release.** tmdu works and is tested on every platform, but it is new: please [report anything that looks wrong](https://github.com/$GITHUB_REPOSITORY/issues/new/choose)." > notes.md
+              ;;
+          esac
+          cat .github/release-header.md >> notes.md
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --draft \
+            --verify-tag --title "$title" --notes-file notes.md --generate-notes

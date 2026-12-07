@@ -86,6 +86,7 @@ Template:
 - [D-062](#d-062--rustup-installed-in-ci-from-a-pinned-checked-download) rustup installed in CI from a pinned, checked download
 - [D-063](#d-063--fuzzing-with-clusterfuzzlite) Fuzzing with ClusterFuzzLite
 - [D-064](#d-064--the-release-pipeline) The release pipeline
+- [D-065](#d-065--0x-releases-are-betas-not-pre-releases) `0.x` releases are betas, not pre-releases
 <!-- index:end -->
 
 ---
@@ -398,7 +399,8 @@ Template:
 ## D-029 — Versioning and releases
 - Date: 2026-12-04
 - Status: Accepted (by the owner, 2026-12-06)
-- Decision: Semantic Versioning. `0.x` releases are marked as pre-releases. A release starts when
+- Decision: Semantic Versioning. `0.x` releases are marked as pre-releases (replaced by D-065:
+  they are betas, not marked as pre-releases). A release starts when
   the owner pushes a tag `vX.Y.Z` that must equal the version in `Cargo.toml`. CI builds everything
   and creates a **draft** GitHub Release; the owner reviews and publishes it. `CHANGELOG.md` is
   updated in the release's pull request.
@@ -1073,7 +1075,7 @@ Template:
 
 ## D-062 — rustup installed in CI from a pinned, checked download
 - Date: 2026-12-06
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision: A runner that lacks `rustup` gets it from `.github/scripts/install-rustup.sh`, used by
   every workflow that builds: it downloads `rustup-init` **1.29.3** for the runner's platform from
   `static.rust-lang.org/rustup/archive/`, checks it against a SHA-256 written in the script, and
@@ -1123,7 +1125,8 @@ Template:
     archive holds one folder of the same name, so unpacking it never scatters files. On Linux it
     also builds the `.deb` (cargo-deb) and `.rpm` (cargo-generate-rpm) from the musl binary, with
     the man page, completions, README, and notices; the `.deb` maintainer is
-    `Rich <49679068+richarddlarson@users.noreply.github.com>` (the address of D-005). For
+    `Rich <49679068+richarddlarson@users.noreply.github.com>` (the address of D-005; the owner
+    chose to keep it, 2026-12-06). For
     `universal-apple-darwin` it builds both Mac targets, joins them with `lipo`, ad-hoc signs, and
     checks the result.
   - **`release.yml`**, on a `v*` tag: five build jobs (Linux and Windows on both architectures,
@@ -1133,7 +1136,11 @@ Template:
     program, plus the explorer smoke test on Linux and macOS, and on Linux install the `.deb` and
     inspect the `.rpm`; then the release job (the only one with write access) checks the tag
     against `Cargo.toml`, writes `SHA256SUMS`, creates the build-provenance attestation, and
-    creates the draft release. Started by hand it is a **dry run**: everything but the release.
+    creates the draft release. On pull requests that touch the release files (the workflow, the
+    release header, the install scripts, `xtask/src/dist.rs`, the notices configuration, and
+    `build.rs`), and when started by hand, it is a **dry run**: everything but the release. (A
+    workflow can be started by hand only once it is on `main`, so pull requests are also how a
+    change to it is tested before merging.)
   - **Signatures for Scorecard:** the attestation's Sigstore bundle is attached to the release as
     `tmdu-<version>.sigstore.json` (GitHub keeps attestations apart from the release files, where
     Scorecard's Signed-Releases check doesn't look).
@@ -1149,3 +1156,18 @@ Template:
   a laptop. Measured locally (Linux x86_64): the archive, `.deb`, and `.rpm` build; the binary is
   static, has no build-machine paths, and prints its notices; `install.sh` (under `dash`)
   installs and stops on a checksum mismatch.
+
+## D-065 — `0.x` releases are betas, not pre-releases
+- Date: 2026-12-06
+- Status: Accepted (by the owner, 2026-12-06: "let's not mark 0.x.0 as pre-release, we can call
+  them "beta" releases and just not put the pre-release marking on them"). The wording below is
+  the assistant's.
+- Decision: `0.x` releases are **not** marked as pre-releases on GitHub. They are called betas:
+  the release title is `tmdu X.Y.Z (beta)`, and the notes start with "**This is a beta
+  release.** tmdu works and is tested on every platform, but it is new: please report anything
+  that looks wrong." (linking to the issue forms). `CHANGELOG.md` says `0.x` releases are betas.
+  This replaces D-029's "`0.x` releases are marked as pre-releases".
+- Why: GitHub's `/releases/latest` address skips pre-releases, and the install commands
+  (`…/releases/latest/download/install.sh`), the install scripts' "latest version", and
+  SECURITY.md's supported-version link all rely on it; with only pre-releases, all of them would
+  fail. The word "beta" still tells users what to expect.

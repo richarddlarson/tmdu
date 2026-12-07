@@ -48,8 +48,10 @@ measurements. Done:
   the project at bestpractices.dev (answers drafted for them). What the score still lacks needs
   time (Maintained, after 2027-03-04), releases (Signed-Releases, Packaging), or other people
   (Code-Review, Contributors, Branch-Protection).
-- **R-011 started** (D-064): `cargo xtask dist`, the install scripts, and `release.yml`, whose
-  manual run is a dry run.
+- **R-011 started** (D-064): `cargo xtask dist`, the install scripts, and `release.yml`, which
+  runs as a dry run on pull requests that touch the release files and when started by hand.
+- The owner accepted D-062, kept the `.deb` maintainer line of D-064, and decided that `0.x`
+  releases are betas, not marked as pre-releases (D-065).
 
 **Next:** push this branch and dry-run `release.yml` on GitHub; then the README's install section
 and the 0.1.0 version commit, and the owner's tag. The next full `bench.yml` run measures the
