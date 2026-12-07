@@ -44,8 +44,8 @@ measurements. Done:
 - **OpenSSF Scorecard** (6.4 on 2026-12-06): the owner asked for what can be done now. The
   rustup install in CI is pinned and checked by hash (D-062, Pinned-Dependencies); the parsers
   are fuzzed with ClusterFuzzLite, the owner's one exception to D-040 (D-063, Fuzzing);
-  `CONTRIBUTING.md` states the test policy. The Best Practices badge needs the owner to register
-  the project at bestpractices.dev (answers drafted for them). What the score still lacks needs
+  `CONTRIBUTING.md` states the test policy. The owner registered the project at bestpractices.dev
+  (project 17656) and it reached **passing** on 2026-12-07; its badge is in the README. What the score still lacks needs
   time (Maintained, after 2027-03-04), releases (Signed-Releases, Packaging), or other people
   (Code-Review, Contributors, Branch-Protection).
 - **R-011 started** (D-064): `cargo xtask dist`, the install scripts, and `release.yml`, which
@@ -59,9 +59,10 @@ measurements. Done:
 
 - The owner had PR #10 merged (`2b5beaa`) and the `v0.1.0` tag pushed; the release run passed
   and the owner published **tmdu 0.1.0 (beta)**. On branch `session/2026-12-06-after-0.1.0`: the
-  release header no longer names package managers that don't exist yet.
+  release header no longer names package managers that don't exist yet, and at the owner's
+  request the published 0.1.0 notes were corrected the same way. The branch is pushed; no PR yet.
 
-**Next:** the Best Practices registration (the owner signs in; answers drafted), then R-012
+**Next:** R-012
 (Homebrew, Scoop, winget, crates.io), which brings the package managers back into the release
 header and README. The next full `bench.yml` run measures the
 macOS backend on `realistic-1m` (P-1 to P-3).

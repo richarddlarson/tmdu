@@ -11,6 +11,7 @@ each.
 [![CI](https://github.com/richarddlarson/tmdu/actions/workflows/ci.yml/badge.svg)](https://github.com/richarddlarson/tmdu/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/richarddlarson/tmdu/badge)](https://scorecard.dev/viewer/?uri=github.com/richarddlarson/tmdu)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17656/badge)](https://www.bestpractices.dev/projects/17656)
 ![Status: beta](https://img.shields.io/badge/status-beta-yellow.svg)
 ![Platforms: Linux | macOS | Windows](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-informational.svg)
 
