@@ -92,6 +92,7 @@ Template:
 - [D-068](#d-068--what-the-first-windows-measurements-changed) What the first Windows measurements changed
 - [D-069](#d-069--p-3-relaxed-to-96-bytes-per-entry-on-windows-for-now) P-3 relaxed to 96 bytes per entry on Windows, for now
 - [D-070](#d-070--package-manager-channels-how-they-are-published) Package-manager channels: how they are published
+- [D-071](#d-071--the-apt-and-dnf-repository-is-self-hosted-with-a-key-that-doesnt-expire) The apt and dnf repository is self-hosted, with a key that doesn't expire
 <!-- index:end -->
 
 ---
@@ -1331,3 +1332,18 @@ Template:
   can write to every public repository of the owner's, without a manual approval on every
   release. `wingetcreate` is Microsoft's own tool and runs on the Windows runner; Komac (GPL-3.0,
   cross-platform) needs the same kind of token and adds nothing here.
+
+## D-071 — The apt and dnf repository is self-hosted, with a key that doesn't expire
+- Date: 2026-12-07
+- Status: Accepted (by the owner, 2026-12-07: "let's go with self-hosting and a non-expiring
+  key", decided ahead of R-029)
+- Decision: R-029's apt and dnf repository is hosted on **GitHub Pages**, not by a package-hosting
+  service, and signed with a GPG key that **doesn't expire**. Technical defaults, to be recorded
+  when R-029 starts: an RSA 4096 primary key made on the owner's machine and kept offline with a
+  backup; only a signing subkey, in the `publish` environment, used by `publish.yml`; the public
+  key and its fingerprint on the site, in the README, and in SECURITY.md.
+- Why: Self-hosting keeps the repository under the project's control with no other company in
+  the chain. A key that expires would break every user's `apt update` on its expiry date unless
+  they fetch the renewed key, since apt doesn't refresh keys itself; a key that doesn't expire
+  avoids that recurring chore. The cost is the key's custody: if the subkey leaks it is revoked
+  and replaced, and users fetch the key again; the offline primary key makes that possible.

@@ -73,15 +73,20 @@ More mockups: [box style](spec/img/mockup-boxes.png) ·
 
 | Platform | How |
 |----------|-----|
+| macOS, Linux (Homebrew) | `brew install richarddlarson/tap/tmdu` |
 | macOS, Linux | `curl --proto '=https' --tlsv1.2 -LsSf https://github.com/richarddlarson/tmdu/releases/latest/download/install.sh \| sh` |
+| Windows (Scoop) | `scoop bucket add tmdu https://github.com/richarddlarson/scoop-bucket`, then `scoop install tmdu` |
 | Windows | `powershell -ExecutionPolicy Bypass -c "irm https://github.com/richarddlarson/tmdu/releases/latest/download/install.ps1 \| iex"` |
+| Any system with Rust | `cargo install --locked tmdu` (builds it from source) |
 | Debian, Ubuntu, Mint | download the `.deb` from the [latest release](https://github.com/richarddlarson/tmdu/releases/latest), then `sudo apt install ./tmdu_<version>-1_amd64.deb` (`arm64` on ARM) |
 | Fedora, RHEL, openSUSE | download the `.rpm`, then `sudo dnf install ./tmdu-<version>-1.x86_64.rpm` (`aarch64` on ARM; `zypper install` on openSUSE) |
 | Anything else | download the archive for your system from the [latest release](https://github.com/richarddlarson/tmdu/releases/latest) and put `tmdu` in a folder on your `PATH` |
 
 The install scripts check the download's SHA-256 checksum and never need `sudo` or administrator
 rights: they install to `~/.local/bin` (on Windows, `%LOCALAPPDATA%\Programs\tmdu`, added to your
-`PATH`). Homebrew, winget, Scoop, and `cargo install` are coming after this first release.
+`PATH`). Homebrew and Scoop update tmdu with the rest of your packages (`brew upgrade`,
+`scoop update tmdu`); with the scripts, run the same command again. winget (`winget install
+richarddlarson.tmdu`) is coming once Microsoft has reviewed the package.
 
 Every release includes SHA-256 checksums, an SBOM, and GitHub build-provenance attestations
 (`gh attestation verify <file> --repo richarddlarson/tmdu`). See [SECURITY.md](SECURITY.md).
