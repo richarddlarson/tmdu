@@ -83,6 +83,8 @@ Template:
 - [D-059](#d-059--records-reused-through-a-pool) Records reused through a pool
 - [D-060](#d-060--privacy-blocked-folders-and-explanation-overlays) Privacy-blocked folders and explanation overlays
 - [D-061](#d-061--p-3-relaxed-to-88-bytes-per-entry-on-apple-silicon-for-now) P-3 relaxed to 88 bytes per entry on Apple Silicon, for now
+- [D-062](#d-062--rustup-installed-in-ci-from-a-pinned-checked-download) rustup installed in CI from a pinned, checked download
+- [D-063](#d-063--fuzzing-with-clusterfuzzlite) Fuzzing with ClusterFuzzLite
 <!-- index:end -->
 
 ---
@@ -521,7 +523,8 @@ Template:
   the only Actions are `actions/checkout`; `ossf/scorecard-action` and
   `github/codeql-action/upload-sarif` in the Scorecard workflow; `github/codeql-action/init` and
   `analyze` in the CodeQL workflow (D-041); and `actions/upload-artifact` for the Scorecard and
-  benchmark results. Each is pinned to a full commit hash and listed in spec 16 §7. Every checkout
+  benchmark results. Each is pinned to a full commit hash and listed in spec 16 §7. (One exception
+  since: ClusterFuzzLite's Actions, D-063. `rustup` itself comes from a checked download, D-062.) Every checkout
   sets `persist-credentials: false`. A cache can be added later as its own decision if CI time
   becomes a problem.
 - Why: Each Action is code that runs with the repository's token; fewer of them means less to pin,
@@ -1064,3 +1067,43 @@ Template:
   Linux, with the same code), 0.5% over. 88 leaves about 10% of room over that figure, so a gate
   meant to catch real regressions doesn't fail on noise while the cause is unknown. That run used
   the portable backend; the macOS backend (D-057) is measured by the next full run.
+
+## D-062 — rustup installed in CI from a pinned, checked download
+- Date: 2026-12-06
+- Status: Proposed
+- Decision: A runner that lacks `rustup` gets it from `.github/scripts/install-rustup.sh`, used by
+  every workflow that builds: it downloads `rustup-init` **1.29.3** for the runner's platform from
+  `static.rust-lang.org/rustup/archive/`, checks it against a SHA-256 written in the script, and
+  only then runs it. This replaces `curl https://sh.rustup.rs | sh` on Linux and macOS and an
+  unchecked download on Windows. Moving to a newer rustup means changing the version and the six
+  hashes together (the script says how); Dependabot can't do it.
+- Why: OpenSSF Scorecard's Pinned-Dependencies check counted the two piped installs as unpinned
+  (it scored 5 of 10 on 2026-12-06), and rightly: whatever the server sent would have run. One
+  hash for the Linux x86_64 file was checked by downloading it.
+
+## D-063 — Fuzzing with ClusterFuzzLite
+- Date: 2026-12-06
+- Status: Accepted (by the owner, 2026-12-06: "make a single exception to D-040 to allow for
+  adding clusterfuzzlite since they don't accept rust's own fuzzer tool's output"). The details
+  below are the assistant's.
+- Decision:
+  - **Targets:** the crate `fuzz/` (outside the workspace, never shipped, `cargo fuzz` with
+    `libfuzzer-sys`, licensed `(MIT OR Apache-2.0) AND NCSA`, all permissive) has five targets: `text` (decoding, sanitizing, truncating, and wrapping
+    names: nothing unsafe gets through, nothing is wider than asked), `layout` (squarified
+    rectangles stay inside their area and fill it), `macos_listing` (`scan/attrbuf.rs`),
+    `windows_listing` (`scan/dirinfo.rs` in both layouts, and names through WTF-8 and back), and
+    `mountinfo` (`scan/mounts.rs`). Each ran for a minute here with no findings.
+  - **In CI:** `fuzz.yml` runs every target through **ClusterFuzzLite** with AddressSanitizer: five
+    minutes on pull requests that touch the code, an hour weekly (its corpus kept between weekly
+    runs as an Actions artifact), and on demand. Never a required check. Its Actions,
+    `google/clusterfuzzlite/actions/build_fuzzers` and `run_fuzzers`, are pinned by commit and are
+    the **only exception to D-040**'s list of Actions; they receive the read-only token.
+  - **The build image** (`.clusterfuzzlite/Dockerfile`) is `base-builder-rust`, pinned by digest.
+    Its Rust is older than tmdu's minimum, so it installs **nightly-2026-12-05**, which is also
+    the nightly for running the fuzzers locally (`cargo +nightly-2026-12-05 fuzz run <target>`).
+  - Dependabot updates the fuzz crate's dependencies and the image digest weekly.
+  - This replaces the plan in spec 18 §6 to fuzz in the weekly benchmark workflow.
+- Why: Scorecard's Fuzzing check recognizes OSS-Fuzz and ClusterFuzzLite but not `cargo fuzz` on
+  its own (its documentation, read 2026-12-06), and the parsers of untrusted bytes are exactly
+  what fuzzing is for (spec 17). The owner preferred one exception to D-040 to leaving the check
+  at 0. OSS-Fuzz itself would need Google to accept the project.

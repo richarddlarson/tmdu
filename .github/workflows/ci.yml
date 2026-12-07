@@ -54,18 +54,7 @@ jobs:
           persist-credentials: false
       - name: Install rustup if the runner lacks it
         shell: bash
-        run: |
-          if command -v rustup >/dev/null; then exit 0; fi
-          if [ "$RUNNER_OS" = Windows ]; then
-            case "$RUNNER_ARCH" in ARM64) triple=aarch64-pc-windows-msvc ;; *) triple=x86_64-pc-windows-msvc ;; esac
-            curl --proto '=https' --tlsv1.2 -sSfLo rustup-init.exe "https://static.rust-lang.org/rustup/dist/$triple/rustup-init.exe"
-            ./rustup-init.exe -y --default-toolchain none --profile minimal
-            rm rustup-init.exe
-            echo "$USERPROFILE\.cargo\bin" >> "$GITHUB_PATH"
-          else
-            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain none --profile minimal
-            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-          fi
+        run: bash .github/scripts/install-rustup.sh
       - name: Install the pinned toolchain
         shell: bash
         run: rustup toolchain install && rustc --version --verbose

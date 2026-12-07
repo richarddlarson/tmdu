@@ -85,10 +85,12 @@ runs, `cargo` always with `--locked`.
 | `publish.yml` | release published | Update the Homebrew tap, the Scoop bucket, open the winget PR, publish to crates.io (R-012). |
 | `bench.yml` | weekly, manual; pull requests touching `src/scan/`, `src/render/`, or the benchmark code | Benchmarks on six runners (spec 13 §4, D-054): weekly, `realistic-1m` and `flat-200k` warm (gating P-3 and P-8) and `realistic-1m` cold on Linux and macOS; on pull requests, `realistic-100k` next to a build of `main`. Linux benchmarks the musl build. hyperfine is built with `cargo install --locked` at the version in §7. Results are kept as an artifact for 30 days. Never a required check. |
 | `scorecard.yml` | weekly, push to `main` | OpenSSF Scorecard, results to code scanning and the README badge. |
+| `fuzz.yml` | pull requests touching the code or fuzzing files, weekly, manual | ClusterFuzzLite builds the targets in `fuzz/` with AddressSanitizer in the image of `.clusterfuzzlite/` and runs them: five minutes in code-change mode on pull requests, an hour in batch mode weekly (D-063). Never a required check. |
 | `codeql.yml` | pull request, push to `main`, weekly, manual | CodeQL analysis of Rust, Actions, and Python, each with `build-mode: none`, results to code scanning (D-041). |
 
 **Toolchain in CI (D-040):** every job installs the toolchain pinned in `rust-toolchain.toml` with
-`rustup toolchain install`, after installing `rustup` itself on a runner image that lacks it. No
+`rustup toolchain install`, after installing `rustup` itself on a runner image that lacks it, from
+a pinned download checked by SHA-256 (`.github/scripts/install-rustup.sh`, D-062). No
 third-party toolchain or cache action is used; `cargo-deny` is built with `cargo install --locked`
 at the version in §7. The test job's smoke test runs `--version`, `--help`, and `--credits` until
 print mode exists (R-005), when the print-mode runs of the table above are added.
@@ -126,6 +128,11 @@ Recorded here when installed (R-002), and updated with each change. Install them
 | `ossf/scorecard-action` | v2.6.0 | Apache-2.0 | OpenSSF Scorecard |
 | `actions/upload-artifact` | v7.0.2 | MIT | Keeping the Scorecard and benchmark results |
 | `github/codeql-action` (`init`, `analyze`, `upload-sarif`) | v4.39.5 | MIT | CodeQL analysis (D-041); sending Scorecard results to code scanning |
+| `google/clusterfuzzlite/actions` (`build_fuzzers`, `run_fuzzers`) | v1 | Apache-2.0 | Fuzzing in CI (D-063; the one exception to D-040) |
+| `base-builder-rust` image | pinned digest | Apache-2.0 | ClusterFuzzLite's build image |
+| rustup (`rustup-init`) | 1.29.3 | MIT OR Apache-2.0 | Installing the toolchain on runners without it (D-062) |
+| Rust nightly | 2026-12-05 | MIT OR Apache-2.0 | Building the fuzz targets only |
+| cargo-fuzz | 0.13.2 | MIT OR Apache-2.0 | Building and running the fuzz targets locally |
 
 ## 8. Versioning and the release process (D-029)
 1. On the session branch, bump `version` in `Cargo.toml` (and `Cargo.lock`), update `CHANGELOG.md`

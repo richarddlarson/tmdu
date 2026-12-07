@@ -36,7 +36,7 @@ repository.workspace = true
 readme = "README.md"
 keywords = ["disk-usage", "treemap", "du", "tui", "cli"]
 categories = ["command-line-utilities", "filesystem"]
-exclude = ["/.github/", "/.claude/", "/spec/", "/xtask/", "/CLAUDE.md"]
+exclude = ["/.github/", "/.claude/", "/.clusterfuzzlite/", "/fuzz/", "/spec/", "/xtask/", "/CLAUDE.md"]
 
 # Dependencies: only those of spec 05 §6 (D-022); each addition is a decision.
 [dependencies]
