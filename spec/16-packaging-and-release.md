@@ -80,7 +80,9 @@ before sending it.
   zip, nested portable `tmdu.exe`, schema 1.28.0), sent with `wingetcreate submit`. Microsoft's
   reviewers merge it, usually within a few days; the first one takes longest.
 - **Checks on Windows:** for Scoop and winget, each runner (x64 and ARM64) downloads the zip for
-  its architecture, checks its SHA-256, unpacks it, and runs the `tmdu.exe` the manifest names.
+  its architecture, checks its SHA-256, unpacks it, and runs the `tmdu.exe` the manifest names. Where
+  winget is installed, `winget validate` must pass; the one warning accepted is the schema-link
+  warning a winget older than the manifests' schema gives.
 - **crates.io:** `cargo publish` through crates.io **trusted publishing** (GitHub OIDC, tied to
   `publish.yml` and the `publish` environment), so no long-lived token is stored. The first
   version (0.1.1) was published by the owner by hand, as crates.io requires. `Cargo.toml` has

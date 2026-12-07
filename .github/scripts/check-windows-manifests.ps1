@@ -48,8 +48,20 @@ if ($url -ne $entry.url -or $hash -ne $entry.hash.ToUpperInvariant()) { throw 'w
 Test-Download 'winget' $url $hash $path
 
 if (Get-Command winget -ErrorAction SilentlyContinue) {
-    winget validate --manifest $dir
-    if ($LASTEXITCODE -ne 0) { throw "winget validate failed ($LASTEXITCODE)" }
+    Write-Host "winget $(winget --version)"
+    $output = winget validate --manifest $dir | Out-String
+    $code = $LASTEXITCODE
+    Write-Host $output
+    # APPINSTALLER_CLI_ERROR_MANIFEST_VALIDATION_WARNING (0x8A150028): valid, with warnings. A winget
+    # older than the manifests' schema warns that their schema link isn't the newest one it knows;
+    # that warning alone is accepted. Any other warning or error fails the check.
+    $warnings = @($output -split '\r?\n' | Where-Object { $_ -match '^Manifest Warning:' })
+    $other = @($warnings | Where-Object { $_ -notmatch 'schema header URL does not match the expected pattern' })
+    if ($code -eq -1978335192 -and $warnings.Count -gt 0 -and $other.Count -eq 0) {
+        Write-Host 'winget validate: valid; only the schema-link warning of an older winget.'
+    } elseif ($code -ne 0) {
+        throw "winget validate failed ($code)"
+    }
 } else {
     Write-Host 'winget is not installed on this runner; wingetcreate validates when it submits.'
 }
