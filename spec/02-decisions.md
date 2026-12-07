@@ -1238,7 +1238,7 @@ Template:
 
 ## D-068 — What the first Windows measurements changed
 - Date: 2026-12-07
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-07)
 - Decision: (R-008; from the measurements of D-066, spec 13 §6)
   - **Compressed files:** a file compressed by the Windows Overlay Filter (as Compact OS and
     `compact.exe /exe` store files) is listed with an allocation of 0. The filter hides its
