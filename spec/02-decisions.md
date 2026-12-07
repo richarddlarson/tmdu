@@ -480,7 +480,7 @@ Template:
 
 ## D-037 — Build paths removed with `--remap-path-prefix`
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision: Release builds (the release workflow and `cargo xtask dist`) set
   `RUSTFLAGS="--remap-path-prefix=<cargo registry src>=/cargo --remap-path-prefix=<checkout>=/tmdu"`.
   Cargo's `trim-paths` profile option, the cleaner way, is not stable in Cargo 1.100.1; it replaces
@@ -505,7 +505,7 @@ Template:
 
 ## D-039 — Merge settings applied when the repository was created
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision: The repository settings "merge commits only" (squash and rebase merging turned off) and
   "delete merged branches" from spec 04 §Repository protection were applied in R-001, when the
   repository was created, instead of waiting for R-003. The rulesets still wait for R-003.
@@ -514,13 +514,15 @@ Template:
 
 ## D-040 — CI installs its toolchain with rustup only
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-06)
 - Decision: CI jobs install the pinned toolchain with `rustup toolchain install` (reading
   `rust-toolchain.toml`), installing `rustup` first on a runner image that lacks it, and build
   `cargo-deny` with `cargo install --locked`. No third-party Actions for toolchains or caching:
-  the only Actions are `actions/checkout`, and in the Scorecard workflow `ossf/scorecard-action`,
-  `actions/upload-artifact`, and `github/codeql-action/upload-sarif`. Every checkout sets
-  `persist-credentials: false`. A cache can be added later as its own decision if CI time
+  the only Actions are `actions/checkout`; `ossf/scorecard-action` and
+  `github/codeql-action/upload-sarif` in the Scorecard workflow; `github/codeql-action/init` and
+  `analyze` in the CodeQL workflow (D-041); and `actions/upload-artifact` for the Scorecard and
+  benchmark results. Each is pinned to a full commit hash and listed in spec 16 §7. Every checkout
+  sets `persist-credentials: false`. A cache can be added later as its own decision if CI time
   becomes a problem.
 - Why: Each Action is code that runs with the repository's token; fewer of them means less to pin,
   update, and trust (D-028). `rust-toolchain.toml` already says exactly what to install, so a

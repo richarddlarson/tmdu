@@ -124,7 +124,7 @@ Recorded here when installed (R-002), and updated with each change. Install them
 | wingetcreate | (R-012) | MIT | winget manifests |
 | `actions/checkout` | v7.0.1 | MIT | Checking out the code in every workflow |
 | `ossf/scorecard-action` | v2.6.0 | Apache-2.0 | OpenSSF Scorecard |
-| `actions/upload-artifact` | v7.0.2 | MIT | Keeping the Scorecard results file |
+| `actions/upload-artifact` | v7.0.2 | MIT | Keeping the Scorecard and benchmark results |
 | `github/codeql-action` (`init`, `analyze`, `upload-sarif`) | v4.39.5 | MIT | CodeQL analysis (D-041); sending Scorecard results to code scanning |
 
 ## 8. Versioning and the release process (D-029)

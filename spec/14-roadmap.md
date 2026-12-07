@@ -37,6 +37,9 @@ measurements. Done:
 - The owner accepted D-057 to D-059, relaxed P-3 to 88 bytes per entry on Apple Silicon for now
   (D-061; `bench.yml` takes each runner's limit from its matrix entry), and asked for PR #9 to be
   merged once green.
+- **PR #9 merged** as `c86b60a`; CI, CodeQL, and Scorecard passed on `main`. The owner then
+  accepted D-037, D-039, and D-040; D-040's list of Actions now includes the CodeQL and benchmark
+  ones added since. 25 decisions from the kick-off session (D-003 to D-035) are still Proposed.
 
 **Next:** the next full `bench.yml` run measures the macOS backend on `realistic-1m` (P-1 to P-3).
 Waiting on the owner: the explorer on Windows and macOS; R-025 when a Mac is at hand (it also
