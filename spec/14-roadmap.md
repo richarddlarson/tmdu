@@ -57,9 +57,13 @@ measurements. Done:
   dry run and the first ClusterFuzzLite run (each target fuzzed for about a minute, no findings).
   Then the 0.1.0 commit: the changelog entry and the README's beta status and install section.
 
-**Next:** merge PR #10 when the owner asks; the owner tags `v0.1.0` on the merge commit (spec 16
-§8), reviews the draft release, and publishes it. Then the Best Practices registration (answers
-drafted) and R-012. The next full `bench.yml` run measures the
+- The owner had PR #10 merged (`2b5beaa`) and the `v0.1.0` tag pushed; the release run passed
+  and the owner published **tmdu 0.1.0 (beta)**. On branch `session/2026-12-06-after-0.1.0`: the
+  release header no longer names package managers that don't exist yet.
+
+**Next:** the Best Practices registration (the owner signs in; answers drafted), then R-012
+(Homebrew, Scoop, winget, crates.io), which brings the package managers back into the release
+header and README. The next full `bench.yml` run measures the
 macOS backend on `realistic-1m` (P-1 to P-3).
 Waiting on the owner: the explorer on Windows and macOS; R-025 when a Mac is at hand (it also
 checks why Apple Silicon uses more memory, D-061); the Windows measurements (on hold).
@@ -210,12 +214,11 @@ moves there (newest first) and is replaced by the new one.
 ## Phase 4: Release
 
 ### R-011 — Packaging, release workflow, and v0.1.0
-- **Status:** In progress (2026-12-06; D-064, D-065). Written: `cargo xtask dist`, the install
-  scripts, and `release.yml`. Its first dry run (PR #10) passed: every artifact built, and each was
-  installed by its install script (both PowerShells on Windows) and run on its own runner kind;
-  the `.deb` installed on both Linux architectures. The 0.1.0 changelog entry and the README's
-  install section are written. Left: merging, and the owner's `v0.1.0` tag and review of the
-  draft release.
+- **Status:** Done (2026-12-07; D-064, D-065): **v0.1.0 published** by the owner on 2026-12-07
+  (06:14 UTC). `release.yml` built and smoke-tested every artifact and drafted the release with
+  16 files; one archive was checked against `SHA256SUMS` and with `gh attestation verify`, and the
+  README's `curl … | sh` command installed it from `/releases/latest`. The release header named
+  package managers that don't exist yet; fixed for later releases (they come back with R-012).
 - **Scope:** `release.yml`, archives, `.deb`/`.rpm`, universal macOS binary, install scripts,
   completions and man page, checksums, attestations, SBOM, notices, release header; README install
   section; first draft release `v0.1.0` for the owner to publish (spec 16).
