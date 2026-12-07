@@ -30,8 +30,12 @@ measurements and, while they ran, relative opens:
 - The owner accepted D-066 to D-068, and relaxed P-3 on Windows to 96 for now (D-069). No
   decision is Proposed.
 
-**Next:** R-012 (Homebrew, Scoop, winget, crates.io), which brings the package managers back into
-the release header and README; a 0.1.1 release with the WOF fix is worth considering. The next
+- At the owner's request, **0.1.1** is prepared on branch `session/2026-12-07-release-0.1.1`:
+  the version, the changelog (the WOF fix; faster Windows scans with less memory), and the JSON
+  snapshot that shows the version. Next: its PR, then the `v0.1.1` tag on the merge commit.
+
+**Next:** release 0.1.1; then R-012 (Homebrew, Scoop, winget, crates.io), which brings the package
+managers back into the release header and README. The next
 full `bench.yml` run measures the macOS backend on `realistic-1m` (P-1 to P-3) and gates Windows
 at 96.
 Waiting on the owner: the explorer on Windows and macOS; R-025 when a Mac is at hand (it

@@ -7,6 +7,21 @@ What's new in each tmdu release, newest first. Each release's full notes and dow
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-07
+A bug-fix beta for Windows.
+
+### Fixed
+- **Windows: compressed system files were counted as using no space.** Files compressed by
+  Windows itself to save space (Compact OS, or `compact.exe /exe`), common in the Windows folder
+  and in some apps, showed 0 bytes on disk, so tmdu underreported those folders. They now show
+  the space they really take.
+
+### Changed
+- **Windows: faster, with less memory.** Each folder is opened from its parent instead of by its
+  full path, and listed with a better-sized buffer: up to 18% faster in our benchmarks. Large
+  scans use about a quarter less memory (on a million files and folders, 92 to 95 bytes each
+  instead of 123 to 130).
+
 ## [0.1.0] - 2026-12-06
 The first release, a beta.
 
@@ -28,5 +43,6 @@ The first release, a beta.
   (not on Windows) and shell completions for bash, zsh, fish, PowerShell, and elvish.
 - The complete design specification in [`spec/`](spec/README.md).
 
-[Unreleased]: https://github.com/richarddlarson/tmdu/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/richarddlarson/tmdu/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/richarddlarson/tmdu/releases/tag/v0.1.1
 [0.1.0]: https://github.com/richarddlarson/tmdu/releases/tag/v0.1.0
