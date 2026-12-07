@@ -27,14 +27,14 @@ measurements and, while they ran, relative opens:
   dedupe keys (D-068). The listing buffer is 128 KiB; the thread default stays. Relative opens
   are faster or equal in 14 of 16 comparisons. `deep-5k` stays near 0.8 s on Windows whatever
   tmdu does (Windows' own cost per open grows with depth).
-- The owner accepted D-066, D-067, and relaxed P-3 on Windows to 96 for now (D-069); D-068 is
-  Proposed.
+- The owner accepted D-066 to D-068, and relaxed P-3 on Windows to 96 for now (D-069). No
+  decision is Proposed.
 
 **Next:** R-012 (Homebrew, Scoop, winget, crates.io), which brings the package managers back into
 the release header and README; a 0.1.1 release with the WOF fix is worth considering. The next
 full `bench.yml` run measures the macOS backend on `realistic-1m` (P-1 to P-3) and gates Windows
 at 96.
-Waiting on the owner: D-068; the explorer on Windows and macOS; R-025 when a Mac is at hand (it
+Waiting on the owner: the explorer on Windows and macOS; R-025 when a Mac is at hand (it
 also checks why Apple Silicon uses more memory, D-061); cold Windows runs on real hardware.
 
 Earlier sessions are in [session-log.md](session-log.md). At the end of a session, the entry above
