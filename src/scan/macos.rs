@@ -24,8 +24,9 @@ use super::attrbuf::{self, Info, SF_DATALESS};
 use super::backend::{
     Backend, DirError, DirJob, EntryMeta, FileId, Flags, Kind, MountClass, MountKey, RecordBuilder,
 };
+use super::keep::{Keeper, MAX_KEPT};
 use super::portable::{self, Portable};
-use super::unix::{Keeper, MAX_KEPT, open_job};
+use super::unix::open_job;
 
 // The parser's attribute bits must match the system's.
 const _: () = {
@@ -104,7 +105,7 @@ impl Backend for MacOs {
     fn read_dir(&self, dir: &DirJob, out: &mut RecordBuilder) -> Result<(), DirError> {
         let fd = open_job(dir).map_err(|err| DirError::from_io(&err))?;
         let opened = self.keeper.keep(fd, out);
-        let fd = opened.fd();
+        let fd = opened.handle();
         LISTING.with(|buffer| {
             let mut buffer = buffer.borrow_mut();
             let mut first = true;

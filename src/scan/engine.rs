@@ -7,7 +7,7 @@ use std::collections::HashSet;
 use std::hash::{BuildHasher, Hash};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::mpsc::Sender;
-use std::sync::{Condvar, Mutex};
+use std::sync::{Condvar, Mutex, OnceLock};
 use std::thread;
 use std::time::Duration;
 
@@ -68,31 +68,51 @@ impl RecordPool {
 /// Shards of the hard-link set, to keep lock contention low (spec 05 §4).
 const SHARDS: usize = 64;
 
-/// The set of files with several hard links seen so far (spec 06 §3).
+/// The set of files with several hard links seen so far (spec 06 §3). On Windows every file is
+/// here, as listings have no link count (spec 09 §4), so the usual case is kept small: an id that
+/// fits in 64 bits on the first volume seen (every NTFS id and Unix inode on the scan's own
+/// filesystem) is stored as those 8 bytes, exactly; anything else with its full identity (D-068).
 struct Linked {
-    shards: Vec<Mutex<HashSet<FileId, FxBuildHasher>>>,
+    short: Vec<Mutex<HashSet<u64, FxBuildHasher>>>,
+    long: Vec<Mutex<HashSet<FileId, FxBuildHasher>>>,
+    /// The volume whose ids go in `short`: the first one seen.
+    home: OnceLock<u64>,
 }
 
 impl Linked {
     fn new() -> Linked {
         Linked {
-            shards: (0..SHARDS)
+            short: (0..SHARDS)
                 .map(|_| Mutex::new(HashSet::with_hasher(FxBuildHasher)))
                 .collect(),
+            long: (0..SHARDS)
+                .map(|_| Mutex::new(HashSet::with_hasher(FxBuildHasher)))
+                .collect(),
+            home: OnceLock::new(),
         }
     }
 
     /// True if this is the first sighting of the file.
     fn first(&self, id: FileId) -> bool {
-        let mut hasher = FxBuildHasher.build_hasher();
-        id.hash(&mut hasher);
-        let shard =
-            usize::try_from(std::hash::Hasher::finish(&hasher) % SHARDS as u64).unwrap_or(0);
-        let mut set = self.shards[shard]
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        set.insert(id)
+        let home = *self.home.get_or_init(|| id.volume);
+        if id.volume == home
+            && let Ok(file) = u64::try_from(id.file)
+        {
+            return insert(&self.short, file);
+        }
+        insert(&self.long, id)
     }
+}
+
+/// Inserts `key` into its shard; true if it was not there. The shard comes from the hash's top
+/// bits, so each shard's own table, which places keys by the low bits, still spreads them.
+fn insert<K: Hash + Eq>(shards: &[Mutex<HashSet<K, FxBuildHasher>>], key: K) -> bool {
+    let shard =
+        usize::try_from(FxBuildHasher.hash_one(&key) >> (u64::BITS - SHARDS.ilog2())).unwrap_or(0);
+    shards[shard]
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .insert(key)
 }
 
 /// What the workers share.
@@ -338,5 +358,39 @@ fn skip_reason(class: MountClass, options: ScanOptions) -> Option<Flags> {
         MountClass::Network if !options.network => Some(Flags::NETWORK),
         _ if options.one_file_system => Some(Flags::OTHER_FILESYSTEM),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{FileId, Linked};
+
+    fn id(volume: u64, file: u128) -> FileId {
+        FileId { volume, file }
+    }
+
+    /// Each file counts once, whichever set holds it, and different files never collide: same
+    /// low 64 bits on another volume, or ids wider than 64 bits (D-068).
+    #[test]
+    fn each_file_is_first_once() {
+        let linked = Linked::new();
+        assert!(linked.first(id(7, 42)));
+        assert!(!linked.first(id(7, 42)));
+        assert!(linked.first(id(7, 43)));
+        // Another volume, same file number: another file.
+        assert!(linked.first(id(8, 42)));
+        assert!(!linked.first(id(8, 42)));
+        // A 128-bit id (ReFS) whose low half matches an id already seen: another file.
+        let wide = (1u128 << 64) + 42;
+        assert!(linked.first(id(7, wide)));
+        assert!(!linked.first(id(7, wide)));
+        assert!(!linked.first(id(7, 42)));
+        // Many files spread over the shards, each first once.
+        for file in 1_000..5_000 {
+            assert!(linked.first(id(7, file)));
+        }
+        for file in 1_000..5_000 {
+            assert!(!linked.first(id(7, file)));
+        }
     }
 }

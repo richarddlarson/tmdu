@@ -19,8 +19,9 @@ use rustix::io::Errno;
 use super::backend::{
     Backend, DirError, DirJob, EntryMeta, FileId, Flags, Kind, MountClass, MountKey, RecordBuilder,
 };
+use super::keep::{Keeper, MAX_KEPT};
 use super::mounts::MountTable;
-use super::unix::{Keeper, MAX_KEPT, open_job};
+use super::unix::open_job;
 
 /// The listing buffer of each worker thread (spec 07 §1).
 const BUFFER: usize = 128 * 1024;
@@ -119,7 +120,7 @@ impl Backend for Linux {
         let fd = open_job(dir).map_err(|err| DirError::from_io(&err))?;
         // Keep the handle for the subdirectories, unless too many are kept already (D-053).
         let opened = self.keeper.keep(fd, out);
-        let fd = opened.fd();
+        let fd = opened.handle();
         let mount_ids = self.uses_mount_ids();
         // Up to `SPLIT` entries are measured as they are read; past that, the rest of a huge
         // folder's names are collected and measured by several threads (R-027).

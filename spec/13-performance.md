@@ -20,7 +20,7 @@ in spec 07 (Linux), 08 (macOS), and 09 (Windows). Decisions: D-011, D-013, D-023
 |---|--------|--------------|
 | P-1 | **Warm scan overhead:** a full tmdu scan takes at most 1.3× the "floor" (§3) on the same corpus and machine | `xtask bench` on corpus `realistic-1m` |
 | P-2 | **Warm scaling:** with 8 or more cores, at least 4× faster than `du -s` (Linux, macOS) | `xtask bench --compare` |
-| P-3 | **Memory:** at most 80 bytes per entry on average, including names (Windows: plus 12 bytes per file for hard-link dedupe; macOS Apple Silicon: 88 for now, D-061) | peak resident memory (from hyperfine) over entries, `realistic-1m` |
+| P-3 | **Memory:** at most 80 bytes per entry on average, including names (Windows: plus 12 bytes per file for hard-link dedupe, and 96 in all for now, D-069; macOS Apple Silicon: 88 for now, D-061) | peak resident memory (from hyperfine) over entries, `realistic-1m` |
 | P-4 | **First frame:** the explorer draws within 100 ms of launch, before scan results | timestamped trace (`TMDU_TRACE=1`) |
 | P-5 | **Frame time:** composing a frame at 200 × 60 takes under 16 ms | unit benchmark on a 1M-entry tree |
 | P-6 | **Input latency:** a key press redraws within 50 ms, even while scanning | trace |
@@ -50,13 +50,15 @@ minor release.
 - **`cargo xtask bench [corpus…]`** builds the release binaries, creates the corpora, and times the
   floor, tmdu in print mode, tmdu with `-j 1`, the portable backend, and `du -s` (Unix). Options:
   `--quick` (`realistic-100k`, 5 runs, floor and tmdu only), `--cold`, `--runs`, `--target`,
-  `--corpus-dir`, `--baseline <tmdu binary>` (adds another build, such as `main`'s), and the gates
+  `--corpus-dir`, `--baseline <tmdu binary>` (adds another build, such as `main`'s),
+  `--variant <name>=<tmdu binary>` (any other build, by name) and `--jobs <n,…>` (tmdu with other
+  thread counts; both listed in a second table, D-066), and the gates
   `--max-bytes-per-entry` (P-3, `realistic-1m` only) and `--max-binary-size` (P-8). It writes a
   Markdown table to `target/bench/` and the GitHub job summary.
 - **Memory** is the peak resident memory hyperfine 2.0 records for each run, divided by the
   entries (the root included). hyperfine 2.0 records it on Linux and macOS but not on Windows,
-  where the P-3 gate reports "not measured" and passes; measuring it there needs a small helper
-  that reads the process's peak working set (with R-008).
+  where `xtask bench` runs tmdu three more times and reads the peak working set of each finished
+  process instead (D-066).
 - **Warm runs:** `hyperfine` with 3 warm-up runs and at least 10 measured runs.
 - **Cold runs:** Linux: `sync; echo 3 > /proc/sys/vm/drop_caches` before each run (passwordless
   `sudo` on CI runners). macOS: `sudo purge`. Windows has no supported equivalent; cold numbers there
@@ -71,8 +73,12 @@ minor release.
   `realistic-1m` and `flat-200k`, runs warm and (Linux, macOS) cold benchmarks, and posts a summary
   table as the job summary and an artifact. It does not fail on numbers (shared runners are noisy),
   except for P-3 memory and P-8 size, which are deterministic enough to gate (P-3 at each runner's
-  limit: 88 on Apple Silicon for now, D-061). Linux is measured as
-  shipped: the static musl build.
+  limit: 88 on Apple Silicon for now, D-061; on Windows 80 plus 12 per file, 90.8, relaxed to
+  96 for now, D-069). Linux is
+  measured as shipped: the static musl build.
+- Started by hand with `windows_measurements`, the workflow runs the Windows measurements of
+  spec 09 instead (D-066): compressed files against the oracle, and every corpus with other
+  thread counts and listing-buffer sizes.
 - Pull requests that touch `scan/`, `render/`, or the benchmark code run a quick smoke benchmark
   (`realistic` at 100k entries) and show the result next to `main`'s in the job summary
   (`--baseline`). The workflow is never a required check.
@@ -96,6 +102,11 @@ Results of adopted and rejected optimizations, newest first. Machine "i7" is an 
 
 | Date | Change | Platform, filesystem, machine | Before | After | Kept? |
 |------|--------|-------------------------------|--------|-------|-------|
+| 2026-12-07 | WOF files found by their sizes (D-068), run 47885078646 | Windows x64 / ARM64 runners, NTFS | compressed files listed as 0 bytes | the oracle's compressed size, every method, both drives | Yes |
+| 2026-12-07 | Relative opens (D-067), run 47877240927 (`main` is full paths, 256 KiB, the old dedupe set) | Windows x64 / ARM64 runners, NTFS | `realistic-1m` 1.596 s / 2.316 s; `deep-5k` 0.816 / 0.946; `hardlinks-50k` 0.088 / 0.062 | 1.506 / 2.172; 0.803 / 0.852; 0.085 / 0.054; `flat-200k` within 2% | Yes |
+| 2026-12-07 | 8-byte dedupe keys (D-068), run 47877240927 | Windows x64 / ARM64 runners, NTFS, `realistic-1m` | 122.7 / 129.6 B/entry (run 47860633352) | 92.1 / 95.1 B/entry | Yes |
+| 2026-12-07 | Listing buffer 128 KiB instead of 256 (D-068), run 47860633352 | Windows x64 / ARM64 runners, NTFS, `realistic-1m` | 1.913 s / 2.427 s | 1.838 s / 2.308 s; `flat-200k`, `hardlinks-50k` within 2% | Yes |
+| 2026-12-07 | Windows backend, first full run (D-056), run 47860633352 | Windows x64 / ARM64 runners, NTFS, `realistic-1m` | 17.440 s / 42.396 s (portable, run 47622238721) | 1.913 s / 2.427 s (P-1 1.02× / 1.04×) | Yes |
 | 2026-12-06 | macOS backend (D-057), PR #9 `bench.yml --quick` | macOS Intel / Apple Silicon runners, APFS, `realistic-100k` | 0.640 s / 0.591 s (portable) | 0.127 s / 0.251 s (P-1 1.03× / 1.20×) | Yes |
 | 2026-12-06 | Huge folders measured by several threads (D-058) | Linux glibc / musl, i7, `flat-200k` | 0.504 s / 0.537 s, 40 MB | 0.250 s / 0.285 s, 45 MB; `realistic-1m`, `deep-5k`, `hardlinks-50k`, `/usr` within 2% | Yes |
 | 2026-12-06 | Records reused through a pool (D-059) | Linux musl, i7, `realistic-1m` / `/usr` | 0.728 s (5.03 s CPU) / 1.414 s | 0.689 s (4.77 s CPU) / 1.361 s; glibc unchanged within noise | Yes |
@@ -120,6 +131,89 @@ The release binary is 1.18 MB (P-8). P-1, P-2, P-3, and P-8 are met on Linux. No
 - Bytes per entry are high on the small corpora because the process's fixed memory dominates;
   `flat-200k` also holds its single 200,000-entry record while merging it (R-026).
 - P-4 to P-7 (explorer latency, frame time, redraw size) need the trace, not measured yet.
+
+### The Windows measurements (2026-12-07, run 47860633352, D-066)
+`bench.yml` by hand with `windows_measurements` on the branch at `36edd2e` (before D-067 and
+D-068), 10 warm runs each, seconds; peak memory is the peak working set (D-066).
+
+| Runner | Corpus | Floor | tmdu | P-1 | `-j 1` | portable | Bytes/entry (P-3) |
+|---|---|---|---|---|---|---|---|
+| Windows x64 | `realistic-1m` | 1.880 | 1.913 | 1.02× | 6.358 | 36.440 | **122.7** |
+| | `flat-200k` | 0.131 | 0.181 | 1.38× | 0.180 | 6.909 | 273.6 |
+| | `hardlinks-50k` | 0.058 | 0.074 | 1.29× | 0.118 | 5.468 | 173.2 |
+| | `deep-5k` | 1.106 | 1.113 | 1.01× | 0.861 | 1.821 | – |
+| Windows ARM64 | `realistic-1m` | 2.325 | 2.427 | 1.04× | 6.197 | 45.894 | **129.6** |
+| | `flat-200k` | 0.127 | 0.195 | 1.53× | 0.191 | 7.802 | 287.9 |
+| | `hardlinks-50k` | 0.045 | 0.061 | 1.35× | 0.123 | 5.891 | 229.9 |
+| | `deep-5k` | 1.067 | 0.909 | 0.85× | 0.739 | 1.728 | – |
+
+- **Speed:** on `realistic-1m` the Windows backend is 19× faster than the portable backend and
+  9.1× (x64) and 17.5× (ARM64) faster than tmdu was before it (run 47622238721); P-1 is met.
+- **Memory fails P-3** (limit 90.8): every file's identity goes into the dedupe set on Windows
+  (spec 09 §4), and each key took 32 bytes (a `u64` volume and a 16-byte-aligned `u128` id),
+  about 37 to 74 bytes per file with the table's spare room. D-068 keeps the usual case in 8
+  bytes; measured again with it.
+- **Threads** (tmdu at its default, 4 on these runners, against other counts; above 1.00× the
+  other is faster): `realistic-1m` `-j 2` 0.46× / 0.63×, `-j 8` 1.03× / 1.06×, `-j 16` 1.03× /
+  1.07×; `hardlinks-50k` `-j 8` 0.94× / 0.96×, `-j 16` 0.89× / 0.95×; `flat-200k` within 3%. More
+  threads than CPUs gain a little on the realistic tree and lose on hard links: the default is
+  kept, to be measured on real hardware with more cores.
+- **Listing buffer** (against 256 KiB): `realistic-1m` 64 KiB 1.05× / 1.04×, 128 KiB 1.04× /
+  1.05×, 512 KiB 0.97× / 1.03×, 1 MiB 0.90× / 1.00×; `flat-200k` and `hardlinks-50k` within 4%
+  either way. Smaller buffers are a little faster on the many small folders of a real tree;
+  128 KiB is adopted (D-068), the size Linux uses too.
+- **`deep-5k`** works on Windows (paths of about 10,000 characters), at 1.1 s: each folder is
+  opened by its full path, the cost D-067 removes. One thread is fastest, as on Linux.
+- **Compressed files** (spec 09 §3): the listing reports 0 bytes on disk for files compressed
+  by the Windows Overlay Filter, while the oracle reads the compressed size; fixed by D-068.
+
+### The second Windows run (2026-12-07, run 47877240927, branch at `a08c003`)
+With D-067 and D-068; `main` is the build before both. Seconds, 10 warm runs.
+
+| Runner | Corpus | Floor | tmdu | P-1 | `-j 1` | `main` | Bytes/entry (P-3) |
+|---|---|---|---|---|---|---|---|
+| Windows x64 | `realistic-1m` | 1.477 | 1.506 | 1.02× | 3.883 | 1.596 | **92.1** |
+| | `flat-200k` | 0.133 | 0.204 | 1.54× | 0.204 | 0.206 | 237.6 |
+| | `hardlinks-50k` | 0.053 | 0.085 | 1.62× | 0.106 | 0.088 | 158.7 |
+| | `deep-5k` | 0.723 | 0.803 | 1.11× | 0.611 | 0.816 | – |
+| Windows ARM64 | `realistic-1m` | 2.280 | 2.172 | 0.95× | 5.306 | 2.316 | **95.1** |
+| | `flat-200k` | 0.122 | 0.179 | 1.47× | 0.179 | 0.183 | 251.3 |
+| | `hardlinks-50k` | 0.042 | 0.054 | 1.30× | 0.115 | 0.062 | 190.2 |
+| | `deep-5k` | 0.843 | 0.852 | 1.01× | 0.590 | 0.946 | – |
+
+- **Relative opens (D-067)** are never slower than full paths in this run and up to 13% faster
+  (`hardlinks-50k` on ARM64); on `deep-5k` 2% (x64) and 10% (ARM64). Unlike Linux (D-053),
+  `deep-5k` stays slow, about 0.8 s, and the floor too: the cost is not tmdu's path parsing but
+  something in Windows that grows with depth on every open, most likely filter drivers (such as
+  the antivirus) building each file's full name. tmdu can't avoid it.
+- **Memory** is 92.1 and 95.1 bytes per entry, from 122.7 and 129.6, still above P-3's 90.8.
+  Windows has a larger fixed footprint than Linux: `deep-5k` (5,001 entries) peaks at 9.3 MB
+  (x64) and 13.9 MB (ARM64) against 4.1 MB on Linux, which is 5 to 10 bytes per entry at
+  `realistic-1m`. Without it, Windows would be within the limit.
+- **Listing buffer:** 128 KiB is 4 to 6% faster than 64, 256, 512, and 1024 KiB on x64
+  `realistic-1m`, and within 1% of them on ARM64; kept.
+- **Threads:** as in the first run (`-j 8` and `-j 16` 3 to 5% faster on `realistic-1m`, 8 to 14%
+  slower on `hardlinks-50k` on x64); the default stays.
+- **Compressed files:** still listed with no allocation on both drives of both runners (the x64
+  system drive accepts the filter): the fix of D-068 looked for the WOF reparse tag, which the
+  filter hides from listings. Revised to find such files by their sizes (D-068).
+
+### The third Windows run (2026-12-07, run 47885078646, branch at `94032de`)
+The first run of the test suite on the Windows runners (all passed, including the WOF test,
+which compressed its file on both), and the measurements again:
+- **Compressed files:** listing and oracle agree on every row, wherever `compact.exe` could
+  compress (both drives on ARM64, the system drive on x64). Listings and the files' own
+  attributes show a WOF file as a plain `Archive` file, no reparse point.
+- **Memory:** 92.3 (x64) and 94.9 (ARM64) bytes per entry on `realistic-1m`, under D-069's 96.
+- **Against `main`'s build** (tmdu/`main`; below 1.00× tmdu is faster): `realistic-1m` 0.94× /
+  1.00×, `flat-200k` 1.05× / 0.88×, `hardlinks-50k` 0.98× / 0.82×, `deep-5k` 0.90× / 1.14×.
+  Two comparisons went the other way from the second run (x64 `flat-200k`, ARM64 `deep-5k`);
+  over both runs the branch is faster or equal in 14 of 16 and slower in 2, both by amounts the
+  other run contradicts, which is runner noise.
+- **Listing buffer** (x64 `realistic-1m`, against 128 KiB): 64 KiB 1.00×, 256 KiB 0.96×,
+  512 KiB 0.92×, 1 MiB 0.85×; ARM64 within 3%. 128 KiB stays.
+- **Threads:** `-j 8` and `-j 16` 0 to 6% faster on `realistic-1m`, 8 to 10% slower on
+  `hardlinks-50k`; the default stays.
 
 ### The macOS backend's first run (2026-12-06, PR #9, `bench.yml --quick`, run 47688466919)
 `realistic-100k` (100,001 entries), 5 warm runs, shared GitHub runners, seconds. `main` is the

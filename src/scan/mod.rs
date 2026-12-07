@@ -5,6 +5,8 @@ pub mod attrbuf;
 pub mod backend;
 pub mod dirinfo;
 pub mod engine;
+#[cfg(any(target_os = "linux", target_os = "macos", windows))]
+mod keep;
 #[cfg(target_os = "linux")]
 pub mod linux;
 #[cfg(target_os = "macos")]

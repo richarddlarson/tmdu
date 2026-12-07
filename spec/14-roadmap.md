@@ -9,66 +9,33 @@ Status values: **Idea** (captured, not designed) · **Planned** (designed, sched
 **In progress** · **Done**.
 
 ## Where we left off (updated at the end of each working session)
-**2026-12-06 (session 4; branch `session/2026-12-06-macos`, PR #9, then `session/2026-12-06-decisions`):** PR #8 (the Windows
-backend, D-056) was pushed, fixed (the `--version` text), and merged as the owner asked: all 17
-checks passed, the Windows backend's tests passed on its first run, and CI, CodeQL, and Scorecard
-passed on `main` at `5e88c2e`. On Windows `realistic-100k` takes 0.167 s (x64) and 0.133 s (ARM64),
-from 3.6 s and 4.0 s. The owner chose R-007 with R-027 and R-028, and to hold the Windows
-measurements. Done:
-- **R-007, the macOS backend** (D-057): `getattrlistbulk`, parsed by `scan/attrbuf.rs` (no
-  `unsafe`, tested here), with regular files measured from the listing and everything else with
-  `fstatat`, as the oracle does; relative opens shared with Linux (`scan/unix.rs`); the open-file
-  limit raised. Linted for both macOS targets here; not yet run.
-- **R-027** (D-058): past 4,096 entries, a folder's entries are measured by several threads on
-  Linux: `flat-200k` 0.50 s → 0.25 s.
-- **R-028** (D-059): merged records go back to the workers through a small pool: musl
-  `realistic-1m` 0.728 s → 0.689 s, glibc unchanged.
-- This machine was heavily loaded by other programs during the measurements; small differences
-  (under 2%) are within noise.
-- **PR #9** (the commit above) passed all 17 checks on its first run: the macOS backend passed
-  every fixture against the oracle on both Mac runners. `realistic-100k` (quick run): Intel
-  0.640 s → 0.127 s (floor 0.124 s), Apple Silicon 0.591 s → 0.251 s (floor 0.209 s); recorded
-  in spec 13 §6.
-- **Privacy-blocked folders** (D-060), following the owner's direction: labeled
-  `privacy blocked`, counted in the print header, with a one-line pointer to a new
-  `Privacy blocked folders` section of `--help`; in the explorer, opening one shows that text in
-  an overlay drawn like the `?` help. Print-header counts that don't fit go on a second line.
-  The owner accepted D-060; pushed to PR #9.
-- The owner accepted D-057 to D-059, relaxed P-3 to 88 bytes per entry on Apple Silicon for now
-  (D-061; `bench.yml` takes each runner's limit from its matrix entry), and asked for PR #9 to be
-  merged once green.
-- **PR #9 merged** as `c86b60a`; CI, CodeQL, and Scorecard passed on `main`. The owner then
-  accepted D-037, D-039, and D-040 (D-040's list of Actions now includes the CodeQL and benchmark
-  ones added since), then as a batch the 25 still Proposed from the kick-off session (D-003 to
-  D-035) and D-004's toolchain version and edition. No decision is Proposed now.
-- **OpenSSF Scorecard** (6.4 on 2026-12-06): the owner asked for what can be done now. The
-  rustup install in CI is pinned and checked by hash (D-062, Pinned-Dependencies); the parsers
-  are fuzzed with ClusterFuzzLite, the owner's one exception to D-040 (D-063, Fuzzing);
-  `CONTRIBUTING.md` states the test policy. The owner registered the project at bestpractices.dev
-  (project 17656) and it reached **passing** on 2026-12-07; its badge is in the README. What the score still lacks needs
-  time (Maintained, after 2027-03-04), releases (Signed-Releases, Packaging), or other people
-  (Code-Review, Contributors, Branch-Protection).
-- **R-011 started** (D-064): `cargo xtask dist`, the install scripts, and `release.yml`, which
-  runs as a dry run on pull requests that touch the release files and when started by hand.
-- The owner accepted D-062, kept the `.deb` maintainer line of D-064, and decided that `0.x`
-  releases are betas, not marked as pre-releases (D-065).
+**2026-12-07 (session 5; branch `session/2026-12-07-windows-measurements`):** After 0.1.0: at the
+owner's request the published v0.1.0 notes were corrected (no package managers yet), the project
+reached the OpenSSF Best Practices **passing** level (bestpractices.dev project 17656, badge in the
+README; PR #11), and the owner accepted D-064 (PR #12). Then the owner asked to start the Windows
+measurements and, while they ran, relative opens:
+- **D-066:** how Windows is measured: peak memory from the finished process's peak working set
+  (`xtask/src/peak.rs`, the one `unsafe` module in xtask), `xtask bench --jobs` and `--variant`,
+  the listing buffer as a build-time setting (`TMDU_LISTING_KIB`), a compressed-files script,
+  and `bench.yml` started by hand with `windows_measurements` (it also runs the test suite).
+- **D-067:** the Windows backend opens subfolders with `NtCreateFile` relative to the parent's
+  kept handle; the keeping moved to `scan/keep.rs`, shared by all platforms.
+- **Three runs on both Windows runners** (spec 13 §6): the Windows backend is 19× faster than the
+  portable one and meets P-1. They found **WOF-compressed files listed as using no space** (also
+  in 0.1.0), now read from the file itself when a file is listed with data but no allocation,
+  and **memory over P-3** (122.7 and 129.6 bytes per entry), now 92.3 and 94.9 with exact 8-byte
+  dedupe keys (D-068). The listing buffer is 128 KiB; the thread default stays. Relative opens
+  are faster or equal in 14 of 16 comparisons. `deep-5k` stays near 0.8 s on Windows whatever
+  tmdu does (Windows' own cost per open grows with depth).
+- The owner accepted D-066, D-067, and relaxed P-3 on Windows to 96 for now (D-069); D-068 is
+  Proposed.
 
-- The owner had the branch pushed as **PR #10**: every check passed, including the first release
-  dry run and the first ClusterFuzzLite run (each target fuzzed for about a minute, no findings).
-  Then the 0.1.0 commit: the changelog entry and the README's beta status and install section.
-
-- The owner had PR #10 merged (`2b5beaa`) and the `v0.1.0` tag pushed; the release run passed
-  and the owner published **tmdu 0.1.0 (beta)**. On branch `session/2026-12-06-after-0.1.0`: the
-  release header no longer names package managers that don't exist yet, and at the owner's
-  request the published 0.1.0 notes were corrected the same way. The owner had it pushed as a PR
-  to merge once green, and accepted D-064; no decision is Proposed now.
-
-**Next:** R-012
-(Homebrew, Scoop, winget, crates.io), which brings the package managers back into the release
-header and README. The next full `bench.yml` run measures the
-macOS backend on `realistic-1m` (P-1 to P-3).
-Waiting on the owner: the explorer on Windows and macOS; R-025 when a Mac is at hand (it also
-checks why Apple Silicon uses more memory, D-061); the Windows measurements (on hold).
+**Next:** R-012 (Homebrew, Scoop, winget, crates.io), which brings the package managers back into
+the release header and README; a 0.1.1 release with the WOF fix is worth considering. The next
+full `bench.yml` run measures the macOS backend on `realistic-1m` (P-1 to P-3) and gates Windows
+at 96.
+Waiting on the owner: D-068; the explorer on Windows and macOS; R-025 when a Mac is at hand (it
+also checks why Apple Silicon uses more memory, D-061); cold Windows runs on real hardware.
 
 Earlier sessions are in [session-log.md](session-log.md). At the end of a session, the entry above
 moves there (newest first) and is replaced by the new one.
@@ -169,6 +136,13 @@ moves there (newest first) and is replaced by the new one.
   tests (every fixture against the oracle, a new long-path fixture) run only in CI. Left:
   measuring it (the [measure] items of spec 09, relative opens, a memory measurement for the
   dedupe set) and the application manifest of §10 (with R-011).
+  Measuring started 2026-12-07 at the owner's request (D-066): memory on Windows, thread
+  counts, listing-buffer sizes, and compressed files, on the Windows runners. Relative opens
+  written the same day (D-067). The first run (spec 13 §6) found WOF-compressed files listed as
+  using no space and memory over P-3; both fixed, and the buffer set to 128 KiB (D-068), confirmed
+  by two more runs, the last of which ran the whole test suite on both Windows runners. Left:
+  the application manifest of §10 (with R-011), and on real hardware cold runs, more cores, and
+  network shares.
 - **Scope:** directory information classes, reparse-tag rules, dedupe by file id, backup privilege,
   manifest (spec 09).
 

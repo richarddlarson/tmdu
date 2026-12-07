@@ -36,6 +36,8 @@ programs (D-010).
 - `#![deny(unsafe_code)]` at the crate root. Only the platform modules (`scan/linux.rs`,
   `scan/macos.rs`, `scan/windows.rs`, `scan/mounts.rs`) may allow it, and every `unsafe` block has a
   `// SAFETY:` comment explaining why it is sound (`clippy::undocumented_unsafe_blocks` is denied).
+  The never-shipped `xtask` follows the same rule, with one module allowed: `xtask/src/peak.rs`,
+  which reads peak memory on Windows (D-066).
 - Prefer safe wrappers (`rustix`) over raw `libc`; raw buffers from the OS (`getdents64`,
   `getattrlistbulk`, `FILE_ID_EXTD_DIR_INFO`) are parsed with bounds checks on every offset and
   length, and the parsers are fuzzed (spec 18 §6).

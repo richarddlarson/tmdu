@@ -15,5 +15,12 @@ clap_mangen = "0.3"
 # The corpus generator and the floor walk live in the tmdu library (spec 13 §3).
 tmdu = { path = ".." }
 
+[target.'cfg(windows)'.dependencies]
+# Peak memory on Windows, which hyperfine doesn't measure there (spec 13 §3, D-066).
+windows-sys = { version = "0.101", features = [
+    "Win32_Foundation",
+    "Win32_System_ProcessStatus",
+] }
+
 [lints]
 workspace = true

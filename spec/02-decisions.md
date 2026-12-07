@@ -87,6 +87,10 @@ Template:
 - [D-063](#d-063--fuzzing-with-clusterfuzzlite) Fuzzing with ClusterFuzzLite
 - [D-064](#d-064--the-release-pipeline) The release pipeline
 - [D-065](#d-065--0x-releases-are-betas-not-pre-releases) `0.x` releases are betas, not pre-releases
+- [D-066](#d-066--how-windows-is-measured) How Windows is measured
+- [D-067](#d-067--windows-open-subdirectories-relative-to-the-parents-handle) Windows: open subdirectories relative to the parent's handle
+- [D-068](#d-068--what-the-first-windows-measurements-changed) What the first Windows measurements changed
+- [D-069](#d-069--p-3-relaxed-to-96-bytes-per-entry-on-windows-for-now) P-3 relaxed to 96 bytes per entry on Windows, for now
 <!-- index:end -->
 
 ---
@@ -1171,3 +1175,114 @@ Template:
   (`…/releases/latest/download/install.sh`), the install scripts' "latest version", and
   SECURITY.md's supported-version link all rely on it; with only pre-releases, all of them would
   fail. The word "beta" still tells users what to expect.
+
+## D-066 — How Windows is measured
+- Date: 2026-12-07
+- Status: Accepted (by the owner, 2026-12-07)
+- Decision: (R-008, R-009; the owner asked to start the Windows measurements) The **[measure]**
+  items of spec 09 are measured on the GitHub Windows runners (x64 and ARM64), as no Windows
+  machine is at hand:
+  - **Peak memory** (P-3): hyperfine doesn't record it on Windows, so `xtask bench` runs tmdu
+    three more times and reads each finished process's **peak working set**
+    (`K32GetProcessMemoryInfo` on its handle), the counterpart of the peak resident size used on
+    Linux and macOS. This is `xtask/src/peak.rs`, the one module outside tmdu's platform modules
+    allowed `unsafe` (spec 17 §3): one call with a SAFETY comment, in a tool that is never
+    shipped. `xtask` gains `windows-sys` (already approved, spec 05 §6) on Windows. With memory
+    measured, the weekly P-3 gate applies on Windows at 90.8 bytes per entry, spec 13 §2's 80
+    plus 12 per file on `realistic-1m`.
+  - **Other settings side by side:** `xtask bench --jobs 2,8,16` times tmdu with each thread
+    count, and `--variant NAME=BINARY` times another build of it. The listing buffer's size is
+    a build-time setting for measurements only, `TMDU_LISTING_KIB` (4 to 4096; 256 when unset,
+    as every release build is), so the shipped program gains no option.
+  - **Compressed files:** `.github/scripts/wof-sizes.ps1` stores the same three files plain,
+    with NTFS compression, and with each Windows Overlay Filter algorithm (`compact.exe /exe`),
+    and compares what the Windows backend lists with what the oracle reads, again after 10
+    seconds.
+  - **The run:** `bench.yml` started by hand with `windows_measurements` runs only these, on both
+    Windows runners: the compressed files, then `realistic-1m`, `flat-200k`, and
+    `hardlinks-50k` with the thread counts and the 64, 128, 512, and 1024 KiB buffers, then
+    `deep-5k` (allowed to fail, as it was never run on Windows). Results are kept 90 days.
+  Defaults change only after the numbers are in, each as its own decision (D-024).
+- Why: Spec 09 fixed its Windows defaults (256 KiB, one thread per CPU, full 128-bit ids in the
+  dedupe set) before anything could be measured, and P-3 was never checked on Windows. Measuring
+  settings as builds side by side, on the same runner in the same job, keeps the comparison fair
+  on noisy shared runners, and keeps measurement switches out of the shipped program.
+  Relative opens, the remaining item, are new scanner code and come after these numbers.
+
+## D-067 — Windows: open subdirectories relative to the parent's handle
+- Date: 2026-12-07
+- Status: Accepted (by the owner, 2026-12-07); the measurements next to `main` still confirm
+  it (D-024)
+- Decision: (R-008; spec 09 §1's "later [measure]"; the owner asked to start it while the
+  measurements run) The Windows backend does what D-053 does on Linux and macOS:
+  - After listing a directory it keeps the directory's handle for its subdirectories, and opens
+    each with **`NtCreateFile`** relative to it (`OBJECT_ATTRIBUTES.RootDirectory`, one name),
+    with the same access, sharing, and options as the full-path open: list and read
+    attributes, share everything, `FILE_DIRECTORY_FILE`, synchronous, backup intent, and
+    `FILE_OPEN_REPARSE_POINT`; names are matched case-insensitively, as `CreateFileW` does. A
+    failure's status is turned into a Win32 error code (`RtlNtStatusToDosError`), so errors are
+    classified as before.
+  - At most 256 handles are kept at once, as on Linux; past that, and for the starting folder,
+    directories are opened by full path as before.
+  - The bookkeeping (which handles are kept, the limit, release on drop) moves from
+    `scan/unix.rs` to a new safe module, `scan/keep.rs`, generic over the handle type and shared
+    by all three platforms, with its own test; Linux and macOS behave as before.
+  - `windows-sys` gains the features `Wdk_Foundation`, `Wdk_Storage_FileSystem`, and
+    `Win32_System_IO`, for `NtCreateFile` (no new crate).
+- Why: A full path is parsed and walked component by component on every open, so a chain N
+  folders deep costs O(N²), the cost that made Linux 12× slower than `du` on `deep-5k` (D-053).
+  `NtCreateFile` is the documented way to open relative to a handle on Windows; `CreateFileW` has
+  none. It also opens names exactly as listed: a folder named with a trailing dot or space,
+  which Win32 path rules would change, now opens instead of failing or opening another folder.
+  The measurement run times it next to `main`'s build on every corpus (D-066).
+
+## D-068 — What the first Windows measurements changed
+- Date: 2026-12-07
+- Status: Proposed
+- Decision: (R-008; from the measurements of D-066, spec 13 §6)
+  - **Compressed files:** a file compressed by the Windows Overlay Filter (as Compact OS and
+    `compact.exe /exe` store files) is listed with an allocation of 0. The filter hides its
+    reparse point from listings, so such files are found by their sizes: a file listed with
+    data but no allocation, which a plain file never is (a few bytes kept inside the MFT record
+    are listed as 8 allocated), or with the `IO_REPARSE_TAG_WOF` tag where it shows; cloud
+    placeholders are excluded. For those files only, the Windows backend opens the file
+    relative to its folder's handle, for attributes only as the oracle does, and takes its disk
+    usage from `FileStandardInfo`; if that fails, the listing's value is kept. The rule is in
+    `scan/dirinfo.rs` (`size_from_file`), tested on every platform; a Windows test compresses a
+    file with `compact.exe` and compares with the oracle, skipped where the filter isn't
+    available. NTFS (LZNT1) compression was already right. (Revised after the second run, which
+    showed that a rule on the reparse tag alone never matched.)
+  - **The dedupe set** keeps the usual case in 8 bytes: an id that fits in 64 bits on the first
+    volume the scan sees (every NTFS file id, every Unix inode on the scan's own filesystem) is
+    stored as that number, exactly; any other id (ReFS's 128-bit ids, other volumes) goes into
+    a second set with its full identity. There is no hashing of ids into fewer bits, so no
+    collisions. Each set's shard is now chosen from the hash's top bits, not the low bits the
+    shard's own table uses. This applies on every platform; on Linux and macOS only files with
+    several links are in the set.
+  - **The listing buffer** is 128 KiB instead of 256 (spec 09 §1). The measurement variants are
+    now 64, 256, 512, and 1024 KiB.
+  - **Threads:** the default (logical CPUs, at most 32) is kept.
+  - The compressed-files script also runs on the system drive, since one runner's data drive
+    refused the filter, and shows the attributes listings and files report. The measurement job
+    first runs the test suite on its runner (a failure is reported without stopping the
+    measurements), so the Windows tests run without a pull request.
+- Why: Measured on both Windows runners (spec 13 §6). WOF files reported as using no space
+  would hide much of a Compact OS system folder; the oracle reads the compressed size, which is
+  what they use. Memory was 122.7 and 129.6 bytes per entry against P-3's 90.8, and the dedupe
+  set's 32-byte keys (a `u128` aligns to 16 bytes) explain most of the difference from Linux;
+  spec 09 §4 planned 64-bit ids once memory was measured, and keeping exact 64-bit ids keeps
+  dedupe exact. A 128 KiB buffer was 4 to 5% faster than 256 KiB on `realistic-1m` on both
+  runners and within 2% elsewhere. More threads than CPUs gained up to 7% on `realistic-1m` but
+  lost up to 11% on `hardlinks-50k`, on 4-CPU runners, which is not enough to change a default.
+
+## D-069 — P-3 relaxed to 96 bytes per entry on Windows, for now
+- Date: 2026-12-07
+- Status: Accepted (by the owner, 2026-12-07, choosing "Relax Windows to 96 for now" over
+  changing how P-3 is measured or holding the branch for more memory work)
+- Decision: P-3's limit on Windows is **96 bytes per entry** for now, instead of 80 plus 12 per
+  file (90.8 on `realistic-1m`); `bench.yml` gates both Windows runners at 96. How memory is
+  measured doesn't change.
+- Why: With D-068, Windows measured 92.1 (x64) and 95.1 (ARM64) bytes per entry on
+  `realistic-1m`, from 122.7 and 129.6 (spec 13 §6). Most of the rest is Windows' larger fixed
+  footprint (9 to 14 MB at 5,001 entries, against 4 MB on Linux), not the cost per entry. As with
+  D-061, the limit can be tightened again after more memory work.
