@@ -65,3 +65,6 @@ if (Get-Command winget -ErrorAction SilentlyContinue) {
 } else {
     Write-Host 'winget is not installed on this runner; wingetcreate validates when it submits.'
 }
+# Every check passed. Exit 0 explicitly: the step otherwise exits with the last native command's
+# code, which is winget's warning code when that warning was accepted.
+exit 0
