@@ -91,7 +91,8 @@ before sending it.
 - **Tokens:** the publishing jobs run in the GitHub environment `publish`, which only `main` and
   `v*` tags can use. It holds `TAP_TOKEN` (fine-grained: contents write on the tap and the bucket
   only) and `WINGET_TOKEN` (classic, `public_repo`: wingetcreate accepts nothing narrower).
-- Later, if asked for: AUR (`tmdu-bin`), nixpkgs, an apt/dnf repository.
+- Later (planned, not needed for 1.0): an apt and dnf repository on GitHub Pages signed with a key
+  that doesn't expire (R-029, D-071), the AUR package `tmdu-bin` (R-030), and nixpkgs (R-031).
 
 ## 5. Workflows
 All workflows: `permissions: contents: read` by default (a job raises only what it needs), every

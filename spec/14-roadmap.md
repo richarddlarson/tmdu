@@ -40,9 +40,16 @@ measurements and, while they ran, relative opens:
   bucket, winget, crates.io). The binstall metadata is untested (building `cargo-binstall` here
   was refused); try `cargo binstall tmdu` after the first release that carries it.
 
-**Next:** merge the R-012 branch; the owner adds `TAP_TOKEN` and `WINGET_TOKEN` to the `publish`
-environment, publishes 0.1.1 to crates.io, and turns on trusted publishing; then `publish.yml`
-by hand for `v0.1.1`, and the package managers go into the README and release header. The next
+- **R-012 done** apart from winget: the owner added the tokens, published 0.1.1 to crates.io, and
+  turned on trusted publishing; `publish.yml` filled the tap
+  and the bucket for `v0.1.1` and opened the winget pull request (#499439). The README and the
+  release header list the new routes. The owner turned on GitHub's SHA-pinning requirement for
+  actions, and allowed the shipper to start `publish.yml` by hand (a local permission rule).
+- The owner asked for the apt/dnf repository, AUR, and nixpkgs on the roadmap (R-029 to R-031)
+  and chose how the repository is hosted (D-071).
+
+**Next:** the owner accepts Microsoft's CLA on the winget pull request; once it is merged, winget
+goes into the README and release header. `cargo binstall` with the next release. The next
 full `bench.yml` run measures the macOS backend on `realistic-1m` (P-1 to P-3) and gates Windows
 at 96.
 Waiting on the owner: the explorer on Windows and macOS; R-025 when a Mac is at hand (it
@@ -211,12 +218,37 @@ moves there (newest first) and is replaced by the new one.
   section; first draft release `v0.1.0` for the owner to publish (spec 16).
 
 ### R-012 — Package-manager channels
-- **Status:** In progress (2026-12-07; D-070). The tap and bucket repositories exist (created at
-  the owner's request); `cargo xtask manifests` and `publish.yml` are written. Left: the owner's
-  tokens and the first crates.io publish, the 0.1.1 run, then the README and release header.
+- **Status:** Done, apart from winget's approval (2026-12-07; D-070, PR #16). The owner published
+  0.1.1 to crates.io and turned on trusted publishing; `publish.yml`, run by hand for `v0.1.1`,
+  committed the formula to the tap and the manifest to the bucket and opened
+  microsoft/winget-pkgs#499439, which waits on the owner's Microsoft CLA and then Microsoft's
+  review. The README and the release header list Homebrew, Scoop, and `cargo install`; winget joins
+  them once merged. `cargo binstall` is tried with the first release that carries its metadata.
 - **Scope:** Homebrew tap `richarddlarson/homebrew-tap`, a Scoop bucket and a winget manifest,
   publishing to crates.io (claim the `tmdu` name with the first real release), each updated
   automatically when the owner publishes a release (spec 16 §4).
+
+### R-029 — apt and dnf repository
+- **Status:** Planned (the owner's request, 2026-12-07: "add the apt/dnf repo, AUR and nixpkgs to
+  the roadmap"). Not needed for 1.0. How it is hosted is decided: D-071.
+- **Scope:** a signed package repository for the Debian family (Debian, Ubuntu, Mint) and the
+  Fedora family (Fedora, RHEL and its rebuilds, openSUSE), so `apt install tmdu` and
+  `dnf install tmdu` work after a one-time setup and `apt upgrade` / `dnf upgrade` keep tmdu up to
+  date. It serves the `.deb` and `.rpm` files every release already has (dependency-free, so one
+  set fits every release of each family), from GitHub Pages, updated by `publish.yml`: apt's
+  `InRelease` and the RPMs and `repomd.xml` signed with the project's key; the last few versions
+  kept. The README gives the setup commands (`signed-by=` on apt), with the key's fingerprint.
+
+### R-030 — AUR package `tmdu-bin`
+- **Status:** Planned (the owner's request, 2026-12-07). Not needed for 1.0.
+- **Scope:** a `tmdu-bin` recipe in the Arch User Repository that installs the release binary, the
+  man page, and the completions, checked against `SHA256SUMS`; `publish.yml` updates it on each
+  release (an AUR account and SSH key for the owner).
+
+### R-031 — nixpkgs
+- **Status:** Planned (the owner's request, 2026-12-07). Not needed for 1.0.
+- **Scope:** a pull request to nixpkgs adding tmdu, built from source with `rustPlatform`, and its
+  maintainer entry; later versions are usually updated by nixpkgs' own bots.
 
 **1.0** is R-001 to R-012 and R-025 done, the targets of spec 13 met, and a period of real use on all three
 platforms.
