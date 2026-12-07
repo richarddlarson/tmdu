@@ -60,7 +60,8 @@ measurements. Done:
 - The owner had PR #10 merged (`2b5beaa`) and the `v0.1.0` tag pushed; the release run passed
   and the owner published **tmdu 0.1.0 (beta)**. On branch `session/2026-12-06-after-0.1.0`: the
   release header no longer names package managers that don't exist yet, and at the owner's
-  request the published 0.1.0 notes were corrected the same way. The branch is pushed; no PR yet.
+  request the published 0.1.0 notes were corrected the same way. The owner had it pushed as a PR
+  to merge once green, and accepted D-064; no decision is Proposed now.
 
 **Next:** R-012
 (Homebrew, Scoop, winget, crates.io), which brings the package managers back into the release
