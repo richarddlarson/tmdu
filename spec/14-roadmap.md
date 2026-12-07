@@ -9,7 +9,7 @@ Status values: **Idea** (captured, not designed) · **Planned** (designed, sched
 **In progress** · **Done**.
 
 ## Where we left off (updated at the end of each working session)
-**2026-12-06 (session 4; branch `session/2026-12-06-macos`, PR #9):** PR #8 (the Windows
+**2026-12-06 (session 4; branch `session/2026-12-06-macos`, PR #9, then `session/2026-12-06-decisions`):** PR #8 (the Windows
 backend, D-056) was pushed, fixed (the `--version` text), and merged as the owner asked: all 17
 checks passed, the Windows backend's tests passed on its first run, and CI, CodeQL, and Scorecard
 passed on `main` at `5e88c2e`. On Windows `realistic-100k` takes 0.167 s (x64) and 0.133 s (ARM64),
@@ -41,8 +41,19 @@ measurements. Done:
   accepted D-037, D-039, and D-040 (D-040's list of Actions now includes the CodeQL and benchmark
   ones added since), then as a batch the 25 still Proposed from the kick-off session (D-003 to
   D-035) and D-004's toolchain version and edition. No decision is Proposed now.
+- **OpenSSF Scorecard** (6.4 on 2026-12-06): the owner asked for what can be done now. The
+  rustup install in CI is pinned and checked by hash (D-062, Pinned-Dependencies); the parsers
+  are fuzzed with ClusterFuzzLite, the owner's one exception to D-040 (D-063, Fuzzing);
+  `CONTRIBUTING.md` states the test policy. The Best Practices badge needs the owner to register
+  the project at bestpractices.dev (answers drafted for them). What the score still lacks needs
+  time (Maintained, after 2027-03-04), releases (Signed-Releases, Packaging), or other people
+  (Code-Review, Contributors, Branch-Protection).
+- **R-011 started** (D-064): `cargo xtask dist`, the install scripts, and `release.yml`, whose
+  manual run is a dry run.
 
-**Next:** the next full `bench.yml` run measures the macOS backend on `realistic-1m` (P-1 to P-3).
+**Next:** push this branch and dry-run `release.yml` on GitHub; then the README's install section
+and the 0.1.0 version commit, and the owner's tag. The next full `bench.yml` run measures the
+macOS backend on `realistic-1m` (P-1 to P-3).
 Waiting on the owner: the explorer on Windows and macOS; R-025 when a Mac is at hand (it also
 checks why Apple Silicon uses more memory, D-061); the Windows measurements (on hold).
 

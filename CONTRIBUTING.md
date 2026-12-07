@@ -58,6 +58,8 @@ filesystem; an encrypted or network one slows the scan being measured. See
 - **Dependencies:** few, and permissively licensed ([spec 15](spec/15-licensing-and-sbom.md));
   `cargo deny check` enforces the license list. A new dependency is a decision in the spec.
 - **`unsafe`:** only in the platform scanner modules, each block with a `// SAFETY:` comment.
+- **Tests:** new behavior and every bug fix come with tests in the same pull request
+  ([spec 18](spec/18-testing.md)); a new parser of outside data also gets a fuzz target in `fuzz/`.
 - **Performance changes** come with benchmark numbers ([spec 13](spec/13-performance.md)).
 - **Pull requests:** one per piece of work, merged with a merge commit after every CI check passes.
   Say what changed, which decisions (D-numbers) it records, and how you tested it.
