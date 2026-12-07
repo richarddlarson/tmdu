@@ -1209,7 +1209,8 @@ Template:
 
 ## D-067 — Windows: open subdirectories relative to the parent's handle
 - Date: 2026-12-07
-- Status: Proposed (kept only if the measurements show a gain, D-024)
+- Status: Accepted (by the owner, 2026-12-07); the measurements next to `main` still confirm
+  it (D-024)
 - Decision: (R-008; spec 09 §1's "later [measure]"; the owner asked to start it while the
   measurements run) The Windows backend does what D-053 does on Linux and macOS:
   - After listing a directory it keeps the directory's handle for its subdirectories, and opens
