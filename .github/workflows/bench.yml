@@ -141,6 +141,13 @@ jobs:
             TMDU_LISTING_KIB=$kib cargo build --release --locked --target "$TARGET" -p tmdu \
               --target-dir "$RUNNER_TEMP/kib-$kib"
           done
+      - name: Tests (the scanner against the oracle, on this runner)
+        # A failure is reported, but the measurements still run.
+        continue-on-error: true
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: cargo test --workspace --locked --target "$TARGET" -- --nocapture
       - name: Compressed files (spec 09 §3)
         shell: pwsh
         env:

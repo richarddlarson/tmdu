@@ -52,6 +52,15 @@ function Read-Scan([string[]] $Arguments) {
     return $sizes
 }
 
+# The attributes a directory listing shows (FindFirstFile) and the file's own (GetFileAttributes):
+# the filter may hide its reparse point from one or both.
+$listed = @{}
+foreach ($method in $methods) {
+    foreach ($entry in [IO.DirectoryInfo]::new((Join-Path $Dir $method)).EnumerateFiles()) {
+        $listed["$method/$($entry.Name)"] = $entry.Attributes
+    }
+}
+
 $listing = Read-Scan @()
 $oracle = Read-Scan @('--backend', 'portable')
 # Directory entries are updated lazily (spec 09 §3): list again after a pause to see whether the
@@ -66,14 +75,15 @@ $filesystem = (New-Object IO.DriveInfo $drive).DriveFormat
 $null = $out.AppendLine("## Compressed files on Windows ($arch, $drive, $filesystem)`n")
 $null = $out.AppendLine('Bytes. "Listing" is the Windows backend (the directory listing); "oracle" is the portable backend (each file''s own record).')
 $null = $out.AppendLine('')
-$null = $out.AppendLine('| Method | File | Apparent | Disk, listing | Disk, oracle | Disk, listing 10 s later | Same? |')
-$null = $out.AppendLine('|---|---|---:|---:|---:|---:|---|')
+$null = $out.AppendLine('| Method | File | Apparent | Disk, listing | Disk, oracle | Disk, listing 10 s later | Same? | Attributes, listed / own |')
+$null = $out.AppendLine('|---|---|---:|---:|---:|---:|---|---|')
 foreach ($method in $methods) {
     foreach ($name in 'text-1m.txt', 'random-1m.bin', 'small.txt') {
         $key = "$method/$name"
         $a = $listing[$key]; $o = $oracle[$key]; $l = $later[$key]
         $same = if ($a.disk -eq $o.disk -and $a.apparent -eq $o.apparent) { 'yes' } else { '**no**' }
-        $null = $out.AppendLine("| $method | $name | $($a.apparent) | $($a.disk) | $($o.disk) | $($l.disk) | $same |")
+        $own = [IO.File]::GetAttributes((Join-Path (Join-Path $Dir $method) $name))
+        $null = $out.AppendLine("| $method | $name | $($a.apparent) | $($a.disk) | $($o.disk) | $($l.disk) | $same | $($listed[$key]) / $own |")
     }
 }
 $report = $out.ToString()

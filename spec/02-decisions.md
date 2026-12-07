@@ -1239,14 +1239,18 @@ Template:
 - Date: 2026-12-07
 - Status: Proposed
 - Decision: (R-008; from the measurements of D-066, spec 13 §6)
-  - **Compressed files:** a file compressed by the Windows Overlay Filter (reparse tag
-    `IO_REPARSE_TAG_WOF`, as Compact OS and `compact.exe /exe` store files) is listed with an
-    allocation of 0. For those files only, the Windows backend opens the file relative to its
-    folder's handle, for attributes only as the oracle does, and takes its disk usage from
-    `FileStandardInfo`; if that fails, the listing's value is kept. The rule is in
+  - **Compressed files:** a file compressed by the Windows Overlay Filter (as Compact OS and
+    `compact.exe /exe` store files) is listed with an allocation of 0. The filter hides its
+    reparse point from listings, so such files are found by their sizes: a file listed with
+    data but no allocation, which a plain file never is (a few bytes kept inside the MFT record
+    are listed as 8 allocated), or with the `IO_REPARSE_TAG_WOF` tag where it shows; cloud
+    placeholders are excluded. For those files only, the Windows backend opens the file
+    relative to its folder's handle, for attributes only as the oracle does, and takes its disk
+    usage from `FileStandardInfo`; if that fails, the listing's value is kept. The rule is in
     `scan/dirinfo.rs` (`size_from_file`), tested on every platform; a Windows test compresses a
     file with `compact.exe` and compares with the oracle, skipped where the filter isn't
-    available. NTFS (LZNT1) compression was already right.
+    available. NTFS (LZNT1) compression was already right. (Revised after the second run, which
+    showed that a rule on the reparse tag alone never matched.)
   - **The dedupe set** keeps the usual case in 8 bytes: an id that fits in 64 bits on the first
     volume the scan sees (every NTFS file id, every Unix inode on the scan's own filesystem) is
     stored as that number, exactly; any other id (ReFS's 128-bit ids, other volumes) goes into
@@ -1258,7 +1262,9 @@ Template:
     now 64, 256, 512, and 1024 KiB.
   - **Threads:** the default (logical CPUs, at most 32) is kept.
   - The compressed-files script also runs on the system drive, since one runner's data drive
-    refused the filter.
+    refused the filter, and shows the attributes listings and files report. The measurement job
+    first runs the test suite on its runner (a failure is reported without stopping the
+    measurements), so the Windows tests run without a pull request.
 - Why: Measured on both Windows runners (spec 13 §6). WOF files reported as using no space
   would hide much of a Compact OS system folder; the oracle reads the compressed size, which is
   what they use. Memory was 122.7 and 129.6 bytes per entry against P-3's 90.8, and the dedupe

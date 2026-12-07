@@ -227,8 +227,12 @@ impl Backend for Windows {
                         Ok(info) => {
                             let name = names::wtf8_from_wide(info.name.iter().copied());
                             let mut meta = self.meta(&info);
-                            if dirinfo::size_from_file(info.attributes, info.reparse_tag)
-                                && let Some(disk) = own_allocation(file, &info.name)
+                            if dirinfo::size_from_file(
+                                info.attributes,
+                                info.reparse_tag,
+                                info.allocation,
+                                info.end_of_file,
+                            ) && let Some(disk) = own_allocation(file, &info.name)
                             {
                                 meta.disk = disk;
                             }
@@ -585,7 +589,7 @@ mod tests {
 
     /// A file compressed by the Windows Overlay Filter is listed with no allocation; its size
     /// comes from its own record, as the oracle reads it (D-068). Skipped where `compact.exe`
-    /// can't use the filter (some runners' data drives).
+    /// can't use the filter (one runner's data drive refused it).
     #[test]
     fn wof_files_report_their_compressed_size() {
         let root = tempfile::tempdir().unwrap();
@@ -598,11 +602,11 @@ mod tests {
             .status()
             .is_ok_and(|status| status.success());
         let oracle = query(&path).unwrap();
-        if !compacted || oracle.reparse_tag != dirinfo::REPARSE_TAG_WOF {
+        if !compacted || oracle.allocation >= oracle.end_of_file {
             eprintln!("WOF compression isn't available here; skipped");
             return;
         }
-        assert!(oracle.allocation > 0 && oracle.allocation < oracle.end_of_file);
+        assert!(oracle.allocation > 0);
 
         let mut out = RecordBuilder::default();
         Windows::new()

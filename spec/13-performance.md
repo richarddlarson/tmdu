@@ -101,6 +101,8 @@ Results of adopted and rejected optimizations, newest first. Machine "i7" is an 
 
 | Date | Change | Platform, filesystem, machine | Before | After | Kept? |
 |------|--------|-------------------------------|--------|-------|-------|
+| 2026-12-07 | Relative opens (D-067), run 47877240927 (`main` is full paths, 256 KiB, the old dedupe set) | Windows x64 / ARM64 runners, NTFS | `realistic-1m` 1.596 s / 2.316 s; `deep-5k` 0.816 / 0.946; `hardlinks-50k` 0.088 / 0.062 | 1.506 / 2.172; 0.803 / 0.852; 0.085 / 0.054; `flat-200k` within 2% | Yes |
+| 2026-12-07 | 8-byte dedupe keys (D-068), run 47877240927 | Windows x64 / ARM64 runners, NTFS, `realistic-1m` | 122.7 / 129.6 B/entry (run 47860633352) | 92.1 / 95.1 B/entry | Yes |
 | 2026-12-07 | Listing buffer 128 KiB instead of 256 (D-068), run 47860633352 | Windows x64 / ARM64 runners, NTFS, `realistic-1m` | 1.913 s / 2.427 s | 1.838 s / 2.308 s; `flat-200k`, `hardlinks-50k` within 2% | Yes |
 | 2026-12-07 | Windows backend, first full run (D-056), run 47860633352 | Windows x64 / ARM64 runners, NTFS, `realistic-1m` | 17.440 s / 42.396 s (portable, run 47622238721) | 1.913 s / 2.427 s (P-1 1.02× / 1.04×) | Yes |
 | 2026-12-06 | macOS backend (D-057), PR #9 `bench.yml --quick` | macOS Intel / Apple Silicon runners, APFS, `realistic-100k` | 0.640 s / 0.591 s (portable) | 0.127 s / 0.251 s (P-1 1.03× / 1.20×) | Yes |
@@ -162,6 +164,37 @@ D-068), 10 warm runs each, seconds; peak memory is the peak working set (D-066).
   opened by its full path, the cost D-067 removes. One thread is fastest, as on Linux.
 - **Compressed files** (spec 09 §3): the listing reports 0 bytes on disk for files compressed
   by the Windows Overlay Filter, while the oracle reads the compressed size; fixed by D-068.
+
+### The second Windows run (2026-12-07, run 47877240927, branch at `a08c003`)
+With D-067 and D-068; `main` is the build before both. Seconds, 10 warm runs.
+
+| Runner | Corpus | Floor | tmdu | P-1 | `-j 1` | `main` | Bytes/entry (P-3) |
+|---|---|---|---|---|---|---|---|
+| Windows x64 | `realistic-1m` | 1.477 | 1.506 | 1.02× | 3.883 | 1.596 | **92.1** |
+| | `flat-200k` | 0.133 | 0.204 | 1.54× | 0.204 | 0.206 | 237.6 |
+| | `hardlinks-50k` | 0.053 | 0.085 | 1.62× | 0.106 | 0.088 | 158.7 |
+| | `deep-5k` | 0.723 | 0.803 | 1.11× | 0.611 | 0.816 | – |
+| Windows ARM64 | `realistic-1m` | 2.280 | 2.172 | 0.95× | 5.306 | 2.316 | **95.1** |
+| | `flat-200k` | 0.122 | 0.179 | 1.47× | 0.179 | 0.183 | 251.3 |
+| | `hardlinks-50k` | 0.042 | 0.054 | 1.30× | 0.115 | 0.062 | 190.2 |
+| | `deep-5k` | 0.843 | 0.852 | 1.01× | 0.590 | 0.946 | – |
+
+- **Relative opens (D-067)** are never slower than full paths and up to 13% faster
+  (`hardlinks-50k` on ARM64); on `deep-5k` 2% (x64) and 10% (ARM64). Unlike Linux (D-053),
+  `deep-5k` stays slow, about 0.8 s, and the floor too: the cost is not tmdu's path parsing but
+  something in Windows that grows with depth on every open, most likely filter drivers (such as
+  the antivirus) building each file's full name. tmdu can't avoid it.
+- **Memory** is 92.1 and 95.1 bytes per entry, from 122.7 and 129.6, still above P-3's 90.8.
+  Windows has a larger fixed footprint than Linux: `deep-5k` (5,001 entries) peaks at 9.3 MB
+  (x64) and 13.9 MB (ARM64) against 4.1 MB on Linux, which is 5 to 10 bytes per entry at
+  `realistic-1m`. Without it, Windows would be within the limit.
+- **Listing buffer:** 128 KiB is 4 to 6% faster than 64, 256, 512, and 1024 KiB on x64
+  `realistic-1m`, and within 1% of them on ARM64; kept.
+- **Threads:** as in the first run (`-j 8` and `-j 16` 3 to 5% faster on `realistic-1m`, 8 to 14%
+  slower on `hardlinks-50k` on x64); the default stays.
+- **Compressed files:** still listed with no allocation on both drives of both runners (the x64
+  system drive accepts the filter): the fix of D-068 looked for the WOF reparse tag, which the
+  filter hides from listings. Revised to find such files by their sizes (D-068).
 
 ### The macOS backend's first run (2026-12-06, PR #9, `bench.yml --quick`, run 47688466919)
 `realistic-100k` (100,001 entries), 5 warm runs, shared GitHub runners, seconds. `main` is the

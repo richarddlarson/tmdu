@@ -25,8 +25,9 @@ kept only if benchmarks show a gain (D-024).
 - Extended-length paths avoid the 260-character `MAX_PATH` limit and the cost of Win32 path
   normalization. Paths are shown without the `\\?\` prefix.
 - **Subdirectories open relative to the parent's handle** (`NtCreateFile` with a root directory,
-  the Windows equivalent of `openat`; at most 256 handles kept, D-067) instead of by full path;
-  **[measure]** kept only if it helps. The starting folder, and directories whose parent kept no
+  the Windows equivalent of `openat`; at most 256 handles kept, D-067) instead of by full path:
+  never slower, up to 13% faster (spec 13 §6). Deep chains stay slower than on Linux, as
+  Windows itself spends time per open that grows with depth. The starting folder, and directories whose parent kept no
   handle, are opened by full path.
 
 ## 2. Reparse points: which are links
@@ -50,12 +51,13 @@ kept only if benchmarks show a gain (D-024).
   entry the file was last changed through is current, and a file being written may show its old size
   until it is closed. The oracle (§6) reads the file's own record and may differ in those cases;
   the oracle tests create their fixtures before scanning so they are unaffected.
-- **Files compressed by the Windows Overlay Filter** (reparse tag `IO_REPARSE_TAG_WOF`, used by
-  Compact OS and `compact.exe /exe`) are listed with an allocation of 0, as their data is kept in
-  a stream the listing doesn't count; the file's own record reports the compressed size
-  (measured, spec 13 §6). For these files only, the backend opens the file relative to its folder
-  for attributes and reads `FileStandardInfo`, as the oracle does (D-068). NTFS compression
-  (LZNT1) is listed correctly.
+- **Files compressed by the Windows Overlay Filter** (used by Compact OS and `compact.exe /exe`)
+  are listed with an allocation of 0, as their data is kept in a stream the listing doesn't
+  count, and the filter hides their reparse point from listings; the file's own record reports
+  the compressed size (measured, spec 13 §6). A file listed with data but no allocation (never a
+  plain file: even a few bytes inside the MFT record are listed as allocated), and not a cloud
+  placeholder, is opened relative to its folder for attributes, and its `FileStandardInfo` is
+  used, as the oracle does (D-068). NTFS compression (LZNT1) is listed correctly.
 
 ## 4. Hard links
 - The listing has no link count, so on volumes that support hard links (`FILE_SUPPORTS_HARD_LINKS`

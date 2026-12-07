@@ -148,14 +148,25 @@ const NAME_SURROGATE: u32 = 0x2000_0000;
 /// `IO_REPARSE_TAG_WOF`: a file compressed by the Windows Overlay Filter, as Compact OS does.
 pub const REPARSE_TAG_WOF: u32 = 0x8000_0017;
 
-/// True if the listing's disk usage for this entry is wrong and must be read from the file
-/// itself (spec 09 §3, D-068): a file compressed by the Windows Overlay Filter is listed with an
-/// allocation of 0, as its data lives in a stream the listing doesn't count, while the file's own
-/// record reports the compressed size.
-pub fn size_from_file(attributes: u32, reparse_tag: u32) -> bool {
-    attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0
-        && attributes & FILE_ATTRIBUTE_DIRECTORY == 0
-        && reparse_tag == REPARSE_TAG_WOF
+/// True if the listing's disk usage for a file may be wrong and must be read from the file itself
+/// (spec 09 §3, D-068). A file compressed by the Windows Overlay Filter is listed with an
+/// allocation of 0, as its data lives in a stream the listing doesn't count, while its own record
+/// reports the compressed size; the filter hides its reparse point from listings, so such a file
+/// is found by its sizes: data but no allocation, which a plain file never has (even a few bytes
+/// kept inside the MFT record are listed as allocated). Cloud placeholders, whose data is
+/// legitimately elsewhere, are not opened.
+pub fn size_from_file(
+    attributes: u32,
+    reparse_tag: u32,
+    allocation: u64,
+    end_of_file: u64,
+) -> bool {
+    let cloud = FILE_ATTRIBUTE_OFFLINE
+        | FILE_ATTRIBUTE_RECALL_ON_OPEN
+        | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS;
+    attributes & FILE_ATTRIBUTE_DIRECTORY == 0
+        && attributes & cloud == 0
+        && (reparse_tag == REPARSE_TAG_WOF || (allocation == 0 && end_of_file > 0))
 }
 
 /// What an entry is, from its attributes and reparse tag (spec 09 §2): a reparse point is a link
@@ -290,13 +301,23 @@ mod tests {
     }
 
     #[test]
-    fn only_wof_files_need_their_own_size() {
-        assert!(size_from_file(0x420, REPARSE_TAG_WOF));
-        // Not a reparse point, a folder, or another tag (cloud file, deduplication, link).
-        assert!(!size_from_file(0x20, REPARSE_TAG_WOF));
-        assert!(!size_from_file(0x410, REPARSE_TAG_WOF));
-        assert!(!size_from_file(0x420, 0x9000_601A));
-        assert!(!size_from_file(0x420, 0x8000_0013));
-        assert!(!size_from_file(0x420, 0xA000_000C));
+    fn files_listed_without_allocation_need_their_own_size() {
+        // A WOF file as listed: data, no allocation, and the reparse point hidden; or with the
+        // tag showing.
+        assert!(size_from_file(0x20, 0, 0, 1_048_576));
+        assert!(size_from_file(0x420, REPARSE_TAG_WOF, 0, 1_048_576));
+        // Plain files, small ones inside the MFT record, and empty ones are listed correctly.
+        assert!(!size_from_file(0x20, 0, 1_048_576, 1_048_576));
+        assert!(!size_from_file(0x20, 0, 8, 6));
+        assert!(!size_from_file(0x20, 0, 0, 0));
+        // Folders and cloud placeholders are never opened for this.
+        assert!(!size_from_file(0x10, 0, 0, 4096));
+        assert!(!size_from_file(
+            0x20 | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS,
+            0x9000_601A,
+            0,
+            4096
+        ));
+        assert!(!size_from_file(0x20 | FILE_ATTRIBUTE_OFFLINE, 0, 0, 4096));
     }
 }
