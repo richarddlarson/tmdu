@@ -23,8 +23,9 @@ use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 
 use windows_sys::Wdk::Foundation::OBJECT_ATTRIBUTES;
 use windows_sys::Wdk::Storage::FileSystem::{
-    FILE_DIRECTORY_FILE, FILE_OPEN, FILE_OPEN_FOR_BACKUP_INTENT, FILE_OPEN_REPARSE_POINT,
-    FILE_SYNCHRONOUS_IO_NONALERT, NtCreateFile,
+    FILE_DIRECTORY_FILE, FILE_NON_DIRECTORY_FILE, FILE_OPEN, FILE_OPEN_FOR_BACKUP_INTENT,
+    FILE_OPEN_REPARSE_POINT, FILE_SYNCHRONOUS_IO_NONALERT, NTCREATEFILE_CREATE_OPTIONS,
+    NtCreateFile,
 };
 use windows_sys::Win32::Foundation::{
     CloseHandle, ERROR_INVALID_FUNCTION, ERROR_INVALID_LEVEL, ERROR_INVALID_PARAMETER,
@@ -81,11 +82,11 @@ const FILE_SUPPORTS_HARD_LINKS: u32 = 0x0040_0000;
 /// call needs.
 const BUFFER_WORDS: usize = listing_kib(option_env!("TMDU_LISTING_KIB")) * 1024 / 8;
 
-/// The listing buffer's size in KiB: 256, or for measurements only, the value of
-/// `TMDU_LISTING_KIB` when tmdu is built (4 to 4096; D-066). Release builds never set it.
+/// The listing buffer's size in KiB: 128 (measured, D-068), or for measurements only, the value
+/// of `TMDU_LISTING_KIB` when tmdu is built (4 to 4096; D-066). Release builds never set it.
 const fn listing_kib(setting: Option<&str>) -> usize {
     let Some(text) = setting else {
-        return 256;
+        return 128;
     };
     let digits = text.as_bytes();
     let mut kib = 0;
@@ -225,7 +226,13 @@ impl Backend for Windows {
                         Ok(info) if info.is_dot() => {}
                         Ok(info) => {
                             let name = names::wtf8_from_wide(info.name.iter().copied());
-                            out.push(&name, self.meta(&info));
+                            let mut meta = self.meta(&info);
+                            if dirinfo::size_from_file(info.attributes, info.reparse_tag)
+                                && let Some(disk) = own_allocation(file, &info.name)
+                            {
+                                meta.disk = disk;
+                            }
+                            out.push(&name, meta);
                         }
                         Err(dirinfo::Malformed) => {
                             out.skip();
@@ -270,7 +277,39 @@ fn open_job(dir: &DirJob) -> io::Result<File> {
 /// name is passed to the filesystem as listed, without Win32 path rules.
 fn open_relative(parent: &File, name: &OsStr) -> io::Result<File> {
     let wide: Vec<u16> = name.encode_wide().collect();
-    let length = u16::try_from(size_of_val(wide.as_slice()))
+    open_at(
+        parent,
+        &wide,
+        FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES | SYNCHRONIZE,
+        FILE_DIRECTORY_FILE,
+    )
+}
+
+/// The disk usage of the file `name` inside `dir`, from the file's own record, for entries the
+/// listing reports wrongly (D-068). The file is opened for attributes only, as the oracle opens
+/// it (spec 09 §6): no data is read. `None` if it can't be read; the listing's value is kept.
+fn own_allocation(dir: &File, name: &[u16]) -> Option<u64> {
+    let file = open_at(
+        dir,
+        name,
+        FILE_READ_ATTRIBUTES | SYNCHRONIZE,
+        FILE_NON_DIRECTORY_FILE,
+    )
+    .ok()?;
+    let standard = by_handle::<FILE_STANDARD_INFO>(handle(&file), FileStandardInfo).ok()?;
+    u64::try_from(standard.AllocationSize).ok()
+}
+
+/// Opens `name` inside `parent` with `NtCreateFile` (D-067): an existing entry only, sharing
+/// everything, synchronous, with backup intent, as the link itself if it is one, and with the
+/// given access and the extra `options` (directory or not).
+fn open_at(
+    parent: &File,
+    wide: &[u16],
+    access: u32,
+    options: NTCREATEFILE_CREATE_OPTIONS,
+) -> io::Result<File> {
+    let length = u16::try_from(size_of_val(wide))
         .map_err(|_| io::Error::from(io::ErrorKind::InvalidFilename))?;
     let object_name = UNICODE_STRING {
         Length: length,
@@ -290,19 +329,19 @@ fn open_relative(parent: &File, name: &OsStr) -> io::Result<File> {
     let mut opened: HANDLE = null_mut();
     // SAFETY: `parent` is an open directory handle that outlives the call; `attributes` and the
     // `UNICODE_STRING` it points to are live locals, and the string's buffer (`wide`) holds
-    // `length` bytes and is not freed before the call returns; `opened` and `status_block` are
-    // live locals the call writes; no allocation size or extended attributes are passed.
+    // `length` bytes and is borrowed for the whole call; `opened` and `status_block` are live
+    // locals the call writes; no allocation size or extended attributes are passed.
     let status = unsafe {
         NtCreateFile(
             &raw mut opened,
-            FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES | SYNCHRONIZE,
+            access,
             &raw const attributes,
             &raw mut status_block,
             null(),
             0,
             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
             FILE_OPEN,
-            FILE_DIRECTORY_FILE
+            options
                 | FILE_SYNCHRONOUS_IO_NONALERT
                 | FILE_OPEN_FOR_BACKUP_INTENT
                 | FILE_OPEN_REPARSE_POINT,
@@ -542,6 +581,42 @@ mod tests {
         assert!(matches!(keeper.keep(file, &mut out), Opened::Own(_)));
         drop((child, opened));
         assert_eq!(keeper.count.load(Ordering::Relaxed), 0);
+    }
+
+    /// A file compressed by the Windows Overlay Filter is listed with no allocation; its size
+    /// comes from its own record, as the oracle reads it (D-068). Skipped where `compact.exe`
+    /// can't use the filter (some runners' data drives).
+    #[test]
+    fn wof_files_report_their_compressed_size() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("text.txt");
+        std::fs::write(&path, "tmdu compresses this line. ".repeat(40_000)).unwrap();
+        let compacted = std::process::Command::new("compact.exe")
+            .args(["/c", "/q", "/exe:xpress4k"])
+            .arg(&path)
+            .stdout(std::process::Stdio::null())
+            .status()
+            .is_ok_and(|status| status.success());
+        let oracle = query(&path).unwrap();
+        if !compacted || oracle.reparse_tag != dirinfo::REPARSE_TAG_WOF {
+            eprintln!("WOF compression isn't available here; skipped");
+            return;
+        }
+        assert!(oracle.allocation > 0 && oracle.allocation < oracle.end_of_file);
+
+        let mut out = RecordBuilder::default();
+        Windows::new()
+            .read_dir(&job(root.path().to_path_buf(), None), &mut out)
+            .unwrap();
+        let (_, _, meta) = out
+            .entries
+            .iter()
+            .find(|(start, len, _)| {
+                out.names[*start as usize..(*start + *len) as usize] == *b"text.txt"
+            })
+            .expect("the file is listed");
+        assert_eq!(meta.disk, oracle.allocation);
+        assert_eq!(meta.apparent, oracle.end_of_file);
     }
 
     /// Names that Win32 paths would change, such as a trailing dot, open as listed (D-067).

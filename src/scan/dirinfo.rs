@@ -145,6 +145,18 @@ pub const FILE_ATTRIBUTE_RECALL_ON_OPEN: u32 = 0x4_0000;
 pub const FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS: u32 = 0x40_0000;
 /// The bit of a reparse tag that marks a name surrogate: a link to another place.
 const NAME_SURROGATE: u32 = 0x2000_0000;
+/// `IO_REPARSE_TAG_WOF`: a file compressed by the Windows Overlay Filter, as Compact OS does.
+pub const REPARSE_TAG_WOF: u32 = 0x8000_0017;
+
+/// True if the listing's disk usage for this entry is wrong and must be read from the file
+/// itself (spec 09 §3, D-068): a file compressed by the Windows Overlay Filter is listed with an
+/// allocation of 0, as its data lives in a stream the listing doesn't count, while the file's own
+/// record reports the compressed size.
+pub fn size_from_file(attributes: u32, reparse_tag: u32) -> bool {
+    attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0
+        && attributes & FILE_ATTRIBUTE_DIRECTORY == 0
+        && reparse_tag == REPARSE_TAG_WOF
+}
 
 /// What an entry is, from its attributes and reparse tag (spec 09 §2): a reparse point is a link
 /// only if its tag is a name surrogate (symbolic link, junction, volume mount point); other
@@ -275,5 +287,16 @@ mod tests {
             Flags::CLOUD_PLACEHOLDER
         );
         assert_eq!(flags(0x20), Flags::NONE);
+    }
+
+    #[test]
+    fn only_wof_files_need_their_own_size() {
+        assert!(size_from_file(0x420, REPARSE_TAG_WOF));
+        // Not a reparse point, a folder, or another tag (cloud file, deduplication, link).
+        assert!(!size_from_file(0x20, REPARSE_TAG_WOF));
+        assert!(!size_from_file(0x410, REPARSE_TAG_WOF));
+        assert!(!size_from_file(0x420, 0x9000_601A));
+        assert!(!size_from_file(0x420, 0x8000_0013));
+        assert!(!size_from_file(0x420, 0xA000_000C));
     }
 }

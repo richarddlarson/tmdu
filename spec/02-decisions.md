@@ -89,6 +89,7 @@ Template:
 - [D-065](#d-065--0x-releases-are-betas-not-pre-releases) `0.x` releases are betas, not pre-releases
 - [D-066](#d-066--how-windows-is-measured) How Windows is measured
 - [D-067](#d-067--windows-open-subdirectories-relative-to-the-parents-handle) Windows: open subdirectories relative to the parent's handle
+- [D-068](#d-068--what-the-first-windows-measurements-changed) What the first Windows measurements changed
 <!-- index:end -->
 
 ---
@@ -1233,3 +1234,36 @@ Template:
   none. It also opens names exactly as listed: a folder named with a trailing dot or space,
   which Win32 path rules would change, now opens instead of failing or opening another folder.
   The measurement run times it next to `main`'s build on every corpus (D-066).
+
+## D-068 — What the first Windows measurements changed
+- Date: 2026-12-07
+- Status: Proposed
+- Decision: (R-008; from the measurements of D-066, spec 13 §6)
+  - **Compressed files:** a file compressed by the Windows Overlay Filter (reparse tag
+    `IO_REPARSE_TAG_WOF`, as Compact OS and `compact.exe /exe` store files) is listed with an
+    allocation of 0. For those files only, the Windows backend opens the file relative to its
+    folder's handle, for attributes only as the oracle does, and takes its disk usage from
+    `FileStandardInfo`; if that fails, the listing's value is kept. The rule is in
+    `scan/dirinfo.rs` (`size_from_file`), tested on every platform; a Windows test compresses a
+    file with `compact.exe` and compares with the oracle, skipped where the filter isn't
+    available. NTFS (LZNT1) compression was already right.
+  - **The dedupe set** keeps the usual case in 8 bytes: an id that fits in 64 bits on the first
+    volume the scan sees (every NTFS file id, every Unix inode on the scan's own filesystem) is
+    stored as that number, exactly; any other id (ReFS's 128-bit ids, other volumes) goes into
+    a second set with its full identity. There is no hashing of ids into fewer bits, so no
+    collisions. Each set's shard is now chosen from the hash's top bits, not the low bits the
+    shard's own table uses. This applies on every platform; on Linux and macOS only files with
+    several links are in the set.
+  - **The listing buffer** is 128 KiB instead of 256 (spec 09 §1). The measurement variants are
+    now 64, 256, 512, and 1024 KiB.
+  - **Threads:** the default (logical CPUs, at most 32) is kept.
+  - The compressed-files script also runs on the system drive, since one runner's data drive
+    refused the filter.
+- Why: Measured on both Windows runners (spec 13 §6). WOF files reported as using no space
+  would hide much of a Compact OS system folder; the oracle reads the compressed size, which is
+  what they use. Memory was 122.7 and 129.6 bytes per entry against P-3's 90.8, and the dedupe
+  set's 32-byte keys (a `u128` aligns to 16 bytes) explain most of the difference from Linux;
+  spec 09 §4 planned 64-bit ids once memory was measured, and keeping exact 64-bit ids keeps
+  dedupe exact. A 128 KiB buffer was 4 to 5% faster than 256 KiB on `realistic-1m` on both
+  runners and within 2% elsewhere. More threads than CPUs gained up to 7% on `realistic-1m` but
+  lost up to 11% on `hardlinks-50k`, on 4-CPU runners, which is not enough to change a default.

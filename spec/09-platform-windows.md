@@ -13,8 +13,8 @@ kept only if benchmarks show a gain (D-024).
   FILE_FLAG_OPEN_REPARSE_POINT` (the second makes a directory that turned into a link open as the
   link, not its target).
 - List it with `GetFileInformationByHandleEx` and the **`FileIdExtdDirectoryRestartInfo`** /
-  **`FileIdExtdDirectoryInfo`** classes into a large reusable per-thread buffer (256 KiB,
-  **[measure]** 64 KiB to 1 MiB; for measuring, builds can set another size with
+  **`FileIdExtdDirectoryInfo`** classes into a reusable per-thread buffer of 128 KiB (measured
+  from 64 KiB to 1 MiB, D-068; for measuring, builds can set another size with
   `TMDU_LISTING_KIB`, D-066). Each `FILE_ID_EXTD_DIR_INFO` entry has the name, attributes,
   `EndOfFile` (apparent size), `AllocationSize` (disk usage, already accounting for NTFS compression,
   sparse files, and data stored inside the MFT record), the reparse tag, and the 128-bit file id.
@@ -50,14 +50,20 @@ kept only if benchmarks show a gain (D-024).
   entry the file was last changed through is current, and a file being written may show its old size
   until it is closed. The oracle (§6) reads the file's own record and may differ in those cases;
   the oracle tests create their fixtures before scanning so they are unaffected.
-- **[measure]** What the listing reports for WOF-compressed (CompactOS) files compared with the
-  oracle, and document it here.
+- **Files compressed by the Windows Overlay Filter** (reparse tag `IO_REPARSE_TAG_WOF`, used by
+  Compact OS and `compact.exe /exe`) are listed with an allocation of 0, as their data is kept in
+  a stream the listing doesn't count; the file's own record reports the compressed size
+  (measured, spec 13 §6). For these files only, the backend opens the file relative to its folder
+  for attributes and reads `FileStandardInfo`, as the oracle does (D-068). NTFS compression
+  (LZNT1) is listed correctly.
 
 ## 4. Hard links
 - The listing has no link count, so on volumes that support hard links (`FILE_SUPPORTS_HARD_LINKS`
   from `GetVolumeInformationByHandleW`) every file's id goes into the dedupe set (spec 05 §4). The
-  target is about 12 bytes per file (spec 13 §2), with ids folded to 64 bits; for now the set holds
-  full identities (volume serial number and 128-bit id), until Windows memory is measured (D-056).
+  target is about 12 bytes per file (spec 13 §2). An id that fits in 64 bits on the scan's volume
+  (every NTFS id) is kept as those 8 bytes, exactly; others (ReFS's 128-bit ids) keep their full
+  identity (D-068). Full 32-byte identities measured 122.7 to 129.6 bytes per entry on
+  `realistic-1m` (spec 13 §6).
 - This matters on system drives: `C:\Windows\WinSxS` hard-links many gigabytes into
   `C:\Windows\System32`, and counting both would badly overstate usage.
 - FAT, FAT32, and exFAT have no hard links, so the set is not used there.
@@ -93,7 +99,9 @@ is no dedupe (D-045).
 
 ## 8. Concurrency
 - Default threads: logical CPUs, capped at 32. Directory listing on NTFS scales with threads on
-  SSDs; **[measure]** the best default for NTFS and for network shares.
+  SSDs: on 4-CPU runners, 4 threads are 3.3× faster than one on `realistic-1m`; 8 or 16 gained up
+  to 7% there and lost up to 11% on `hardlinks-50k` (spec 13 §6), so the default stays.
+  **[measure]** on real hardware with more cores, and for network shares.
 
 ## 9. Later: reading the NTFS master file table (R-013)
 The fastest Windows disk tools read the NTFS **master file table** (`$MFT`) directly instead of

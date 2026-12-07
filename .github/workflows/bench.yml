@@ -137,7 +137,7 @@ jobs:
           git worktree add --detach "$RUNNER_TEMP/main" origin/main
           cargo build --release --locked --target "$TARGET" \
             --manifest-path "$RUNNER_TEMP/main/Cargo.toml" --target-dir "$RUNNER_TEMP/main-target"
-          for kib in 64 128 512 1024; do
+          for kib in 64 256 512 1024; do
             TMDU_LISTING_KIB=$kib cargo build --release --locked --target "$TARGET" -p tmdu \
               --target-dir "$RUNNER_TEMP/kib-$kib"
           done
@@ -145,14 +145,18 @@ jobs:
         shell: pwsh
         env:
           TARGET: ${{ matrix.target }}
-        run: .github/scripts/wof-sizes.ps1 -Tmdu "target/$env:TARGET/release/tmdu.exe"
+        run: |
+          # The runner's temporary folder, and the system drive: WOF may be refused on one.
+          $tmdu = "target/$env:TARGET/release/tmdu.exe"
+          .github/scripts/wof-sizes.ps1 -Tmdu $tmdu
+          .github/scripts/wof-sizes.ps1 -Tmdu $tmdu -Dir (Join-Path $env:SystemDrive 'tmdu-wof')
       - name: Thread counts and buffer sizes
         shell: bash
         env:
           TARGET: ${{ matrix.target }}
         run: |
           variants=(--variant "main=$RUNNER_TEMP/main-target/$TARGET/release/tmdu.exe")
-          for kib in 64 128 512 1024; do
+          for kib in 64 256 512 1024; do
             variants+=(--variant "buffer $kib KiB=$RUNNER_TEMP/kib-$kib/$TARGET/release/tmdu.exe")
           done
           cargo xtask bench --target "$TARGET" --corpus-dir "$RUNNER_TEMP/corpus" \

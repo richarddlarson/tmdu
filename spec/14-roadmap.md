@@ -171,7 +171,9 @@ moves there (newest first) and is replaced by the new one.
   dedupe set) and the application manifest of §10 (with R-011).
   Measuring started 2026-12-07 at the owner's request (D-066): memory on Windows, thread
   counts, listing-buffer sizes, and compressed files, on the Windows runners. Relative opens
-  written the same day (D-067), to be measured next to `main`.
+  written the same day (D-067). The first run (spec 13 §6) found WOF-compressed files listed as
+  using no space and memory over P-3; both fixed, and the buffer set to 128 KiB (D-068). Left: a
+  second run with D-067 and D-068 next to `main`, and cold runs on real hardware.
 - **Scope:** directory information classes, reparse-tag rules, dedupe by file id, backup privilege,
   manifest (spec 09).
 

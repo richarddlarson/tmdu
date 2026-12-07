@@ -61,7 +61,9 @@ $later = Read-Scan @()
 
 $out = [Text.StringBuilder]::new()
 $arch = $env:PROCESSOR_ARCHITECTURE
-$null = $out.AppendLine("## Compressed files on Windows ($arch)`n")
+$drive = [IO.Path]::GetPathRoot((Resolve-Path $Dir).Path)
+$filesystem = (New-Object IO.DriveInfo $drive).DriveFormat
+$null = $out.AppendLine("## Compressed files on Windows ($arch, $drive, $filesystem)`n")
 $null = $out.AppendLine('Bytes. "Listing" is the Windows backend (the directory listing); "oracle" is the portable backend (each file''s own record).')
 $null = $out.AppendLine('')
 $null = $out.AppendLine('| Method | File | Apparent | Disk, listing | Disk, oracle | Disk, listing 10 s later | Same? |')
