@@ -4,6 +4,67 @@ What each working session did, newest first. The latest session is at the top of
 [14-roadmap.md](14-roadmap.md) ("Where we left off"); it moves here when the next session ends.
 Never edited after the fact, like the decision log.
 
+**2026-12-06 (session 4; branch `session/2026-12-06-macos`, PR #9, then `session/2026-12-06-decisions`):** PR #8 (the Windows
+backend, D-056) was pushed, fixed (the `--version` text), and merged as the owner asked: all 17
+checks passed, the Windows backend's tests passed on its first run, and CI, CodeQL, and Scorecard
+passed on `main` at `5e88c2e`. On Windows `realistic-100k` takes 0.167 s (x64) and 0.133 s (ARM64),
+from 3.6 s and 4.0 s. The owner chose R-007 with R-027 and R-028, and to hold the Windows
+measurements. Done:
+- **R-007, the macOS backend** (D-057): `getattrlistbulk`, parsed by `scan/attrbuf.rs` (no
+  `unsafe`, tested here), with regular files measured from the listing and everything else with
+  `fstatat`, as the oracle does; relative opens shared with Linux (`scan/unix.rs`); the open-file
+  limit raised. Linted for both macOS targets here; not yet run.
+- **R-027** (D-058): past 4,096 entries, a folder's entries are measured by several threads on
+  Linux: `flat-200k` 0.50 s → 0.25 s.
+- **R-028** (D-059): merged records go back to the workers through a small pool: musl
+  `realistic-1m` 0.728 s → 0.689 s, glibc unchanged.
+- This machine was heavily loaded by other programs during the measurements; small differences
+  (under 2%) are within noise.
+- **PR #9** (the commit above) passed all 17 checks on its first run: the macOS backend passed
+  every fixture against the oracle on both Mac runners. `realistic-100k` (quick run): Intel
+  0.640 s → 0.127 s (floor 0.124 s), Apple Silicon 0.591 s → 0.251 s (floor 0.209 s); recorded
+  in spec 13 §6.
+- **Privacy-blocked folders** (D-060), following the owner's direction: labeled
+  `privacy blocked`, counted in the print header, with a one-line pointer to a new
+  `Privacy blocked folders` section of `--help`; in the explorer, opening one shows that text in
+  an overlay drawn like the `?` help. Print-header counts that don't fit go on a second line.
+  The owner accepted D-060; pushed to PR #9.
+- The owner accepted D-057 to D-059, relaxed P-3 to 88 bytes per entry on Apple Silicon for now
+  (D-061; `bench.yml` takes each runner's limit from its matrix entry), and asked for PR #9 to be
+  merged once green.
+- **PR #9 merged** as `c86b60a`; CI, CodeQL, and Scorecard passed on `main`. The owner then
+  accepted D-037, D-039, and D-040 (D-040's list of Actions now includes the CodeQL and benchmark
+  ones added since), then as a batch the 25 still Proposed from the kick-off session (D-003 to
+  D-035) and D-004's toolchain version and edition. No decision is Proposed now.
+- **OpenSSF Scorecard** (6.4 on 2026-12-06): the owner asked for what can be done now. The
+  rustup install in CI is pinned and checked by hash (D-062, Pinned-Dependencies); the parsers
+  are fuzzed with ClusterFuzzLite, the owner's one exception to D-040 (D-063, Fuzzing);
+  `CONTRIBUTING.md` states the test policy. The owner registered the project at bestpractices.dev
+  (project 17656) and it reached **passing** on 2026-12-07; its badge is in the README. What the score still lacks needs
+  time (Maintained, after 2027-03-04), releases (Signed-Releases, Packaging), or other people
+  (Code-Review, Contributors, Branch-Protection).
+- **R-011 started** (D-064): `cargo xtask dist`, the install scripts, and `release.yml`, which
+  runs as a dry run on pull requests that touch the release files and when started by hand.
+- The owner accepted D-062, kept the `.deb` maintainer line of D-064, and decided that `0.x`
+  releases are betas, not marked as pre-releases (D-065).
+
+- The owner had the branch pushed as **PR #10**: every check passed, including the first release
+  dry run and the first ClusterFuzzLite run (each target fuzzed for about a minute, no findings).
+  Then the 0.1.0 commit: the changelog entry and the README's beta status and install section.
+
+- The owner had PR #10 merged (`2b5beaa`) and the `v0.1.0` tag pushed; the release run passed
+  and the owner published **tmdu 0.1.0 (beta)**. On branch `session/2026-12-06-after-0.1.0`: the
+  release header no longer names package managers that don't exist yet, and at the owner's
+  request the published 0.1.0 notes were corrected the same way. The owner had it pushed as a PR
+  to merge once green, and accepted D-064; no decision is Proposed now.
+
+**Next:** R-012
+(Homebrew, Scoop, winget, crates.io), which brings the package managers back into the release
+header and README. The next full `bench.yml` run measures the
+macOS backend on `realistic-1m` (P-1 to P-3).
+Waiting on the owner: the explorer on Windows and macOS; R-025 when a Mac is at hand (it also
+checks why Apple Silicon uses more memory, D-061); the Windows measurements (on hold).
+
 **2026-12-05 (session 3; branch `session/2026-12-05-benchmarks`, not pushed yet):** PR #6 (R-006)
 was merged as the owner asked: all 11 checks passed, the privileged mount fixtures ran in CI for the
 first time and passed, and CI, CodeQL, and Scorecard passed on `main` at `6cb3171`. The owner chose

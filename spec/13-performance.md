@@ -102,6 +102,7 @@ Results of adopted and rejected optimizations, newest first. Machine "i7" is an 
 
 | Date | Change | Platform, filesystem, machine | Before | After | Kept? |
 |------|--------|-------------------------------|--------|-------|-------|
+| 2026-12-07 | WOF files found by their sizes (D-068), run 47885078646 | Windows x64 / ARM64 runners, NTFS | compressed files listed as 0 bytes | the oracle's compressed size, every method, both drives | Yes |
 | 2026-12-07 | Relative opens (D-067), run 47877240927 (`main` is full paths, 256 KiB, the old dedupe set) | Windows x64 / ARM64 runners, NTFS | `realistic-1m` 1.596 s / 2.316 s; `deep-5k` 0.816 / 0.946; `hardlinks-50k` 0.088 / 0.062 | 1.506 / 2.172; 0.803 / 0.852; 0.085 / 0.054; `flat-200k` within 2% | Yes |
 | 2026-12-07 | 8-byte dedupe keys (D-068), run 47877240927 | Windows x64 / ARM64 runners, NTFS, `realistic-1m` | 122.7 / 129.6 B/entry (run 47860633352) | 92.1 / 95.1 B/entry | Yes |
 | 2026-12-07 | Listing buffer 128 KiB instead of 256 (D-068), run 47860633352 | Windows x64 / ARM64 runners, NTFS, `realistic-1m` | 1.913 s / 2.427 s | 1.838 s / 2.308 s; `flat-200k`, `hardlinks-50k` within 2% | Yes |
@@ -180,7 +181,7 @@ With D-067 and D-068; `main` is the build before both. Seconds, 10 warm runs.
 | | `hardlinks-50k` | 0.042 | 0.054 | 1.30× | 0.115 | 0.062 | 190.2 |
 | | `deep-5k` | 0.843 | 0.852 | 1.01× | 0.590 | 0.946 | – |
 
-- **Relative opens (D-067)** are never slower than full paths and up to 13% faster
+- **Relative opens (D-067)** are never slower than full paths in this run and up to 13% faster
   (`hardlinks-50k` on ARM64); on `deep-5k` 2% (x64) and 10% (ARM64). Unlike Linux (D-053),
   `deep-5k` stays slow, about 0.8 s, and the floor too: the cost is not tmdu's path parsing but
   something in Windows that grows with depth on every open, most likely filter drivers (such as
@@ -196,6 +197,23 @@ With D-067 and D-068; `main` is the build before both. Seconds, 10 warm runs.
 - **Compressed files:** still listed with no allocation on both drives of both runners (the x64
   system drive accepts the filter): the fix of D-068 looked for the WOF reparse tag, which the
   filter hides from listings. Revised to find such files by their sizes (D-068).
+
+### The third Windows run (2026-12-07, run 47885078646, branch at `94032de`)
+The first run of the test suite on the Windows runners (all passed, including the WOF test,
+which compressed its file on both), and the measurements again:
+- **Compressed files:** listing and oracle agree on every row, wherever `compact.exe` could
+  compress (both drives on ARM64, the system drive on x64). Listings and the files' own
+  attributes show a WOF file as a plain `Archive` file, no reparse point.
+- **Memory:** 92.3 (x64) and 94.9 (ARM64) bytes per entry on `realistic-1m`, under D-069's 96.
+- **Against `main`'s build** (tmdu/`main`; below 1.00× tmdu is faster): `realistic-1m` 0.94× /
+  1.00×, `flat-200k` 1.05× / 0.88×, `hardlinks-50k` 0.98× / 0.82×, `deep-5k` 0.90× / 1.14×.
+  Two comparisons went the other way from the second run (x64 `flat-200k`, ARM64 `deep-5k`);
+  over both runs the branch is faster or equal in 14 of 16 and slower in 2, both by amounts the
+  other run contradicts, which is runner noise.
+- **Listing buffer** (x64 `realistic-1m`, against 128 KiB): 64 KiB 1.00×, 256 KiB 0.96×,
+  512 KiB 0.92×, 1 MiB 0.85×; ARM64 within 3%. 128 KiB stays.
+- **Threads:** `-j 8` and `-j 16` 0 to 6% faster on `realistic-1m`, 8 to 10% slower on
+  `hardlinks-50k`; the default stays.
 
 ### The macOS backend's first run (2026-12-06, PR #9, `bench.yml --quick`, run 47688466919)
 `realistic-100k` (100,001 entries), 5 warm runs, shared GitHub runners, seconds. `main` is the

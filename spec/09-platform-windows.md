@@ -26,7 +26,7 @@ kept only if benchmarks show a gain (D-024).
   normalization. Paths are shown without the `\\?\` prefix.
 - **Subdirectories open relative to the parent's handle** (`NtCreateFile` with a root directory,
   the Windows equivalent of `openat`; at most 256 handles kept, D-067) instead of by full path:
-  never slower, up to 13% faster (spec 13 §6). Deep chains stay slower than on Linux, as
+  faster or equal in 14 of 16 comparisons over two runs, by up to 18% (spec 13 §6). Deep chains stay slower than on Linux, as
   Windows itself spends time per open that grows with depth. The starting folder, and directories whose parent kept no
   handle, are opened by full path.
 
