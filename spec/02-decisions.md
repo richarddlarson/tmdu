@@ -90,6 +90,7 @@ Template:
 - [D-066](#d-066--how-windows-is-measured) How Windows is measured
 - [D-067](#d-067--windows-open-subdirectories-relative-to-the-parents-handle) Windows: open subdirectories relative to the parent's handle
 - [D-068](#d-068--what-the-first-windows-measurements-changed) What the first Windows measurements changed
+- [D-069](#d-069--p-3-relaxed-to-96-bytes-per-entry-on-windows-for-now) P-3 relaxed to 96 bytes per entry on Windows, for now
 <!-- index:end -->
 
 ---
@@ -1273,3 +1274,15 @@ Template:
   dedupe exact. A 128 KiB buffer was 4 to 5% faster than 256 KiB on `realistic-1m` on both
   runners and within 2% elsewhere. More threads than CPUs gained up to 7% on `realistic-1m` but
   lost up to 11% on `hardlinks-50k`, on 4-CPU runners, which is not enough to change a default.
+
+## D-069 — P-3 relaxed to 96 bytes per entry on Windows, for now
+- Date: 2026-12-07
+- Status: Accepted (by the owner, 2026-12-07, choosing "Relax Windows to 96 for now" over
+  changing how P-3 is measured or holding the branch for more memory work)
+- Decision: P-3's limit on Windows is **96 bytes per entry** for now, instead of 80 plus 12 per
+  file (90.8 on `realistic-1m`); `bench.yml` gates both Windows runners at 96. How memory is
+  measured doesn't change.
+- Why: With D-068, Windows measured 92.1 (x64) and 95.1 (ARM64) bytes per entry on
+  `realistic-1m`, from 122.7 and 129.6 (spec 13 §6). Most of the rest is Windows' larger fixed
+  footprint (9 to 14 MB at 5,001 entries, against 4 MB on Linux), not the cost per entry. As with
+  D-061, the limit can be tightened again after more memory work.

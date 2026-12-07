@@ -43,13 +43,14 @@ jobs:
         include:
           # Linux is measured as shipped: the static musl build (D-007). `p3` is the P-3 memory
           # limit in bytes per entry: 80, relaxed to 88 on Apple Silicon for now (D-061); on
-          # Windows 80 plus 12 per file for the dedupe set, 90.8 on realistic-1m (spec 13 §2).
+          # Windows 80 plus 12 per file for the dedupe set (90.8 on realistic-1m), relaxed to 96
+          # for now (D-069).
           - { name: Linux x86_64, os: ubuntu-latest, target: x86_64-unknown-linux-musl, p3: 80 }
           - { name: Linux ARM64, os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, p3: 80 }
           - { name: macOS Apple Silicon, os: macos-15, target: aarch64-apple-darwin, p3: 88 }
           - { name: macOS Intel, os: macos-15-intel, target: x86_64-apple-darwin, p3: 80 }
-          - { name: Windows x64, os: windows-latest, target: x86_64-pc-windows-msvc, p3: 90.8 }
-          - { name: Windows ARM64, os: windows-11-arm, target: aarch64-pc-windows-msvc, p3: 90.8 }
+          - { name: Windows x64, os: windows-latest, target: x86_64-pc-windows-msvc, p3: 96 }
+          - { name: Windows ARM64, os: windows-11-arm, target: aarch64-pc-windows-msvc, p3: 96 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:

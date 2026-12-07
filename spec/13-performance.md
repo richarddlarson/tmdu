@@ -20,7 +20,7 @@ in spec 07 (Linux), 08 (macOS), and 09 (Windows). Decisions: D-011, D-013, D-023
 |---|--------|--------------|
 | P-1 | **Warm scan overhead:** a full tmdu scan takes at most 1.3× the "floor" (§3) on the same corpus and machine | `xtask bench` on corpus `realistic-1m` |
 | P-2 | **Warm scaling:** with 8 or more cores, at least 4× faster than `du -s` (Linux, macOS) | `xtask bench --compare` |
-| P-3 | **Memory:** at most 80 bytes per entry on average, including names (Windows: plus 12 bytes per file for hard-link dedupe; macOS Apple Silicon: 88 for now, D-061) | peak resident memory (from hyperfine) over entries, `realistic-1m` |
+| P-3 | **Memory:** at most 80 bytes per entry on average, including names (Windows: plus 12 bytes per file for hard-link dedupe, and 96 in all for now, D-069; macOS Apple Silicon: 88 for now, D-061) | peak resident memory (from hyperfine) over entries, `realistic-1m` |
 | P-4 | **First frame:** the explorer draws within 100 ms of launch, before scan results | timestamped trace (`TMDU_TRACE=1`) |
 | P-5 | **Frame time:** composing a frame at 200 × 60 takes under 16 ms | unit benchmark on a 1M-entry tree |
 | P-6 | **Input latency:** a key press redraws within 50 ms, even while scanning | trace |
@@ -73,7 +73,8 @@ minor release.
   `realistic-1m` and `flat-200k`, runs warm and (Linux, macOS) cold benchmarks, and posts a summary
   table as the job summary and an artifact. It does not fail on numbers (shared runners are noisy),
   except for P-3 memory and P-8 size, which are deterministic enough to gate (P-3 at each runner's
-  limit: 88 on Apple Silicon for now, D-061; 90.8 on Windows, 80 plus 12 per file). Linux is
+  limit: 88 on Apple Silicon for now, D-061; on Windows 80 plus 12 per file, 90.8, relaxed to
+  96 for now, D-069). Linux is
   measured as shipped: the static musl build.
 - Started by hand with `windows_measurements`, the workflow runs the Windows measurements of
   spec 09 instead (D-066): compressed files against the oracle, and every corpus with other
