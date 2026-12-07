@@ -1,6 +1,6 @@
 ## Which file do I download?
 
-The easiest way is a package manager or the install script (see the
+The easiest way is the install script (see the
 [README](https://github.com/richarddlarson/tmdu#install)). To download by hand:
 
 | Your computer | Download |
@@ -17,13 +17,13 @@ on your `PATH`.
 
 ### macOS says the program can't be checked for malicious software
 Only if you downloaded the archive with a web browser: tmdu isn't notarized by Apple yet. Run
-`xattr -d com.apple.quarantine ./tmdu` once in the folder you extracted it to. Homebrew and the
-install script don't have this problem.
+`xattr -d com.apple.quarantine ./tmdu` once in the folder you extracted it to. The install script
+doesn't have this problem.
 
 ### Windows says "Windows protected your PC"
 Only if you start `tmdu.exe` from File Explorer: it isn't code-signed yet. Click **More info**, then
 **Run anyway**. tmdu is a command-line program, so it's normally started from a terminal, where this
-doesn't appear. winget and Scoop don't have this problem.
+doesn't appear. The install script doesn't have this problem.
 
 ### Checking a download (optional)
 `SHA256SUMS` lists each file's SHA-256 checksum, and every file has a GitHub build-provenance
