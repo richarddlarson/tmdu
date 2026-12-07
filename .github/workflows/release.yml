@@ -1,0 +1,217 @@
+# Releases (spec 16 §5, §8; D-064). A `v*` tag builds every artifact on its own platform,
+# smoke-tests each one where it will run, and creates a **draft** release for the owner to review
+# and publish. Run by hand (workflow_dispatch), it is a dry run: everything but the release.
+# Every action is pinned to a full commit SHA.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Build (${{ matrix.name }})
+    strategy:
+      matrix:
+        include:
+          - { name: Linux x86_64, os: ubuntu-latest, target: x86_64-unknown-linux-musl }
+          - { name: Linux ARM64, os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl }
+          - { name: macOS universal, os: macos-15, target: universal-apple-darwin }
+          - { name: Windows x64, os: windows-latest, target: x86_64-pc-windows-msvc }
+          - { name: Windows ARM64, os: windows-11-arm, target: aarch64-pc-windows-msvc }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install rustup if the runner lacks it
+        shell: bash
+        run: bash .github/scripts/install-rustup.sh
+      - name: Install the pinned toolchain
+        shell: bash
+        run: rustup toolchain install && rustc --version --verbose
+      - name: Install the packaging tools
+        shell: bash
+        run: |
+          cargo install --locked cargo-about@0.9.3 --features cli
+          if [ "$RUNNER_OS" = Linux ]; then
+            cargo install --locked cargo-deb@3.8.0 cargo-generate-rpm@0.21.1
+          fi
+      - name: Build the archive (and on Linux the .deb and .rpm)
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: cargo xtask dist --target "$TARGET" --out dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  extras:
+    name: Notices and SBOM
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - name: Install cargo-about and cargo-cyclonedx
+        run: |
+          cargo install --locked cargo-about@0.9.3 --features cli
+          cargo install --locked cargo-cyclonedx@0.5.10
+      - name: Write THIRD_PARTY_LICENSES.md and the SBOM
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          mkdir extras
+          cargo about generate --fail --locked -o extras/THIRD_PARTY_LICENSES.md about.hbs
+          cargo cyclonedx -f json --spec-version 1.6 --target all --no-build-deps \
+            --override-filename "tmdu-$version.cdx"
+          mv "tmdu-$version.cdx.json" extras/
+          cp LICENSE install/install.sh install/install.ps1 extras/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: extras
+          path: extras/*
+          if-no-files-found: error
+          retention-days: 7
+
+  smoke:
+    name: Smoke test (${{ matrix.name }})
+    needs: [build, extras]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux x86_64, os: ubuntu-latest, target: x86_64-unknown-linux-musl }
+          - { name: Linux ARM64, os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl }
+          - { name: macOS Apple Silicon, os: macos-15, target: universal-apple-darwin }
+          - { name: macOS Intel, os: macos-15-intel, target: universal-apple-darwin }
+          - { name: Windows x64, os: windows-latest, target: x86_64-pc-windows-msvc }
+          - { name: Windows ARM64, os: windows-11-arm, target: aarch64-pc-windows-msvc }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "{dist-${{ matrix.target }},extras}"
+          path: dist
+          merge-multiple: true
+      - name: Checksums, as the release will have them
+        shell: bash
+        run: |
+          cd dist
+          if command -v sha256sum >/dev/null; then sha256sum -- * > SHA256SUMS; else shasum -a 256 -- * > SHA256SUMS; fi
+          sed -n 's/^version = "\(.*\)"$/\1/p' ../Cargo.toml | head -n 1 > ../version.txt
+      - name: Install with install.sh
+        if: runner.os != 'Windows'
+        run: |
+          TMDU_INSTALL_FROM="$PWD/dist" sh dist/install.sh --version "$(cat version.txt)" --to "$RUNNER_TEMP/bin"
+          echo "TMDU=$RUNNER_TEMP/bin/tmdu" >> "$GITHUB_ENV"
+      - name: Install with install.ps1 (Windows PowerShell 5.1)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $env:TMDU_INSTALL_FROM = "$PWD\dist"
+          & .\dist\install.ps1 -Version (Get-Content version.txt) -InstallDir "$env:RUNNER_TEMP\bin"
+          # ASCII: Windows PowerShell's UTF-8 adds a byte-order mark that GITHUB_ENV can't read.
+          Add-Content -Path $env:GITHUB_ENV -Encoding ascii -Value "TMDU=$env:RUNNER_TEMP\bin\tmdu.exe"
+      - name: Install with install.ps1 (PowerShell 7)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:TMDU_INSTALL_FROM = "$PWD\dist"
+          & .\dist\install.ps1 -Version (Get-Content version.txt) -InstallDir "$env:RUNNER_TEMP\bin7"
+          & "$env:RUNNER_TEMP\bin7\tmdu.exe" --version
+      - name: Run the installed program
+        shell: bash
+        run: |
+          "$TMDU" --version
+          "$TMDU" --version | grep -F "tmdu $(cat version.txt) "
+          "$TMDU" --help >/dev/null
+          "$TMDU" --credits | grep -F "Third-party licenses"
+          "$TMDU" -p -W 80 tests >/dev/null
+          "$TMDU" -p -W 80 --color always tests >/dev/null
+          "$TMDU" --json tests >/dev/null
+      - name: Explorer smoke test (pseudo-terminal)
+        if: runner.os != 'Windows'
+        run: python3 .github/scripts/explorer-smoke.py "$TMDU" .
+      - name: Check the universal binary
+        if: runner.os == 'macOS'
+        run: |
+          lipo -archs "$TMDU" | grep -q x86_64
+          lipo -archs "$TMDU" | grep -q arm64
+          codesign --verify "$TMDU"
+      - name: Install the .deb, and check the .rpm
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y ./dist/tmdu_*.deb
+          /usr/bin/tmdu --version
+          test -f /usr/share/man/man1/tmdu.1.gz
+          sudo apt-get install -y rpm
+          rpm -qip dist/tmdu-*.rpm
+          rpm -qlp dist/tmdu-*.rpm | grep -x /usr/bin/tmdu
+
+  release:
+    name: Draft release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, extras, smoke]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The tag matches Cargo.toml
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::tag $TAG does not match Cargo.toml's version $version"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        run: cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS
+      - name: Build-provenance attestation
+        id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          # The attestation bundle is attached too, so that anyone (and OpenSSF Scorecard) can find
+          # the signature next to the files (D-064).
+          cp "$BUNDLE" "dist/tmdu-$VERSION.sigstore.json"
+          prerelease=()
+          case "$VERSION" in 0.*) prerelease=(--prerelease) ;; esac
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --draft "${prerelease[@]}" \
+            --verify-tag --title "tmdu $VERSION" --notes-file .github/release-header.md --generate-notes

@@ -192,7 +192,10 @@ moves there (newest first) and is replaced by the new one.
 ## Phase 4: Release
 
 ### R-011 — Packaging, release workflow, and v0.1.0
-- **Status:** Planned
+- **Status:** In progress (2026-12-06; D-064). Written: `cargo xtask dist`, the install scripts,
+  and `release.yml` (with a manual dry run); the Linux x86_64 archive, `.deb`, and `.rpm` built
+  and checked here. Left: a dry run of `release.yml` on GitHub, the README's install section for
+  0.1.0, the version and changelog commit, and the tag.
 - **Scope:** `release.yml`, archives, `.deb`/`.rpm`, universal macOS binary, install scripts,
   completions and man page, checksums, attestations, SBOM, notices, release header; README install
   section; first draft release `v0.1.0` for the owner to publish (spec 16).

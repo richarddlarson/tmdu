@@ -85,6 +85,7 @@ Template:
 - [D-061](#d-061--p-3-relaxed-to-88-bytes-per-entry-on-apple-silicon-for-now) P-3 relaxed to 88 bytes per entry on Apple Silicon, for now
 - [D-062](#d-062--rustup-installed-in-ci-from-a-pinned-checked-download) rustup installed in CI from a pinned, checked download
 - [D-063](#d-063--fuzzing-with-clusterfuzzlite) Fuzzing with ClusterFuzzLite
+- [D-064](#d-064--the-release-pipeline) The release pipeline
 <!-- index:end -->
 
 ---
@@ -523,8 +524,10 @@ Template:
   the only Actions are `actions/checkout`; `ossf/scorecard-action` and
   `github/codeql-action/upload-sarif` in the Scorecard workflow; `github/codeql-action/init` and
   `analyze` in the CodeQL workflow (D-041); and `actions/upload-artifact` for the Scorecard and
-  benchmark results. Each is pinned to a full commit hash and listed in spec 16 §7. (One exception
-  since: ClusterFuzzLite's Actions, D-063. `rustup` itself comes from a checked download, D-062.) Every checkout
+  benchmark results. Each is pinned to a full commit hash and listed in spec 16 §7. (Since then:
+  ClusterFuzzLite's Actions, the one exception, D-063; GitHub's own `actions/download-artifact`
+  and `actions/attest-build-provenance` for releases, D-064; `rustup` itself comes from a checked
+  download, D-062.) Every checkout
   sets `persist-credentials: false`. A cache can be added later as its own decision if CI time
   becomes a problem.
 - Why: Each Action is code that runs with the repository's token; fewer of them means less to pin,
@@ -1107,3 +1110,42 @@ Template:
   its own (its documentation, read 2026-12-06), and the parsers of untrusted bytes are exactly
   what fuzzing is for (spec 17). The owner preferred one exception to D-040 to leaving the check
   at 0. OSS-Fuzz itself would need Google to accept the project.
+
+## D-064 — The release pipeline
+- Date: 2026-12-06
+- Status: Proposed
+- Decision: (R-011) How spec 16's plan is built:
+  - **`cargo xtask dist --target <triple>`** makes one platform's files: it writes the notices
+    with cargo-about, builds the release binary with them embedded and the build paths remapped
+    (D-037), generates the man page (`clap_mangen`) and completions for bash, zsh, fish,
+    PowerShell, and elvish (`clap_complete`) from the command line's own definition, and packs
+    `tmdu-<version>-<platform>.tar.gz` (`.zip` on Windows, with Windows' own `tar.exe`). The
+    archive holds one folder of the same name, so unpacking it never scatters files. On Linux it
+    also builds the `.deb` (cargo-deb) and `.rpm` (cargo-generate-rpm) from the musl binary, with
+    the man page, completions, README, and notices; the `.deb` maintainer is
+    `Rich <49679068+richarddlarson@users.noreply.github.com>` (the address of D-005). For
+    `universal-apple-darwin` it builds both Mac targets, joins them with `lipo`, ad-hoc signs, and
+    checks the result.
+  - **`release.yml`**, on a `v*` tag: five build jobs (Linux and Windows on both architectures,
+    the Mac universal binary on `macos-15`); a job writing `THIRD_PARTY_LICENSES.md` and the
+    SBOM; six smoke-test jobs, one per runner kind (the Mac archive on both Mac runners), which
+    install with the real install script (both PowerShells on Windows) and run the installed
+    program, plus the explorer smoke test on Linux and macOS, and on Linux install the `.deb` and
+    inspect the `.rpm`; then the release job (the only one with write access) checks the tag
+    against `Cargo.toml`, writes `SHA256SUMS`, creates the build-provenance attestation, and
+    creates the draft release. Started by hand it is a **dry run**: everything but the release.
+  - **Signatures for Scorecard:** the attestation's Sigstore bundle is attached to the release as
+    `tmdu-<version>.sigstore.json` (GitHub keeps attestations apart from the release files, where
+    Scorecard's Signed-Releases check doesn't look).
+  - **The install scripts** can install from a folder instead of GitHub when
+    `TMDU_INSTALL_FROM` is set (with an explicit version); the smoke tests use it to test the
+    scripts before a release exists.
+  - Two GitHub-owned Actions are added, `actions/download-artifact` (v8.0.2) and
+    `actions/attest-build-provenance` (v4.2.2), pinned by commit; `clap_complete` and
+    `clap_mangen` (already approved, spec 05 §6) are dependencies of `xtask` only and are not in
+    the binary or its notices.
+- Why: Each artifact is tested where users will run it, through the same install script they will
+  use, before anything is published. Packaging in `xtask` follows D-031 and runs the same way on
+  a laptop. Measured locally (Linux x86_64): the archive, `.deb`, and `.rpm` build; the binary is
+  static, has no build-machine paths, and prints its notices; `install.sh` (under `dash`)
+  installs and stops on a checksum mismatch.

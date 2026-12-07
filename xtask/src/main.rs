@@ -1,6 +1,7 @@
 //! Developer tasks for tmdu (D-031). Run as `cargo xtask <task>`.
 
 mod bench;
+mod dist;
 
 use std::env;
 use std::ffi::OsString;
@@ -35,7 +36,10 @@ tasks:
       --baseline <tmdu>     also time this tmdu binary (a build of main), for comparison
       --max-bytes-per-entry <n>  fail if realistic-1m (or larger) uses more memory
                                  per entry (P-3)
-      --max-binary-size <n>      fail if the tmdu binary is larger, in bytes (P-8)";
+      --max-binary-size <n>      fail if the tmdu binary is larger, in bytes (P-8)
+  dist --target <triple> [--out <dir>] [--no-packages]
+                            build a release archive, and on Linux the .deb and .rpm (spec 16 §1);
+                            `cargo xtask dist --help` lists the targets";
 
 /// The commit gate, in the order CI runs it (spec 04). Each step must pass before the next runs.
 const GATE: &[&[&str]] = &[
@@ -61,6 +65,7 @@ fn main() -> ExitCode {
         Some("corpus") => corpus_task(&args[1..]),
         Some("floor") => floor_task(&args[1..]),
         Some("bench") => bench::run(&args[1..]),
+        Some("dist") => dist::run(&args[1..]),
         Some("help" | "--help" | "-h") | None => {
             println!("{USAGE}");
             Ok(())

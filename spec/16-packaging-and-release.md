@@ -20,12 +20,16 @@ Every release `vX.Y.Z` attaches:
 | `tmdu-X.Y.Z.cdx.json` | SBOM (spec 15 §4) |
 | `THIRD_PARTY_LICENSES.md`, `LICENSE` | License texts |
 
-- **Archive contents:** the binary (`tmdu` or `tmdu.exe`), `LICENSE`, `README.md`,
+- **Archive contents:** one folder named like the archive (`tmdu-X.Y.Z-x86_64-linux/`) holding
+  the binary (`tmdu` or `tmdu.exe`), `LICENSE`, `README.md`,
   `THIRD_PARTY_LICENSES.md`, the man page `tmdu.1` (not on Windows), and `completions/` (bash, zsh,
   fish, PowerShell, elvish).
 - **Linux packages** install `/usr/bin/tmdu`, the man page, and completions in their standard places;
   built with `cargo-deb` and `cargo-generate-rpm` from the musl binaries, so they have no dependencies.
-- Every artifact has a GitHub **build-provenance attestation** (`actions/attest-build-provenance`).
+- Every artifact has a GitHub **build-provenance attestation** (`actions/attest-build-provenance`),
+  whose Sigstore bundle is also attached as `tmdu-X.Y.Z.sigstore.json` (D-064).
+- **`cargo xtask dist --target <triple>`** builds one platform's archive, and on Linux its `.deb`
+  and `.rpm` (D-064); the release workflow runs it on each platform, and it runs locally too.
 
 ## 2. Install routes per OS
 | OS | Route (recommended first) | Command |
@@ -57,6 +61,9 @@ running.
   verifies with `Get-FileHash`; extracts to `%LOCALAPPDATA%\Programs\tmdu`; adds that folder to the
   **user** `PATH` if missing; never needs administrator rights. Options: `-Version`, `-InstallDir`.
 - Both print what they did and how to uninstall (delete the binary; on Windows also the `PATH` entry).
+- For testing, both install from a local folder of release files instead of GitHub when
+  `TMDU_INSTALL_FROM` is set (with an explicit version); the release workflow's smoke tests use
+  this (D-064).
 
 ## 4. Package-manager channels (R-012)
 Updated by the `publish` workflow when the owner publishes a release (§5), never before:
@@ -81,7 +88,7 @@ runs, `cargo` always with `--locked`.
 | Workflow | Trigger | Jobs |
 |----------|---------|------|
 | `ci.yml` | pull request, push to `main`, manual | **Check** (Linux): `cargo fmt --check`, `cargo deny check`. **Test** on six runners: `cargo clippy --all-targets -- -D warnings` (per OS, because platform modules only compile there), `cargo test`, then build release and smoke-test the binary (`--version`; print mode on a fixture with `--color never` and `--color always`). Linux also runs the privileged scanner tests (tmpfs and other mounts) with `sudo`. |
-| `release.yml` | tag `v*` | **Build** on native runners for the six targets, with build paths remapped (D-037) (macOS builds both architectures on `macos-15`, joins them with `lipo`, ad-hoc signs, and checks with `lipo -archs` and `codesign --verify`); packages (`.deb`, `.rpm`, archives); **smoke test** each artifact on its own runner kind (the macOS archive on both `macos-15` and `macos-15-intel`); **Release**: check the tag equals `Cargo.toml`'s version, generate notices and SBOM, write `SHA256SUMS`, create attestations, and create a **draft** release with `.github/release-header.md` prepended to the generated notes; `0.x` marked as pre-release. |
+| `release.yml` | tag `v*`; manual (a dry run without the release) | **Build** with `cargo xtask dist` on native runners for the six targets, with build paths remapped (D-037) (macOS builds both architectures on `macos-15`, joins them with `lipo`, ad-hoc signs, and checks with `lipo -archs` and `codesign --verify`); packages (`.deb`, `.rpm`, archives); notices and SBOM in a job of their own; **smoke test** each artifact on its own runner kind (the macOS archive on both `macos-15` and `macos-15-intel`), installed with `install.sh` or `install.ps1` (Windows PowerShell 5.1 and PowerShell 7), plus the `.deb` installed and the `.rpm` inspected; **Release** (the only job with write access): check the tag equals `Cargo.toml`'s version, write `SHA256SUMS`, create the attestation, attach its bundle, and create a **draft** release with `.github/release-header.md` prepended to the generated notes; `0.x` marked as pre-release (D-064). |
 | `publish.yml` | release published | Update the Homebrew tap, the Scoop bucket, open the winget PR, publish to crates.io (R-012). |
 | `bench.yml` | weekly, manual; pull requests touching `src/scan/`, `src/render/`, or the benchmark code | Benchmarks on six runners (spec 13 §4, D-054): weekly, `realistic-1m` and `flat-200k` warm (gating P-3 and P-8) and `realistic-1m` cold on Linux and macOS; on pull requests, `realistic-100k` next to a build of `main`. Linux benchmarks the musl build. hyperfine is built with `cargo install --locked` at the version in §7. Results are kept as an artifact for 30 days. Never a required check. |
 | `scorecard.yml` | weekly, push to `main` | OpenSSF Scorecard, results to code scanning and the README badge. |
@@ -128,6 +135,8 @@ Recorded here when installed (R-002), and updated with each change. Install them
 | `ossf/scorecard-action` | v2.6.0 | Apache-2.0 | OpenSSF Scorecard |
 | `actions/upload-artifact` | v7.0.2 | MIT | Keeping the Scorecard and benchmark results |
 | `github/codeql-action` (`init`, `analyze`, `upload-sarif`) | v4.39.5 | MIT | CodeQL analysis (D-041); sending Scorecard results to code scanning |
+| `actions/download-artifact` | v8.0.2 | MIT | Passing release files between jobs (D-064) |
+| `actions/attest-build-provenance` | v4.2.2 | MIT | Release attestations (D-064) |
 | `google/clusterfuzzlite/actions` (`build_fuzzers`, `run_fuzzers`) | v1 | Apache-2.0 | Fuzzing in CI (D-063; the one exception to D-040) |
 | `base-builder-rust` image | pinned digest | Apache-2.0 | ClusterFuzzLite's build image |
 | rustup (`rustup-init`) | 1.29.3 | MIT OR Apache-2.0 | Installing the toolchain on runners without it (D-062) |
