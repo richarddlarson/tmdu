@@ -157,7 +157,8 @@ fn files(a: &Archives) -> Vec<(PathBuf, String)> {
 }
 
 /// The Homebrew formula: the prebuilt binaries (the universal one on macOS, musl on Linux), the
-/// man page, and the completions.
+/// man page, and the completions. Homebrew wants each `url` inside `on_arm` or `on_intel`, so the
+/// universal archive is named under both.
 fn homebrew(a: &Archives) -> String {
     let macos = a.url("universal-macos", "tar.gz");
     let linux_x64 = a.url("x86_64-linux", "tar.gz");
@@ -172,8 +173,14 @@ class Tmdu < Formula
   license "MIT"
 
   on_macos do
-    url "{macos}"
-    sha256 "{h_macos}"
+    on_arm do
+      url "{macos}"
+      sha256 "{h_macos}"
+    end
+    on_intel do
+      url "{macos}"
+      sha256 "{h_macos}"
+    end
   end
 
   on_linux do
@@ -316,15 +323,23 @@ fn winget_locale(a: &Archives) -> String {
          PackageUrl: {REPO}\n\
          License: MIT\n\
          LicenseUrl: {REPO}/blob/main/LICENSE\n\
-         ShortDescription: {SUMMARY}\n\
-         Description: {DESCRIPTION}\n\
+         ShortDescription: {}\n\
+         Description: {}\n\
          Moniker: tmdu\n\
          Tags:\n- cli\n- disk-space\n- disk-usage\n- du\n- treemap\n- tui\n\
          ReleaseNotesUrl: {REPO}/releases/tag/v{v}\n\
          ManifestType: defaultLocale\n\
          ManifestVersion: {WINGET_SCHEMA}\n",
-        winget_header("defaultLocale", a)
+        winget_header("defaultLocale", a),
+        yaml_text(SUMMARY),
+        yaml_text(DESCRIPTION)
     )
+}
+
+/// Free text as a YAML single-quoted string, so a colon or other YAML syntax in it is kept as
+/// text (a colon followed by a space would otherwise start a mapping).
+fn yaml_text(text: &str) -> String {
+    format!("'{}'", text.replace('\'', "''"))
 }
 
 #[cfg(test)]
@@ -389,6 +404,40 @@ mod tests {
         assert!(check_version("1.2").is_err());
         assert!(check_version("v1.2.3").is_err());
         assert!(check_version("1.2.3").is_ok());
+    }
+
+    #[test]
+    fn winget_free_text_is_quoted() {
+        let a = Archives::from_sums("1.2.3", &sums("1.2.3")).unwrap();
+        let locale = winget_locale(&a);
+        for line in locale.lines().filter(|l| !l.starts_with('#')) {
+            let value = line.split_once(": ").map_or("", |(_, v)| v);
+            assert!(
+                value.starts_with('\'') || !value.contains(": "),
+                "unquoted colon in: {line}"
+            );
+        }
+        assert!(locale.contains(&format!("Description: {}\n", yaml_text(DESCRIPTION))));
+        assert_eq!(yaml_text("it's: here"), "'it''s: here'");
+    }
+
+    #[test]
+    fn homebrew_urls_are_inside_architecture_blocks() {
+        let a = Archives::from_sums("1.2.3", &sums("1.2.3")).unwrap();
+        let brew = homebrew(&a);
+        let mut depth_ok = true;
+        let mut inside_arch = 0;
+        for line in brew.lines().map(str::trim) {
+            if line == "on_arm do" || line == "on_intel do" {
+                inside_arch += 1;
+            } else if line == "end" && inside_arch > 0 {
+                inside_arch -= 1;
+            } else if line.starts_with("url ") || line.starts_with("sha256 ") {
+                depth_ok &= inside_arch == 1;
+            }
+        }
+        assert!(depth_ok, "{brew}");
+        assert_eq!(brew.matches("url \"").count(), 4);
     }
 
     #[test]
