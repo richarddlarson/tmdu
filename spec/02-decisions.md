@@ -1175,7 +1175,7 @@ Template:
 
 ## D-066 — How Windows is measured
 - Date: 2026-12-07
-- Status: Proposed
+- Status: Accepted (by the owner, 2026-12-07)
 - Decision: (R-008, R-009; the owner asked to start the Windows measurements) The **[measure]**
   items of spec 09 are measured on the GitHub Windows runners (x64 and ARM64), as no Windows
   machine is at hand:
