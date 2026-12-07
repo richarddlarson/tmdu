@@ -11,18 +11,17 @@ each.
 [![CI](https://github.com/richarddlarson/tmdu/actions/workflows/ci.yml/badge.svg)](https://github.com/richarddlarson/tmdu/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/richarddlarson/tmdu/badge)](https://scorecard.dev/viewer/?uri=github.com/richarddlarson/tmdu)
-![Status: early development](https://img.shields.io/badge/status-early%20development-orange.svg)
+![Status: beta](https://img.shields.io/badge/status-beta-yellow.svg)
 ![Platforms: Linux | macOS | Windows](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-informational.svg)
 
-> **Status:** tmdu is in early development and has no release yet. The design is complete in
-> [`spec/`](spec/README.md); the pictures below are design mockups of the target. So far the
-> interactive explorer (`tmdu [PATH]`), print mode (`tmdu -p [PATH]`), and JSON output work. Linux
-> has its fast parallel scanner; macOS and Windows use the portable single-threaded one until their
-> fast scanners are built.
+> **Status:** tmdu 0.1 is a **beta**. The interactive explorer (`tmdu [PATH]`), print mode
+> (`tmdu -p [PATH]`), and JSON output work on Linux, macOS, and Windows, each with its own fast
+> parallel scanner. It is new, so please [report anything that looks wrong](https://github.com/richarddlarson/tmdu/issues/new/choose).
+> The pictures below are design mockups.
 
 ![tmdu's interactive explorer, shaded style (design mockup)](spec/img/mockup-shaded.png)
 
-## Features (planned for 1.0)
+## Features
 
 - **Two treemap styles.** *Shaded*: cushion-shaded tiles in 24-bit color, two pixels per character
   cell, showing every level of nesting. *Boxes*: clean box-drawing outlines with nested levels, no
@@ -71,18 +70,20 @@ More mockups: [box style](spec/img/mockup-boxes.png) ·
 
 ## Install
 
-No release yet. When 0.1.0 ships, tmdu will install with:
+| Platform | How |
+|----------|-----|
+| macOS, Linux | `curl --proto '=https' --tlsv1.2 -LsSf https://github.com/richarddlarson/tmdu/releases/latest/download/install.sh \| sh` |
+| Windows | `powershell -ExecutionPolicy Bypass -c "irm https://github.com/richarddlarson/tmdu/releases/latest/download/install.ps1 \| iex"` |
+| Debian, Ubuntu, Mint | download the `.deb` from the [latest release](https://github.com/richarddlarson/tmdu/releases/latest), then `sudo apt install ./tmdu_<version>-1_amd64.deb` (`arm64` on ARM) |
+| Fedora, RHEL, openSUSE | download the `.rpm`, then `sudo dnf install ./tmdu-<version>-1.x86_64.rpm` (`aarch64` on ARM; `zypper install` on openSUSE) |
+| Anything else | download the archive for your system from the [latest release](https://github.com/richarddlarson/tmdu/releases/latest) and put `tmdu` in a folder on your `PATH` |
 
-| Platform | Command |
-|----------|---------|
-| macOS, Linux (Homebrew) | `brew install richarddlarson/tap/tmdu` |
-| macOS, Linux (script) | `curl --proto '=https' --tlsv1.2 -LsSf https://github.com/richarddlarson/tmdu/releases/latest/download/install.sh \| sh` |
-| Debian, Ubuntu, Fedora | the `.deb` or `.rpm` from the release page |
-| Windows | `winget install richarddlarson.tmdu` or `scoop install tmdu` |
-| Rust users | `cargo install --locked tmdu` |
+The install scripts check the download's SHA-256 checksum and never need `sudo` or administrator
+rights: they install to `~/.local/bin` (on Windows, `%LOCALAPPDATA%\Programs\tmdu`, added to your
+`PATH`). Homebrew, winget, Scoop, and `cargo install` are coming after this first release.
 
-Every release will include SHA-256 checksums and GitHub build-provenance attestations. See
-[SECURITY.md](SECURITY.md).
+Every release includes SHA-256 checksums, an SBOM, and GitHub build-provenance attestations
+(`gh attestation verify <file> --repo richarddlarson/tmdu`). See [SECURITY.md](SECURITY.md).
 
 ## Usage
 

@@ -53,8 +53,13 @@ measurements. Done:
 - The owner accepted D-062, kept the `.deb` maintainer line of D-064, and decided that `0.x`
   releases are betas, not marked as pre-releases (D-065).
 
-**Next:** push this branch and dry-run `release.yml` on GitHub; then the README's install section
-and the 0.1.0 version commit, and the owner's tag. The next full `bench.yml` run measures the
+- The owner had the branch pushed as **PR #10**: every check passed, including the first release
+  dry run and the first ClusterFuzzLite run (each target fuzzed for about a minute, no findings).
+  Then the 0.1.0 commit: the changelog entry and the README's beta status and install section.
+
+**Next:** merge PR #10 when the owner asks; the owner tags `v0.1.0` on the merge commit (spec 16
+§8), reviews the draft release, and publishes it. Then the Best Practices registration (answers
+drafted) and R-012. The next full `bench.yml` run measures the
 macOS backend on `realistic-1m` (P-1 to P-3).
 Waiting on the owner: the explorer on Windows and macOS; R-025 when a Mac is at hand (it also
 checks why Apple Silicon uses more memory, D-061); the Windows measurements (on hold).
@@ -205,10 +210,12 @@ moves there (newest first) and is replaced by the new one.
 ## Phase 4: Release
 
 ### R-011 — Packaging, release workflow, and v0.1.0
-- **Status:** In progress (2026-12-06; D-064). Written: `cargo xtask dist`, the install scripts,
-  and `release.yml` (with a manual dry run); the Linux x86_64 archive, `.deb`, and `.rpm` built
-  and checked here. Left: a dry run of `release.yml` on GitHub, the README's install section for
-  0.1.0, the version and changelog commit, and the tag.
+- **Status:** In progress (2026-12-06; D-064, D-065). Written: `cargo xtask dist`, the install
+  scripts, and `release.yml`. Its first dry run (PR #10) passed: every artifact built, and each was
+  installed by its install script (both PowerShells on Windows) and run on its own runner kind;
+  the `.deb` installed on both Linux architectures. The 0.1.0 changelog entry and the README's
+  install section are written. Left: merging, and the owner's `v0.1.0` tag and review of the
+  draft release.
 - **Scope:** `release.yml`, archives, `.deb`/`.rpm`, universal macOS binary, install scripts,
   completions and man page, checksums, attestations, SBOM, notices, release header; README install
   section; first draft release `v0.1.0` for the owner to publish (spec 16).
