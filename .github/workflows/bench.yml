@@ -1,6 +1,8 @@
 # Benchmarks (spec 13 §4, D-054). Weekly and on demand: the full corpora on six runners, warm and
 # (Linux, macOS) cold, gating only memory (P-3) and binary size (P-8). On pull requests that touch
-# the scanner or renderers: a quick run next to a build of main. Never a required check.
+# the scanner or renderers: a quick run next to a build of main. Started by hand with
+# `windows_measurements`: the Windows measurements of spec 09 instead (D-066). Never a required
+# check.
 # Every action is pinned to a full commit SHA.
 name: Benchmarks
 
@@ -8,6 +10,11 @@ on:
   schedule:
     - cron: "41 5 * * 1"
   workflow_dispatch:
+    inputs:
+      windows_measurements:
+        description: "Run the Windows measurements of spec 09 (D-066) instead of the benchmarks"
+        type: boolean
+        default: false
   pull_request:
     paths:
       - "src/scan/**"
@@ -29,18 +36,20 @@ env:
 jobs:
   bench:
     name: Bench (${{ matrix.name }})
+    if: ${{ !inputs.windows_measurements }}
     strategy:
       fail-fast: false
       matrix:
         include:
           # Linux is measured as shipped: the static musl build (D-007). `p3` is the P-3 memory
-          # limit in bytes per entry: 80, relaxed to 88 on Apple Silicon for now (D-061).
+          # limit in bytes per entry: 80, relaxed to 88 on Apple Silicon for now (D-061); on
+          # Windows 80 plus 12 per file for the dedupe set, 90.8 on realistic-1m (spec 13 §2).
           - { name: Linux x86_64, os: ubuntu-latest, target: x86_64-unknown-linux-musl, p3: 80 }
           - { name: Linux ARM64, os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, p3: 80 }
           - { name: macOS Apple Silicon, os: macos-15, target: aarch64-apple-darwin, p3: 88 }
           - { name: macOS Intel, os: macos-15-intel, target: x86_64-apple-darwin, p3: 80 }
-          - { name: Windows x64, os: windows-latest, target: x86_64-pc-windows-msvc, p3: 80 }
-          - { name: Windows ARM64, os: windows-11-arm, target: aarch64-pc-windows-msvc, p3: 80 }
+          - { name: Windows x64, os: windows-latest, target: x86_64-pc-windows-msvc, p3: 90.8 }
+          - { name: Windows ARM64, os: windows-11-arm, target: aarch64-pc-windows-msvc, p3: 90.8 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
@@ -91,3 +100,71 @@ jobs:
           name: bench-${{ matrix.target }}
           path: target/bench/
           retention-days: 30
+
+  # The Windows measurements of spec 09 (D-066): compressed files against the oracle, then every
+  # corpus with other thread counts and listing-buffer sizes, and peak memory (spec 13 §3).
+  windows:
+    name: Windows measurements (${{ matrix.name }})
+    if: ${{ inputs.windows_measurements }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows x64, os: windows-latest, target: x86_64-pc-windows-msvc }
+          - { name: Windows ARM64, os: windows-11-arm, target: aarch64-pc-windows-msvc }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install rustup if the runner lacks it
+        shell: bash
+        run: bash .github/scripts/install-rustup.sh
+      - name: Install the pinned toolchain
+        shell: bash
+        run: rustup toolchain install && rustc --version --verbose
+      - name: Install hyperfine
+        run: cargo install --locked hyperfine@2.0.0
+      - name: Build tmdu, and the variants with other listing-buffer sizes
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          cargo build --release --locked --target "$TARGET" -p tmdu
+          for kib in 64 128 512 1024; do
+            TMDU_LISTING_KIB=$kib cargo build --release --locked --target "$TARGET" -p tmdu \
+              --target-dir "$RUNNER_TEMP/kib-$kib"
+          done
+      - name: Compressed files (spec 09 §3)
+        shell: pwsh
+        env:
+          TARGET: ${{ matrix.target }}
+        run: .github/scripts/wof-sizes.ps1 -Tmdu "target/$env:TARGET/release/tmdu.exe"
+      - name: Thread counts and buffer sizes
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          variants=()
+          for kib in 64 128 512 1024; do
+            variants+=(--variant "buffer $kib KiB=$RUNNER_TEMP/kib-$kib/$TARGET/release/tmdu.exe")
+          done
+          cargo xtask bench --target "$TARGET" --corpus-dir "$RUNNER_TEMP/corpus" \
+            --jobs 2,8,16 "${variants[@]}" realistic-1m flat-200k hardlinks-50k
+          mv target/bench/summary.md target/bench/summary-corpora.md
+      - name: The deep corpus (path length; relative opens, spec 09 §1)
+        continue-on-error: true
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          cargo xtask bench --target "$TARGET" --corpus-dir "$RUNNER_TEMP/corpus" \
+            --jobs 2 deep-5k
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-measurements-${{ matrix.target }}
+          path: target/bench/
+          retention-days: 90

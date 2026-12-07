@@ -168,6 +168,9 @@ moves there (newest first) and is replaced by the new one.
   tests (every fixture against the oracle, a new long-path fixture) run only in CI. Left:
   measuring it (the [measure] items of spec 09, relative opens, a memory measurement for the
   dedupe set) and the application manifest of §10 (with R-011).
+  Measuring started 2026-12-07 at the owner's request (D-066): memory on Windows, thread
+  counts, listing-buffer sizes, and compressed files, on the Windows runners; relative opens
+  after the first numbers.
 - **Scope:** directory information classes, reparse-tag rules, dedupe by file id, backup privilege,
   manifest (spec 09).
 

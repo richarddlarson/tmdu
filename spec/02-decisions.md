@@ -87,6 +87,7 @@ Template:
 - [D-063](#d-063--fuzzing-with-clusterfuzzlite) Fuzzing with ClusterFuzzLite
 - [D-064](#d-064--the-release-pipeline) The release pipeline
 - [D-065](#d-065--0x-releases-are-betas-not-pre-releases) `0.x` releases are betas, not pre-releases
+- [D-066](#d-066--how-windows-is-measured) How Windows is measured
 <!-- index:end -->
 
 ---
@@ -1171,3 +1172,36 @@ Template:
   (`…/releases/latest/download/install.sh`), the install scripts' "latest version", and
   SECURITY.md's supported-version link all rely on it; with only pre-releases, all of them would
   fail. The word "beta" still tells users what to expect.
+
+## D-066 — How Windows is measured
+- Date: 2026-12-07
+- Status: Proposed
+- Decision: (R-008, R-009; the owner asked to start the Windows measurements) The **[measure]**
+  items of spec 09 are measured on the GitHub Windows runners (x64 and ARM64), as no Windows
+  machine is at hand:
+  - **Peak memory** (P-3): hyperfine doesn't record it on Windows, so `xtask bench` runs tmdu
+    three more times and reads each finished process's **peak working set**
+    (`K32GetProcessMemoryInfo` on its handle), the counterpart of the peak resident size used on
+    Linux and macOS. This is `xtask/src/peak.rs`, the one module outside tmdu's platform modules
+    allowed `unsafe` (spec 17 §3): one call with a SAFETY comment, in a tool that is never
+    shipped. `xtask` gains `windows-sys` (already approved, spec 05 §6) on Windows. With memory
+    measured, the weekly P-3 gate applies on Windows at 90.8 bytes per entry, spec 13 §2's 80
+    plus 12 per file on `realistic-1m`.
+  - **Other settings side by side:** `xtask bench --jobs 2,8,16` times tmdu with each thread
+    count, and `--variant NAME=BINARY` times another build of it. The listing buffer's size is
+    a build-time setting for measurements only, `TMDU_LISTING_KIB` (4 to 4096; 256 when unset,
+    as every release build is), so the shipped program gains no option.
+  - **Compressed files:** `.github/scripts/wof-sizes.ps1` stores the same three files plain,
+    with NTFS compression, and with each Windows Overlay Filter algorithm (`compact.exe /exe`),
+    and compares what the Windows backend lists with what the oracle reads, again after 10
+    seconds.
+  - **The run:** `bench.yml` started by hand with `windows_measurements` runs only these, on both
+    Windows runners: the compressed files, then `realistic-1m`, `flat-200k`, and
+    `hardlinks-50k` with the thread counts and the 64, 128, 512, and 1024 KiB buffers, then
+    `deep-5k` (allowed to fail, as it was never run on Windows). Results are kept 90 days.
+  Defaults change only after the numbers are in, each as its own decision (D-024).
+- Why: Spec 09 fixed its Windows defaults (256 KiB, one thread per CPU, full 128-bit ids in the
+  dedupe set) before anything could be measured, and P-3 was never checked on Windows. Measuring
+  settings as builds side by side, on the same runner in the same job, keeps the comparison fair
+  on noisy shared runners, and keeps measurement switches out of the shipped program.
+  Relative opens, the remaining item, are new scanner code and come after these numbers.

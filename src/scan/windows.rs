@@ -68,7 +68,29 @@ const FILE_SUPPORTS_HARD_LINKS: u32 = 0x0040_0000;
 
 /// The listing buffer of each worker thread (spec 09 §1), in 8-byte words for the alignment the
 /// call needs.
-const BUFFER_WORDS: usize = 256 * 1024 / 8;
+const BUFFER_WORDS: usize = listing_kib(option_env!("TMDU_LISTING_KIB")) * 1024 / 8;
+
+/// The listing buffer's size in KiB: 256, or for measurements only, the value of
+/// `TMDU_LISTING_KIB` when tmdu is built (4 to 4096; D-066). Release builds never set it.
+const fn listing_kib(setting: Option<&str>) -> usize {
+    let Some(text) = setting else {
+        return 256;
+    };
+    let digits = text.as_bytes();
+    let mut kib = 0;
+    let mut i = 0;
+    while i < digits.len() {
+        assert!(
+            digits[i].is_ascii_digit(),
+            "TMDU_LISTING_KIB must be a number"
+        );
+        kib = kib * 10 + (digits[i] - b'0') as usize;
+        assert!(kib <= 4096, "TMDU_LISTING_KIB must be at most 4096");
+        i += 1;
+    }
+    assert!(kib >= 4, "TMDU_LISTING_KIB must be at least 4");
+    kib
+}
 
 thread_local! {
     static LISTING: RefCell<Vec<u64>> = RefCell::new(vec![0; BUFFER_WORDS]);

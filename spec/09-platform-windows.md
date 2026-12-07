@@ -14,7 +14,8 @@ kept only if benchmarks show a gain (D-024).
   link, not its target).
 - List it with `GetFileInformationByHandleEx` and the **`FileIdExtdDirectoryRestartInfo`** /
   **`FileIdExtdDirectoryInfo`** classes into a large reusable per-thread buffer (256 KiB,
-  **[measure]** 64 KiB to 1 MiB). Each `FILE_ID_EXTD_DIR_INFO` entry has the name, attributes,
+  **[measure]** 64 KiB to 1 MiB; for measuring, builds can set another size with
+  `TMDU_LISTING_KIB`, D-066). Each `FILE_ID_EXTD_DIR_INFO` entry has the name, attributes,
   `EndOfFile` (apparent size), `AllocationSize` (disk usage, already accounting for NTFS compression,
   sparse files, and data stored inside the MFT record), the reparse tag, and the 128-bit file id.
 - **Fallbacks**, chosen once per volume: `FileIdBothDirectoryInfo` (64-bit file ids; the reparse

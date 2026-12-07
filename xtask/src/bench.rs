@@ -1,6 +1,7 @@
 //! `cargo xtask bench` (spec 13 §3–4): builds the release binaries, generates the corpora, times
 //! tmdu against the floor (and `du -s`) with hyperfine, and reports peak memory per entry from
-//! hyperfine's own measurement (hyperfine 2.0 or later).
+//! hyperfine's own measurement (hyperfine 2.0 or later), or on Windows, where hyperfine doesn't
+//! measure it, from the peak working set (D-066).
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -21,6 +22,10 @@ struct Options {
     target: Option<String>,
     corpus_dir: PathBuf,
     baseline: Option<PathBuf>,
+    /// Other builds of tmdu to time, by name (D-066).
+    variants: Vec<(String, PathBuf)>,
+    /// Thread counts to time tmdu with, besides its default (D-066).
+    jobs: Vec<u32>,
     max_bytes_per_entry: Option<f64>,
     max_binary_size: Option<u64>,
 }
@@ -34,6 +39,8 @@ fn parse(args: &[String]) -> Result<Options, String> {
         target: None,
         corpus_dir: target_dir().join("corpus"),
         baseline: None,
+        variants: Vec::new(),
+        jobs: Vec::new(),
         max_bytes_per_entry: None,
         max_binary_size: None,
     };
@@ -46,6 +53,21 @@ fn parse(args: &[String]) -> Result<Options, String> {
             "--target" => options.target = Some(value(&mut args, arg)?.to_owned()),
             "--corpus-dir" => options.corpus_dir = PathBuf::from(value(&mut args, arg)?),
             "--baseline" => options.baseline = Some(PathBuf::from(value(&mut args, arg)?)),
+            "--variant" => {
+                let text = value(&mut args, arg)?;
+                let (name, binary) = text
+                    .split_once('=')
+                    .filter(|(name, binary)| !name.is_empty() && !binary.is_empty())
+                    .ok_or_else(|| format!("--variant: expected NAME=BINARY, got {text}"))?;
+                options
+                    .variants
+                    .push((name.to_owned(), PathBuf::from(binary)));
+            }
+            "--jobs" => {
+                for count in value(&mut args, arg)?.split(',') {
+                    options.jobs.push(number(count, arg)?);
+                }
+            }
             "--max-bytes-per-entry" => {
                 options.max_bytes_per_entry = Some(number(value(&mut args, arg)?, arg)?);
             }
@@ -82,6 +104,8 @@ struct Row {
     portable: Option<f64>,
     du: Option<f64>,
     peak: Option<f64>,
+    /// The variants and thread counts, by name, in seconds.
+    others: Vec<(String, f64)>,
 }
 
 pub fn run(args: &[String]) -> Result<(), String> {
@@ -233,6 +257,14 @@ fn measure(
         commands.push(("tmdu -j1".to_owned(), print(" -j 1")));
         commands.push(("portable".to_owned(), print(" --backend portable")));
     }
+    let first_other = commands.len();
+    for jobs in &options.jobs {
+        commands.push((format!("tmdu -j{jobs}"), print(&format!(" -j {jobs}"))));
+    }
+    for (name, binary) in &options.variants {
+        commands.push((name.clone(), print_with(binary, "")));
+    }
+    let others_end = commands.len();
     if cfg!(unix) {
         commands.push(("du -s".to_owned(), format!("du -s {}", quoted(dir))));
     }
@@ -280,6 +312,13 @@ fn measure(
             .position(|(n, _)| n == name)
             .and_then(|i| results[i].0)
     };
+    let mut peak = results[1].1;
+    if peak.is_none() && cfg!(windows) {
+        peak = windows_peak(tmdu, dir)?;
+    }
+    let others = (first_other..others_end)
+        .map(|i| (commands[i].0.clone(), results[i].0.unwrap_or(0.0)))
+        .collect();
     Ok(Row {
         corpus,
         entries,
@@ -289,8 +328,25 @@ fn measure(
         one_thread: mean("tmdu -j1"),
         portable: mean("portable"),
         du: mean("du -s"),
-        peak: results[1].1,
+        peak,
+        others,
     })
+}
+
+/// The peak working set of tmdu's print mode on `dir`, the highest of three runs (D-066).
+#[cfg(windows)]
+#[allow(clippy::cast_precision_loss, clippy::unnecessary_wraps)]
+fn windows_peak(tmdu: &Path, dir: &Path) -> Result<Option<f64>, String> {
+    let dir = dir.to_str().ok_or("the corpus path isn't Unicode")?;
+    let args = ["-p", "--color", "never", "-W", "120", "-H", "40", dir];
+    let peak = crate::peak::peak_working_set(tmdu, &args, 3)?;
+    Ok(Some(peak as f64))
+}
+
+#[cfg(not(windows))]
+#[allow(clippy::unnecessary_wraps)]
+fn windows_peak(_tmdu: &Path, _dir: &Path) -> Result<Option<f64>, String> {
+    Ok(None)
 }
 
 /// For each result in hyperfine's JSON export, in order: the mean wall-clock time in seconds and
@@ -367,6 +423,24 @@ fn summarize(rows: &[Row], binary_size: u64, options: &Options) -> String {
         );
     }
     let _ = writeln!(out, "\nP-8: the tmdu binary is {binary_size} bytes.");
+    if rows.iter().any(|row| !row.others.is_empty()) {
+        let _ = writeln!(
+            out,
+            "\nOther thread counts and builds (tmdu/other above 1.00× means the other is faster):\n"
+        );
+        let _ = writeln!(out, "| Corpus | Run | Time (s) | tmdu/other |");
+        let _ = writeln!(out, "|---|---|---:|---:|");
+        for row in rows {
+            for (name, time) in &row.others {
+                let _ = writeln!(
+                    out,
+                    "| {} | {name} | {time:.3} | {:.2}× |",
+                    row.corpus,
+                    row.tmdu / time
+                );
+            }
+        }
+    }
     out
 }
 

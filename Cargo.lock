@@ -875,4 +875,5 @@ dependencies = [
  "clap_complete",
  "clap_mangen",
  "tmdu",
+ "windows-sys 0.101.0",
 ]

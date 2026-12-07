@@ -50,13 +50,15 @@ minor release.
 - **`cargo xtask bench [corpus…]`** builds the release binaries, creates the corpora, and times the
   floor, tmdu in print mode, tmdu with `-j 1`, the portable backend, and `du -s` (Unix). Options:
   `--quick` (`realistic-100k`, 5 runs, floor and tmdu only), `--cold`, `--runs`, `--target`,
-  `--corpus-dir`, `--baseline <tmdu binary>` (adds another build, such as `main`'s), and the gates
+  `--corpus-dir`, `--baseline <tmdu binary>` (adds another build, such as `main`'s),
+  `--variant <name>=<tmdu binary>` (any other build, by name) and `--jobs <n,…>` (tmdu with other
+  thread counts; both listed in a second table, D-066), and the gates
   `--max-bytes-per-entry` (P-3, `realistic-1m` only) and `--max-binary-size` (P-8). It writes a
   Markdown table to `target/bench/` and the GitHub job summary.
 - **Memory** is the peak resident memory hyperfine 2.0 records for each run, divided by the
   entries (the root included). hyperfine 2.0 records it on Linux and macOS but not on Windows,
-  where the P-3 gate reports "not measured" and passes; measuring it there needs a small helper
-  that reads the process's peak working set (with R-008).
+  where `xtask bench` runs tmdu three more times and reads the peak working set of each finished
+  process instead (D-066).
 - **Warm runs:** `hyperfine` with 3 warm-up runs and at least 10 measured runs.
 - **Cold runs:** Linux: `sync; echo 3 > /proc/sys/vm/drop_caches` before each run (passwordless
   `sudo` on CI runners). macOS: `sudo purge`. Windows has no supported equivalent; cold numbers there
@@ -71,8 +73,11 @@ minor release.
   `realistic-1m` and `flat-200k`, runs warm and (Linux, macOS) cold benchmarks, and posts a summary
   table as the job summary and an artifact. It does not fail on numbers (shared runners are noisy),
   except for P-3 memory and P-8 size, which are deterministic enough to gate (P-3 at each runner's
-  limit: 88 on Apple Silicon for now, D-061). Linux is measured as
-  shipped: the static musl build.
+  limit: 88 on Apple Silicon for now, D-061; 90.8 on Windows, 80 plus 12 per file). Linux is
+  measured as shipped: the static musl build.
+- Started by hand with `windows_measurements`, the workflow runs the Windows measurements of
+  spec 09 instead (D-066): compressed files against the oracle, and every corpus with other
+  thread counts and listing-buffer sizes.
 - Pull requests that touch `scan/`, `render/`, or the benchmark code run a quick smoke benchmark
   (`realistic` at 100k entries) and show the result next to `main`'s in the job summary
   (`--baseline`). The workflow is never a required check.

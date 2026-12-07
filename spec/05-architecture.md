@@ -177,7 +177,7 @@ Only these crates may be used at the start. Each addition is a decision (spec 04
 | `rustc-hash` | Fast hashing for dedupe sets and caches | all | Apache-2.0 OR MIT |
 | `rustix` | Safe wrappers for `openat`, `statx`, `getdents64`, `statfs`, `fstatat`, and (macOS) the open-file limit | Linux, macOS | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | `libc` | `getattrlistbulk` and other calls rustix doesn't wrap | macOS | MIT OR Apache-2.0 |
-| `windows-sys` | Win32 file, console, and security APIs | Windows | MIT OR Apache-2.0 |
+| `windows-sys` | Win32 file, console, and security APIs; in `xtask`, peak memory for benchmarks (D-066) | Windows | MIT OR Apache-2.0 |
 | `mimalloc` | Global allocator, only if benchmarks justify it (D-023); measured and not used (D-055) | per platform | MIT |
 
 Development and build-time only (not shipped):

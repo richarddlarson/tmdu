@@ -2,6 +2,8 @@
 
 mod bench;
 mod dist;
+#[cfg(windows)]
+mod peak;
 
 use std::env;
 use std::ffi::OsString;
@@ -34,6 +36,9 @@ tasks:
       --corpus-dir <dir>    where the corpora are [default: target/corpus]; use a filesystem that
                             keeps sparse files, or sizes are capped at 4 KiB (spec 13 §3)
       --baseline <tmdu>     also time this tmdu binary (a build of main), for comparison
+      --variant <name>=<tmdu>    also time this tmdu binary under this name (a build with
+                                 another setting); may be repeated
+      --jobs <n,n,...>      also time tmdu with each of these thread counts
       --max-bytes-per-entry <n>  fail if realistic-1m (or larger) uses more memory
                                  per entry (P-3)
       --max-binary-size <n>      fail if the tmdu binary is larger, in bytes (P-8)
