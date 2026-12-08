@@ -203,8 +203,11 @@ One row per item of the current folder, in size order. Columns, left to right:
 - **Trailing spaces** with no background are not written, so lines end where their content does.
 - **Minimal escape sequences:** within a row, an SGR sequence is written only when the style changes;
   a space's foreground is ignored for that comparison.
-- **Explorer redraws** keep the previous frame and rewrite only rows that changed, each row
-  positioned with a cursor move and erased (`CSI 2K`) before it is written, all inside synchronized
-  update markers (`CSI ? 2026 h` / `l`) so terminals that support them never show a half-drawn frame.
-  Erasing after the text would clear the last cell of a row that fills the width (D-051). Without
-  color the explorer writes bold but no colors (D-050).
+- **Explorer redraws** keep the previous frame and write only the cells that look different (the
+  same grapheme and the same colors at the output depth; a space shows only its background), as
+  runs: a cursor move, then the cells. Runs up to 4 cells apart are joined. A run that reaches the
+  row's empty end resets the style and erases to the end of the line (`CSI K`), never at the last
+  column. Nothing is erased before it is written, and a wide grapheme is always written whole. A
+  new terminal size clears the screen and draws everything. The update is one write inside
+  synchronized-update markers (`CSI ? 2026 h` / `l`), so terminals that support them never show
+  a half-drawn frame (D-072). Without color the explorer writes bold but no colors (D-050).

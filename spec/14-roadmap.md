@@ -48,12 +48,20 @@ measurements and, while they ran, relative opens:
 - The owner asked for the apt/dnf repository, AUR, and nixpkgs on the roadmap (R-029 to R-031)
   and chose how the repository is hosted (D-071).
 
-**Next:** the owner accepts Microsoft's CLA on the winget pull request; once it is merged, winget
-goes into the README and release header. `cargo binstall` with the next release. The next
-full `bench.yml` run measures the macOS backend on `realistic-1m` (P-1 to P-3) and gates Windows
-at 96.
-Waiting on the owner: the explorer on Windows and macOS; R-025 when a Mac is at hand (it
-also checks why Apple Silicon uses more memory, D-061); cold Windows runs on real hardware.
+- **2026-12-08 (branch `session/2026-12-08-redraw`):** the winget pull request passed
+  validation after a moderator found the Defender error was a clash between two scans, not a
+  detection. It waits for a moderator's approval. The owner tried the explorer on Windows x64 and
+  ARM64: it works, but in PowerShell the shaded map visibly repainted line by line when moving
+  through the list. Redraws now write only changed cells, with no erase first (D-072, Proposed):
+  about 3× fewer bytes per key (spec 13 §6).
+
+**Next:** the owner tries the redraw fix on Windows, from a `release.yml` dry run on the branch
+(its archives are kept on the run), and says which window it was (Windows Terminal and its
+version, or the older console). Once the winget pull request is merged, winget goes into the
+README and release header. `cargo binstall` with the next release. The next full `bench.yml` run
+measures the macOS backend on `realistic-1m` (P-1 to P-3) and gates Windows at 96.
+Waiting on the owner: the explorer on macOS; R-025 when a Mac is at hand (it also checks why
+Apple Silicon uses more memory, D-061); cold Windows runs on real hardware.
 
 Earlier sessions are in [session-log.md](session-log.md). At the end of a session, the entry above
 moves there (newest first) and is replaced by the new one.
