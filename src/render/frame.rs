@@ -542,7 +542,10 @@ mod tests {
         }
 
         fn sgr(&mut self, params: &str) {
-            let p: Vec<u8> = params.split(';').map(|n| n.parse().unwrap()).collect();
+            let p: Vec<u8> = params
+                .split(';')
+                .map(|n| n.parse::<u8>().unwrap())
+                .collect();
             let mut i = 0;
             while i < p.len() {
                 match p[i] {
