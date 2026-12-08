@@ -93,6 +93,7 @@ Template:
 - [D-069](#d-069--p-3-relaxed-to-96-bytes-per-entry-on-windows-for-now) P-3 relaxed to 96 bytes per entry on Windows, for now
 - [D-070](#d-070--package-manager-channels-how-they-are-published) Package-manager channels: how they are published
 - [D-071](#d-071--the-apt-and-dnf-repository-is-self-hosted-with-a-key-that-doesnt-expire) The apt and dnf repository is self-hosted, with a key that doesn't expire
+- [D-072](#d-072--explorer-redraws-write-only-the-cells-that-changed) Explorer redraws write only the cells that changed
 <!-- index:end -->
 
 ---
@@ -734,7 +735,8 @@ Template:
     cached layout (pixel colors, hit map, label cells, top-level outlines).
   - **Redraws:** a changed row is written as cursor position, erase line (`CSI 2K`), then the row.
     Erasing first, not after, because erasing after a row that fills the width would clear its last
-    cell (the cursor waits on that cell before wrapping).
+    cell (the cursor waits on that cell before wrapping). (Replaced by D-072: only changed cells
+    are written, with no erase before them.)
   - **Windows code page:** not changed (spec 12 §5 said it would be). Rust's standard output writes
     to a console as UTF-16 (`WriteConsoleW`), so the code page does not affect what is shown, and
     changing it would need `unsafe` outside the scanner modules (spec 17 §3).
@@ -1347,3 +1349,26 @@ Template:
   they fetch the renewed key, since apt doesn't refresh keys itself; a key that doesn't expire
   avoids that recurring chore. The cost is the key's custody: if the subkey leaks it is revoked
   and replaced, and users fetch the key again; the offline primary key makes that possible.
+
+## D-072 — Explorer redraws write only the cells that changed
+- Date: 2026-12-08
+- Status: Proposed
+- Decision: The explorer keeps the last frame it drew and writes only the cells that look
+  different, as runs: a cursor move, then the cells. Cells up to 4 apart are joined into one run,
+  because a cursor move costs about as much as writing them. A run that reaches the row's empty end
+  resets the style and erases to the end of the line (`CSI K`). This is safe there because the
+  cursor stands before the last column. Nothing is erased before it is written. "Look different"
+  means as the terminal shows them: the same grapheme, and the same colors at the output depth (a
+  space shows only its background). A wide grapheme is always written whole. A new terminal size
+  clears the screen and draws everything. The whole update is still one write inside
+  synchronized-update markers. This replaces D-051's row redraws.
+- Why: The owner saw the shaded map repaint visibly, line by line, when moving through the list
+  in Command Prompt and PowerShell windows on Windows 10's console host (x64 and ARM64), but
+  not on Linux. Moving the selection dims and
+  undims a whole item, so nearly every map row changed, and each was rewritten in full: about
+  130 KB per key at 200×55 in 24-bit color. Erasing each row before writing it also blanked the
+  row for a moment. Terminals without synchronized updates show both: the console host
+  (conhost) and Windows Terminal before 1.23. Writing only changed cells cuts the bytes about 3×
+  on average (spec 13 §6). It removes the blank-then-paint step, so a terminal that shows a
+  redraw as it arrives paints changed cells in place. The cost is a frame kept in memory, and
+  a comparison of every cell per redraw, which is small next to composing the frame.

@@ -7,6 +7,16 @@ What's new in each tmdu release, newest first. Each release's full notes and dow
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-08
+A bug-fix beta for the explorer on older Windows consoles.
+
+### Fixed
+- **Smoother redraws in the explorer.** Moving through the list in the shaded map no longer
+  visibly repaints the screen line by line in the classic Command Prompt and PowerShell windows
+  (Windows 10's console). The explorer now redraws only the parts of the screen that changed,
+  and no longer blanks a line before drawing it, so it sends about a third as much to the
+  terminal. Other terminals benefit too.
+
 ## [0.1.1] - 2026-12-07
 A bug-fix beta for Windows.
 
@@ -43,6 +53,7 @@ The first release, a beta.
   (not on Windows) and shell completions for bash, zsh, fish, PowerShell, and elvish.
 - The complete design specification in [`spec/`](spec/README.md).
 
-[Unreleased]: https://github.com/richarddlarson/tmdu/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/richarddlarson/tmdu/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/richarddlarson/tmdu/releases/tag/v0.1.2
 [0.1.1]: https://github.com/richarddlarson/tmdu/releases/tag/v0.1.1
 [0.1.0]: https://github.com/richarddlarson/tmdu/releases/tag/v0.1.0

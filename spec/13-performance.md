@@ -102,6 +102,7 @@ Results of adopted and rejected optimizations, newest first. Machine "i7" is an 
 
 | Date | Change | Platform, filesystem, machine | Before | After | Kept? |
 |------|--------|-------------------------------|--------|-------|-------|
+| 2026-12-08 | Explorer redraws write changed cells, not rows (D-072) | Any; bytes written per Down key in the shaded map, test home folder, 8 keys | 24-bit 200×55: 128.7 KB average, 198.9 KB max; 120×40: 51.9 / 80.7 KB; 256 colors 200×55: 33.9 / 54.0 KB; boxes 200×55: 9.4 / 14.9 KB | 42.4 / 140.4 KB; 17.4 / 57.5 KB; 11.3 / 37.8 KB; 3.6 / 9.5 KB (about 3× less on average) | Yes |
 | 2026-12-07 | WOF files found by their sizes (D-068), run 47885078646 | Windows x64 / ARM64 runners, NTFS | compressed files listed as 0 bytes | the oracle's compressed size, every method, both drives | Yes |
 | 2026-12-07 | Relative opens (D-067), run 47877240927 (`main` is full paths, 256 KiB, the old dedupe set) | Windows x64 / ARM64 runners, NTFS | `realistic-1m` 1.596 s / 2.316 s; `deep-5k` 0.816 / 0.946; `hardlinks-50k` 0.088 / 0.062 | 1.506 / 2.172; 0.803 / 0.852; 0.085 / 0.054; `flat-200k` within 2% | Yes |
 | 2026-12-07 | 8-byte dedupe keys (D-068), run 47877240927 | Windows x64 / ARM64 runners, NTFS, `realistic-1m` | 122.7 / 129.6 B/entry (run 47860633352) | 92.1 / 95.1 B/entry | Yes |

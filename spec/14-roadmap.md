@@ -48,12 +48,22 @@ measurements and, while they ran, relative opens:
 - The owner asked for the apt/dnf repository, AUR, and nixpkgs on the roadmap (R-029 to R-031)
   and chose how the repository is hosted (D-071).
 
-**Next:** the owner accepts Microsoft's CLA on the winget pull request; once it is merged, winget
-goes into the README and release header. `cargo binstall` with the next release. The next
-full `bench.yml` run measures the macOS backend on `realistic-1m` (P-1 to P-3) and gates Windows
-at 96.
-Waiting on the owner: the explorer on Windows and macOS; R-025 when a Mac is at hand (it
-also checks why Apple Silicon uses more memory, D-061); cold Windows runs on real hardware.
+- **2026-12-08 (branch `session/2026-12-08-redraw`):** the winget pull request passed
+  validation after a moderator found the Defender error was a clash between two scans, not a
+  detection. It waits for a moderator's approval. The owner tried the explorer on Windows x64 and
+  ARM64: it works, but in Windows 10's console (Command Prompt and PowerShell windows) the shaded
+  map visibly repainted line by line when moving through the list. Redraws now write only changed
+  cells, with no erase first (D-072, Proposed): about 3× fewer bytes per key (spec 13 §6).
+- At the owner's request ("just do the full release now"), **0.1.2** with that fix: the version,
+  the changelog, and the JSON snapshot that shows the version. Next: its PR, the `v0.1.2` tag on
+  the merge commit, and publishing the draft, which starts `publish.yml`.
+
+**Next:** the owner checks the redraw on Windows 10's console with 0.1.2. Try `cargo binstall
+tmdu` (the first release that carries its metadata). Once the winget pull request is merged,
+winget goes into the README and release header. The next full `bench.yml` run
+measures the macOS backend on `realistic-1m` (P-1 to P-3) and gates Windows at 96.
+Waiting on the owner: the explorer on macOS; R-025 when a Mac is at hand (it also checks why
+Apple Silicon uses more memory, D-061); cold Windows runs on real hardware.
 
 Earlier sessions are in [session-log.md](session-log.md). At the end of a session, the entry above
 moves there (newest first) and is replaced by the new one.

@@ -1,11 +1,10 @@
 //! The interactive explorer (spec 11 §4): an event loop that merges scan records, handles keys,
-//! mouse, and resizes, and redraws only the rows that changed.
+//! mouse, and resizes, and redraws only the cells that changed.
 
 pub mod input;
 pub mod state;
 pub mod view;
 
-use std::fmt::Write as _;
 use std::io::{self, Write};
 use std::path::Path;
 use std::sync::mpsc::TryRecvError;
@@ -93,7 +92,7 @@ pub fn run(root: &Path, options: ScanOptions, settings: Settings) -> Result<(), 
             state.list_top = geometry.list_first;
             state.page = geometry.list.map_or(1, |l| l.1.max(1));
             screen.stale = composed.stale;
-            screen.draw(&composed.frame).map_err(AppError::Terminal)?;
+            screen.draw(composed.frame).map_err(AppError::Terminal)?;
             last_draw = Some(now);
             dirty = false;
         }
@@ -149,11 +148,10 @@ fn handle(state: &mut State, cache: &MapCache, geometry: &Geometry, action: Acti
     }
 }
 
-/// The terminal as last drawn: each row's text, so only changed rows are written (spec 10 §9).
+/// The terminal as last drawn, so only the cells that changed are written (spec 10 §9, D-072).
 struct Terminal {
     depth: Depth,
-    rows: Vec<String>,
-    size: (usize, usize),
+    shown: Option<Frame>,
     /// The last frame's map was behind the scan.
     stale: bool,
 }
@@ -162,33 +160,26 @@ impl Terminal {
     fn new(depth: Depth) -> Terminal {
         Terminal {
             depth,
-            rows: Vec::new(),
-            size: (0, 0),
+            shown: None,
             stale: false,
         }
     }
 
-    /// Writes the rows that differ from the last frame, each positioned and cleared, inside
-    /// synchronized-update markers so supporting terminals never show half a frame.
-    fn draw(&mut self, frame: &Frame) -> io::Result<()> {
-        let size = (frame.width(), frame.height());
+    /// Writes what differs from the last frame, in one write, inside synchronized-update markers
+    /// so supporting terminals never show half a frame. A new size starts from a cleared screen.
+    fn draw(&mut self, frame: Frame) -> io::Result<()> {
         let mut out = String::from("\x1b[?2026h");
-        if size != self.size {
+        let same_size = self
+            .shown
+            .as_ref()
+            .is_some_and(|f| (f.width(), f.height()) == (frame.width(), frame.height()));
+        if !same_size {
             out.push_str("\x1b[2J");
-            self.rows.clear();
-            self.size = size;
+            self.shown = None;
         }
-        self.rows.resize(frame.height(), String::from("\u{0}"));
-        for y in 0..frame.height() {
-            let row = frame.row_ansi(y, self.depth, true);
-            if row != self.rows[y] {
-                // Erase the line first: erasing after the text could clear a full row's last cell.
-                let _ = write!(out, "\x1b[{};1H\x1b[2K", y + 1);
-                out.push_str(&row);
-                self.rows[y] = row;
-            }
-        }
+        frame.update_ansi(self.shown.as_ref(), self.depth, true, &mut out);
         out.push_str("\x1b[?2026l");
+        self.shown = Some(frame);
         let mut stdout = io::stdout().lock();
         stdout.write_all(out.as_bytes())?;
         stdout.flush()

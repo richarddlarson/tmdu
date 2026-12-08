@@ -226,42 +226,155 @@ impl Frame {
     }
 
     fn push_row(&self, line: &mut String, y: usize, depth: Depth, bold_without_color: bool) {
-        let row = &self.cells[y * self.width..(y + 1) * self.width];
-        let colors = depth != Depth::None;
-        let end = row
-            .iter()
-            .rposition(|cell| {
-                let plain_space =
-                    cell.glyph == Glyph::Char(' ') && (!colors || cell.style.bg.is_none());
-                !plain_space
-            })
-            .map_or(0, |i| i + 1);
+        let end = self.row_end(y, depth);
         let mut current = TermStyle::default();
-        for cell in &row[..end] {
-            if colors || bold_without_color {
-                let mut want = if colors {
-                    TermStyle::of(cell.style, depth)
-                } else {
-                    TermStyle {
-                        bold: cell.style.bold,
-                        ..TermStyle::default()
-                    }
-                };
-                if cell.glyph == Glyph::Char(' ') {
-                    want.fg = current.fg;
-                    want.bold = current.bold;
-                }
-                if want != current {
-                    sgr(line, current, want);
-                    current = want;
-                }
-            }
-            self.push_glyph(line, cell.glyph);
+        for x in 0..end {
+            self.push_cell(line, &mut current, x, y, depth, bold_without_color);
         }
         if current != TermStyle::default() {
             line.push_str("\x1b[0m");
         }
     }
+
+    /// Where row `y`'s content ends: the cells after it are spaces with no background, which the
+    /// terminal shows as empty.
+    fn row_end(&self, y: usize, depth: Depth) -> usize {
+        let row = &self.cells[y * self.width..(y + 1) * self.width];
+        row.iter()
+            .rposition(|cell| !is_empty(cell, depth))
+            .map_or(0, |i| i + 1)
+    }
+
+    /// Appends cell `(x, y)`, preceded by the SGR sequence that changes the terminal's style from
+    /// `current` to the cell's. A space's foreground and bold don't show, so they are left as they
+    /// are.
+    fn push_cell(
+        &self,
+        out: &mut String,
+        current: &mut TermStyle,
+        x: usize,
+        y: usize,
+        depth: Depth,
+        bold_without_color: bool,
+    ) {
+        let cell = self.cell(x, y);
+        let mut want = TermStyle::of(cell.style, depth, bold_without_color);
+        if cell.glyph == Glyph::Char(' ') {
+            want.fg = current.fg;
+            want.bold = current.bold;
+        }
+        if want != *current {
+            sgr(out, *current, want);
+            *current = want;
+        }
+        self.push_glyph(out, cell.glyph);
+    }
+
+    /// What changes a screen showing `previous` into this frame (spec 10 §9, D-072): only the cells
+    /// that look different, in runs, each run placed with a cursor move. A run that reaches the
+    /// row's empty end finishes with an erase to the end of the line. Cells a few apart are joined
+    /// into one run, since a cursor move costs as much as writing them. A wide grapheme is always
+    /// written whole. `previous` of another size, or `None`, means a blank screen. Ends with the
+    /// style reset; writes nothing if nothing changed.
+    pub fn update_ansi(
+        &self,
+        previous: Option<&Frame>,
+        depth: Depth,
+        bold_without_color: bool,
+        out: &mut String,
+    ) {
+        use std::fmt::Write as _;
+        let previous = previous.filter(|p| p.width == self.width && p.height == self.height);
+        let mut current = TermStyle::default();
+        let mut changed = vec![false; self.width];
+        for y in 0..self.height {
+            for (x, flag) in changed.iter_mut().enumerate() {
+                *flag = match previous {
+                    Some(p) => !self.looks_same(p, x, y, depth, bold_without_color),
+                    None => !is_empty(self.cell(x, y), depth),
+                };
+            }
+            let continuation = |x: usize| {
+                self.cell(x, y).glyph == Glyph::Continuation
+                    || previous.is_some_and(|p| p.cell(x, y).glyph == Glyph::Continuation)
+            };
+            for x in 1..self.width {
+                if changed[x - 1] && continuation(x) {
+                    changed[x] = true;
+                }
+            }
+            for x in (1..self.width).rev() {
+                if changed[x] && continuation(x) {
+                    changed[x - 1] = true;
+                }
+            }
+
+            let end = self.row_end(y, depth);
+            let mut x = 0;
+            while x < self.width {
+                if !changed[x] {
+                    x += 1;
+                    continue;
+                }
+                let start = x;
+                let mut stop = x + 1;
+                for (i, &flag) in changed.iter().enumerate().skip(x + 1) {
+                    if flag {
+                        stop = i + 1;
+                    } else if i - stop >= JOIN {
+                        break;
+                    }
+                }
+                let _ = write!(out, "\x1b[{};{}H", y + 1, start + 1);
+                for i in start..stop.min(end) {
+                    self.push_cell(out, &mut current, i, y, depth, bold_without_color);
+                }
+                if stop > end {
+                    // The rest of the row is empty: erase it with no colors set.
+                    if current != TermStyle::default() {
+                        out.push_str("\x1b[0m");
+                        current = TermStyle::default();
+                    }
+                    out.push_str("\x1b[K");
+                    break;
+                }
+                x = stop;
+            }
+        }
+        if current != TermStyle::default() {
+            out.push_str("\x1b[0m");
+        }
+    }
+
+    /// Whether cell `(x, y)` looks the same here and in `other`: the same grapheme, and the same
+    /// colors and bold as the terminal shows them (a space shows only its background).
+    fn looks_same(
+        &self,
+        other: &Frame,
+        x: usize,
+        y: usize,
+        depth: Depth,
+        bold_without_color: bool,
+    ) -> bool {
+        let (here, there) = (self.cell(x, y), other.cell(x, y));
+        let glyphs = match (here.glyph, there.glyph) {
+            (Glyph::Cluster(i), Glyph::Cluster(j)) => {
+                self.clusters[i as usize] == other.clusters[j as usize]
+            }
+            (mine, theirs) => mine == theirs,
+        };
+        glyphs
+            && TermStyle::shown(here, depth, bold_without_color)
+                == TermStyle::shown(there, depth, bold_without_color)
+    }
+}
+
+/// Cells this many apart or closer are written as one run: a cursor move costs about as much.
+const JOIN: usize = 4;
+
+/// A space with no background: the terminal shows it as an empty cell.
+fn is_empty(cell: &Cell, depth: Depth) -> bool {
+    cell.glyph == Glyph::Char(' ') && (depth == Depth::None || cell.style.bg.is_none())
 }
 
 /// A color as the terminal receives it.
@@ -279,7 +392,15 @@ struct TermStyle {
 }
 
 impl TermStyle {
-    fn of(style: Style, depth: Depth) -> TermStyle {
+    /// The style as written at `depth`. With no color only bold is kept, and only when
+    /// `bold_without_color` is set.
+    fn of(style: Style, depth: Depth, bold_without_color: bool) -> TermStyle {
+        if depth == Depth::None {
+            return TermStyle {
+                bold: style.bold && bold_without_color,
+                ..TermStyle::default()
+            };
+        }
         let convert = |c: Option<Rgb>| {
             c.map(|rgb| match depth {
                 Depth::Ansi256 => TermColor::Index(rgb.to_256()),
@@ -290,6 +411,19 @@ impl TermStyle {
             fg: convert(style.fg),
             bg: convert(style.bg),
             bold: style.bold,
+        }
+    }
+
+    /// The style as it shows: a space shows only its background.
+    fn shown(cell: &Cell, depth: Depth, bold_without_color: bool) -> TermStyle {
+        let style = TermStyle::of(cell.style, depth, bold_without_color);
+        if cell.glyph == Glyph::Char(' ') {
+            TermStyle {
+                bg: style.bg,
+                ..TermStyle::default()
+            }
+        } else {
+            style
         }
     }
 }
@@ -323,12 +457,246 @@ fn sgr(out: &mut String, from: TermStyle, to: TermStyle) {
 
 #[cfg(test)]
 mod tests {
+    use proptest::prelude::*;
+
     use super::*;
 
     fn written(frame: &Frame, depth: Depth) -> String {
         let mut out = Vec::new();
         frame.write(&mut out, depth).unwrap();
         String::from_utf8(out).unwrap()
+    }
+
+    /// A terminal that understands what `update_ansi` writes: cursor moves, SGR, erase to the end
+    /// of the line (which fills with the current background, as most terminals do). Each cell holds
+    /// its grapheme (empty for the second half of a wide one) and its style as shown.
+    struct Vt {
+        width: usize,
+        cells: Vec<(String, TermStyle)>,
+        x: usize,
+        y: usize,
+        style: TermStyle,
+    }
+
+    impl Vt {
+        fn new(width: usize, height: usize) -> Vt {
+            Vt {
+                width,
+                cells: vec![(" ".to_owned(), TermStyle::default()); width * height],
+                x: 0,
+                y: 0,
+                style: TermStyle::default(),
+            }
+        }
+
+        fn put(&mut self, g: &str, style: TermStyle) {
+            assert!(self.x < self.width, "writing past the right edge");
+            self.cells[self.y * self.width + self.x] = (g.to_owned(), style);
+        }
+
+        fn apply(&mut self, text: &str) {
+            let mut rest = text;
+            while !rest.is_empty() {
+                if let Some(seq) = rest.strip_prefix("\x1b[") {
+                    let end = seq.find(|c: char| c.is_ascii_alphabetic()).unwrap();
+                    let (params, cmd) = (&seq[..end], &seq[end..=end]);
+                    match cmd {
+                        "H" => {
+                            let (row, col) = params.split_once(';').unwrap();
+                            self.y = row.parse::<usize>().unwrap() - 1;
+                            self.x = col.parse::<usize>().unwrap() - 1;
+                        }
+                        "K" => {
+                            assert_eq!(params, "");
+                            let bg = TermStyle {
+                                bg: self.style.bg,
+                                ..TermStyle::default()
+                            };
+                            for x in self.x..self.width {
+                                self.cells[self.y * self.width + x] = (" ".to_owned(), bg);
+                            }
+                        }
+                        "m" => self.sgr(params),
+                        _ => panic!("unexpected sequence {cmd}"),
+                    }
+                    rest = &seq[end + 1..];
+                    continue;
+                }
+                let g = rest.graphemes(true).next().unwrap();
+                let shown = if g == " " {
+                    TermStyle {
+                        bg: self.style.bg,
+                        ..TermStyle::default()
+                    }
+                } else {
+                    self.style
+                };
+                self.put(g, shown);
+                self.x += 1;
+                if grapheme_width(g) == 2 {
+                    self.put("", TermStyle::default());
+                    self.x += 1;
+                }
+                rest = &rest[g.len()..];
+            }
+        }
+
+        fn sgr(&mut self, params: &str) {
+            let p: Vec<u8> = params
+                .split(';')
+                .map(|n| n.parse::<u8>().unwrap())
+                .collect();
+            let mut i = 0;
+            while i < p.len() {
+                match p[i] {
+                    0 => self.style = TermStyle::default(),
+                    1 => self.style.bold = true,
+                    layer @ (38 | 48) => {
+                        let color = if p[i + 1] == 2 {
+                            i += 4;
+                            TermColor::Rgb(Rgb(p[i - 2], p[i - 1], p[i]))
+                        } else {
+                            i += 2;
+                            TermColor::Index(p[i])
+                        };
+                        if layer == 38 {
+                            self.style.fg = Some(color);
+                        } else {
+                            self.style.bg = Some(color);
+                        }
+                    }
+                    n => panic!("unexpected SGR {n}"),
+                }
+                i += 1;
+            }
+        }
+
+        /// What the terminal should show for `frame`.
+        fn expected(frame: &Frame, depth: Depth) -> Vec<(String, TermStyle)> {
+            let mut cells = Vec::new();
+            for y in 0..frame.height() {
+                for x in 0..frame.width() {
+                    let cell = frame.cell(x, y);
+                    let mut g = String::new();
+                    frame.push_glyph(&mut g, cell.glyph);
+                    let style = if cell.glyph == Glyph::Continuation {
+                        TermStyle::default()
+                    } else {
+                        TermStyle::shown(cell, depth, true)
+                    };
+                    cells.push((g, style));
+                }
+            }
+            cells
+        }
+    }
+
+    /// Updates `vt` from `previous` to `frame` and checks the result, returning what was written.
+    fn update(vt: &mut Vt, previous: Option<&Frame>, frame: &Frame, depth: Depth) -> String {
+        let mut out = String::new();
+        frame.update_ansi(previous, depth, true, &mut out);
+        vt.apply(&out);
+        assert_eq!(vt.style, TermStyle::default(), "the style is left reset");
+        assert_eq!(vt.cells, Vt::expected(frame, depth));
+        out
+    }
+
+    /// A frame from a list of `(x, y, text, style)`: text from a small set that includes wide and
+    /// multi-character graphemes.
+    fn frame_of(width: usize, height: usize, puts: &[(usize, usize, usize, usize)]) -> Frame {
+        const TEXTS: [&str; 6] = [" ", "ab", "\u{2580}\u{2580}", "写真", "e\u{301}", "    "];
+        let colors = [
+            None,
+            Some(Rgb(200, 30, 30)),
+            Some(Rgb(201, 31, 31)),
+            Some(Rgb(0, 0, 0)),
+        ];
+        let mut f = Frame::new(width, height);
+        for &(x, y, t, s) in puts {
+            let style = Style {
+                fg: colors[s % 4],
+                bg: colors[(s / 4) % 4],
+                bold: s / 16 % 2 == 1,
+            };
+            f.put_str(x % width, y % height, TEXTS[t % TEXTS.len()], width, style);
+        }
+        // Writing over half of a wide grapheme leaves the other half alone; blank it, as the views
+        // never draw that way.
+        for y in 0..height {
+            for x in 0..width {
+                let mut g = String::new();
+                f.push_glyph(&mut g, f.cell(x, y).glyph);
+                let lead = grapheme_width(&g) == 2;
+                let next = (x + 1 < width).then(|| f.cell(x + 1, y).glyph);
+                let orphan = match f.cell(x, y).glyph {
+                    Glyph::Continuation => {
+                        x == 0 || {
+                            let mut h = String::new();
+                            f.push_glyph(&mut h, f.cell(x - 1, y).glyph);
+                            grapheme_width(&h) != 2
+                        }
+                    }
+                    _ => lead && next != Some(Glyph::Continuation),
+                };
+                if orphan {
+                    f.set(x, y, ' ', Style::PLAIN);
+                }
+            }
+        }
+        f
+    }
+
+    fn puts() -> impl Strategy<Value = Vec<(usize, usize, usize, usize)>> {
+        prop::collection::vec((0..40usize, 0..5usize, 0..6usize, 0..32usize), 0..40)
+    }
+
+    proptest! {
+        /// Whatever the two frames, the update turns the first into the second on the terminal.
+        #[test]
+        fn updates_turn_one_frame_into_the_next(a in puts(), b in puts(), c in puts()) {
+            for depth in [Depth::TrueColor, Depth::Ansi256, Depth::None] {
+                let (fa, fb, fc) = (frame_of(17, 5, &a), frame_of(17, 5, &b), frame_of(17, 5, &c));
+                let mut vt = Vt::new(17, 5);
+                update(&mut vt, None, &fa, depth);
+                update(&mut vt, Some(&fa), &fb, depth);
+                update(&mut vt, Some(&fb), &fc, depth);
+            }
+        }
+    }
+
+    #[test]
+    fn updates_write_only_what_changed() {
+        let red = Style::fg(Rgb(255, 0, 0)).on(Rgb(0, 0, 90));
+        let mut a = Frame::new(40, 3);
+        a.fill(0, 1, 40, '\u{2580}', red);
+        a.put_str(0, 0, "title", 40, Style::PLAIN);
+        let mut vt = Vt::new(40, 3);
+        update(&mut vt, None, &a, Depth::TrueColor);
+        assert_eq!(update(&mut vt, Some(&a), &a, Depth::TrueColor), "");
+
+        // One cell, and two close together, each written as one run.
+        let mut b = a.clone();
+        b.set(30, 1, 'x', red);
+        assert_eq!(
+            update(&mut vt, Some(&a), &b, Depth::TrueColor),
+            "\x1b[2;31H\x1b[38;2;255;0;0;48;2;0;0;90mx\x1b[0m"
+        );
+        let mut c = b.clone();
+        c.set(2, 1, 'y', red);
+        c.set(6, 1, 'y', red);
+        assert_eq!(
+            update(&mut vt, Some(&b), &c, Depth::TrueColor),
+            "\x1b[2;3H\x1b[38;2;255;0;0;48;2;0;0;90my\u{2580}\u{2580}\u{2580}y\x1b[0m"
+        );
+
+        // Shorter text ends with an erase, after resetting the colors.
+        let mut d = c.clone();
+        d.fill(0, 0, 5, ' ', Style::PLAIN);
+        d.put_str(0, 0, "tit", 40, Style::PLAIN.on(Rgb(1, 2, 3)));
+        assert_eq!(
+            update(&mut vt, Some(&c), &d, Depth::TrueColor),
+            "\x1b[1;1H\x1b[48;2;1;2;3mtit\x1b[0m\x1b[K"
+        );
     }
 
     #[test]
