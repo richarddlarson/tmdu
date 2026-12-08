@@ -1363,7 +1363,8 @@ Template:
   clears the screen and draws everything. The whole update is still one write inside
   synchronized-update markers. This replaces D-051's row redraws.
 - Why: The owner saw the shaded map repaint visibly, line by line, when moving through the list
-  in PowerShell on Windows (x64 and ARM64), but not on Linux. Moving the selection dims and
+  in Command Prompt and PowerShell windows on Windows 10's console host (x64 and ARM64), but
+  not on Linux. Moving the selection dims and
   undims a whole item, so nearly every map row changed, and each was rewritten in full: about
   130 KB per key at 200×55 in 24-bit color. Erasing each row before writing it also blanked the
   row for a moment. Terminals without synchronized updates show both: the console host
