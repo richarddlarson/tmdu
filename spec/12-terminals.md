@@ -32,7 +32,7 @@ In order; the first rule that applies wins (clarified by D-048):
 | Terminal | Platform | Depth | Notes |
 |----------|----------|-------|-------|
 | Windows Terminal | Windows | 24-bit | Full support, including mouse and synchronized updates |
-| Console host (conhost) | Windows | 24-bit | Windows 10 1809+; no synchronized updates |
+| Console host (conhost) | Windows | 24-bit | Windows 10 1809+; no synchronized updates, so moving the selection in the shaded map shows a brief repaint (R-032) |
 | Terminal.app | macOS | 256 | No 24-bit color; the shaded style is slightly banded, or users may prefer boxes |
 | iTerm2, WezTerm, Ghostty, kitty, Alacritty | macOS, Linux | 24-bit | Full support |
 | GNOME Terminal / VTE, Konsole, xterm | Linux | 24-bit | Full support (xterm: 24-bit since patch 331) |

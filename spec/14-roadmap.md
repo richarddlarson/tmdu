@@ -54,13 +54,17 @@ measurements and, while they ran, relative opens:
   ARM64: it works, but in Windows 10's console (Command Prompt and PowerShell windows) the shaded
   map visibly repainted line by line when moving through the list. Redraws now write only changed
   cells, with no erase first (D-072, Proposed): about 3× fewer bytes per key (spec 13 §6).
-- At the owner's request ("just do the full release now"), **0.1.2** with that fix: the version,
-  the changelog, and the JSON snapshot that shows the version. Next: its PR, the `v0.1.2` tag on
-  the merge commit, and publishing the draft, which starts `publish.yml`.
+- At the owner's request ("just do the full release now"), **0.1.2 published** with that fix
+  (PR #18; the first run failed Clippy on Windows only, fixed by naming a type the Windows build
+  couldn't infer). `publish.yml` updated the tap, the bucket, and crates.io, and opened a second
+  winget pull request (#499841, 0.1.2) beside #499439 (0.1.1). Every `cargo binstall` download
+  link in the published crate resolves to a release archive with the expected folder; binstall
+  itself is still untried.
+- The owner tried 0.1.2 on Windows 10's console: a bit faster, but moving through the list still
+  shows a repaint flash there. No more work on it for now (R-032 holds the ideas).
 
-**Next:** the owner checks the redraw on Windows 10's console with 0.1.2. Try `cargo binstall
-tmdu` (the first release that carries its metadata). Once the winget pull request is merged,
-winget goes into the README and release header. The next full `bench.yml` run
+**Next:** try `cargo binstall tmdu` where it is installed. Once a winget pull request is
+merged, winget goes into the README and release header. The next full `bench.yml` run
 measures the macOS backend on `realistic-1m` (P-1 to P-3) and gates Windows at 96.
 Waiting on the owner: the explorer on macOS; R-025 when a Mac is at hand (it also checks why
 Apple Silicon uses more memory, D-061); cold Windows runs on real hardware.
@@ -259,6 +263,16 @@ moves there (newest first) and is replaced by the new one.
 - **Status:** Planned (the owner's request, 2026-12-07). Not needed for 1.0.
 - **Scope:** a pull request to nixpkgs adding tmdu, built from source with `rustPlatform`, and its
   maintainer entry; later versions are usually updated by nixpkgs' own bots.
+
+### R-032 — Smoother redraws in Windows 10's console
+- **Status:** Planned (the owner, 2026-12-08: "We'll come back to it later if the need arises").
+  Not needed for 1.0.
+- **Scope:** with D-072, moving through the list in the shaded map still flashes in the console
+  host (Command Prompt and PowerShell windows on Windows 10), which has no synchronized updates.
+  Ideas, each to be measured there: hand each frame to the console in one call (Rust's standard
+  output passes it in small pieces, and each may be painted; this needs `unsafe` outside the
+  scanner modules, a spec 17 change); shorter color sequences, or 256 colors by default in the
+  console host; fewer cells changing when the selection moves.
 
 **1.0** is R-001 to R-012 and R-025 done, the targets of spec 13 met, and a period of real use on all three
 platforms.
