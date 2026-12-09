@@ -62,9 +62,16 @@ measurements and, while they ran, relative opens:
   itself is still untried.
 - The owner tried 0.1.2 on Windows 10's console: a bit faster, but moving through the list still
   shows a repaint flash there. No more work on it for now (R-032 holds the ideas).
+- **0.1.3 prepared** (branch `session/2026-12-08-static-crt`, D-073 Proposed): the winget
+  validator's logs for #499841 showed `tmdu.exe` exiting with `0xC0000135` (DLL not found) on x64
+  and ARM64. Every Windows release so far needed `VCRUNTIME140.dll` and the Universal C Runtime:
+  D-007's `+crt-static` was never set. `cargo xtask dist` now sets it and fails if `tmdu.exe`
+  imports any C runtime DLL; the import reader was checked against the published 0.1.2 builds.
 
-**Next:** try `cargo binstall tmdu` where it is installed. Once a winget pull request is
-merged, winget goes into the README and release header. The next full `bench.yml` run
+**Next:** the owner pushes and releases 0.1.3 (the pull request's release dry run builds both
+Windows archives and runs the new check); then close winget #499439 and #499841, which carry the
+broken builds, and let `publish.yml` open one for 0.1.3. Try `cargo binstall tmdu` where it is
+installed. Once a winget pull request is merged, winget goes into the README and release header. The next full `bench.yml` run
 measures the macOS backend on `realistic-1m` (P-1 to P-3) and gates Windows at 96.
 Waiting on the owner: the explorer on macOS; R-025 when a Mac is at hand (it also checks why
 Apple Silicon uses more memory, D-061); cold Windows runs on real hardware.
