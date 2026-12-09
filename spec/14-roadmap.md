@@ -67,11 +67,14 @@ measurements and, while they ran, relative opens:
   and ARM64. Every Windows release so far needed `VCRUNTIME140.dll` and the Universal C Runtime:
   D-007's `+crt-static` was never set. `cargo xtask dist` now sets it and fails if `tmdu.exe`
   imports any C runtime DLL; the import reader was checked against the published 0.1.2 builds.
+- At the owner's request, **0.1.3 published** on 2026-12-09 (PR #20). Both published Windows
+  executables import only system DLLs. `publish.yml` updated the tap, the bucket, and crates.io,
+  and opened winget pull request #501380; at the owner's request the assistant closed #499439
+  and #499841 (the broken 0.1.1 and 0.1.2 builds), each with a comment pointing to #501380.
 
-**Next:** the owner pushes and releases 0.1.3 (the pull request's release dry run builds both
-Windows archives and runs the new check); then close winget #499439 and #499841, which carry the
-broken builds, and let `publish.yml` open one for 0.1.3. Try `cargo binstall tmdu` where it is
-installed. Once a winget pull request is merged, winget goes into the README and release header. The next full `bench.yml` run
+**Next:** watch winget #501380: its validator runs `tmdu.exe` on a clean machine, the first
+real check of the 0.1.3 fix. Once it is merged, winget goes into the README and release header.
+Try `cargo binstall tmdu` where it is installed. The next full `bench.yml` run
 measures the macOS backend on `realistic-1m` (P-1 to P-3) and gates Windows at 96.
 Waiting on the owner: the explorer on macOS; R-025 when a Mac is at hand (it also checks why
 Apple Silicon uses more memory, D-061); cold Windows runs on real hardware.
