@@ -122,7 +122,9 @@ on any inconsistency. It is a large, separate piece of work, done only after 1.0
 
 ## 10. Build
 - Targets `x86_64-pc-windows-msvc` and `aarch64-pc-windows-msvc`, with the C runtime linked
-  statically (`-C target-feature=+crt-static`, D-007).
+  statically (`-C target-feature=+crt-static`, D-007). `cargo xtask dist` sets it in `RUSTFLAGS`
+  and fails if the built `tmdu.exe` imports any C runtime DLL (`VCRUNTIME*`, `MSVCP*`,
+  `ucrtbase.dll`, `api-ms-win-crt-*`) (D-073).
 - An application manifest is embedded through the linker (`/MANIFEST:EMBED /MANIFESTINPUT:…`, no
   extra crate), declaring `longPathAware`, the UTF-8 active code page, and Windows 10 compatibility.
 - Console handling (UTF-8 output, virtual-terminal sequences, mouse input) is in spec 12 §5.

@@ -85,6 +85,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
     } else {
         build(&root, &target, &notices)?
     };
+    if windows {
+        check_static_runtime(&binary)?;
+    }
 
     archive(
         &root,
@@ -235,16 +238,20 @@ fn write_man_and_completions(assets: &Path) -> Result<(), String> {
 }
 
 /// Builds the release binary for one target, with the notices embedded and the build paths
-/// removed (D-037), and returns its path.
+/// removed (D-037), and on Windows the C runtime linked in (D-007), and returns its path.
 fn build(root: &Path, target: &str, notices: &Path) -> Result<PathBuf, String> {
     let cargo_home =
         std::env::var_os("CARGO_HOME").map_or_else(|| home().join(".cargo"), PathBuf::from);
     let registry = cargo_home.join("registry").join("src");
-    let rustflags = format!(
+    let mut rustflags = format!(
         "--remap-path-prefix={}=/cargo --remap-path-prefix={}=/tmdu",
         registry.display(),
         root.display()
     );
+    if target.ends_with("windows-msvc") {
+        // `RUSTFLAGS` replaces any rustflags in Cargo's configuration, so it goes here.
+        rustflags.push_str(" -C target-feature=+crt-static");
+    }
     run_cargo(
         root,
         &["build", "--release", "--locked", "--target", target],
@@ -261,6 +268,98 @@ fn build(root: &Path, target: &str, notices: &Path) -> Result<PathBuf, String> {
         "tmdu"
     };
     Ok(target_dir().join(target).join("release").join(exe))
+}
+
+/// Fails if a Windows binary needs the C runtime's DLLs, which machines without the Visual C++
+/// Redistributable lack: such a build would not start there (D-007, D-073).
+fn check_static_runtime(exe: &Path) -> Result<(), String> {
+    let image = fs::read(exe).map_err(|e| format!("read {}: {e}", exe.display()))?;
+    let dlls = imported_dlls(&image).map_err(|e| format!("dist: {}: {e}", exe.display()))?;
+    let runtime: Vec<&String> = dlls.iter().filter(|d| is_c_runtime(d)).collect();
+    if !runtime.is_empty() {
+        return Err(format!(
+            "dist: {} needs the C runtime's DLLs ({}); it must link the runtime statically",
+            exe.display(),
+            runtime
+                .iter()
+                .map(|d| d.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    eprintln!("xtask dist: imports only {}", dlls.join(", "));
+    Ok(())
+}
+
+/// The Visual C++ runtime and the Universal C Runtime, by DLL name.
+fn is_c_runtime(dll: &str) -> bool {
+    let dll = dll.to_ascii_lowercase();
+    dll.starts_with("vcruntime")
+        || dll.starts_with("msvcp")
+        || dll.starts_with("api-ms-win-crt-")
+        || dll == "ucrtbase.dll"
+}
+
+/// The DLLs a PE image imports, from its import directory, in order.
+fn imported_dlls(image: &[u8]) -> Result<Vec<String>, String> {
+    let u16_at = |at: usize| -> Result<usize, String> {
+        image
+            .get(at..at + 2)
+            .map(|b| usize::from(u16::from_le_bytes([b[0], b[1]])))
+            .ok_or_else(|| format!("truncated at {at:#x}"))
+    };
+    let u32_at = |at: usize| -> Result<usize, String> {
+        image
+            .get(at..at + 4)
+            .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize)
+            .ok_or_else(|| format!("truncated at {at:#x}"))
+    };
+    if image.get(..2) != Some(b"MZ") {
+        return Err("not a PE image".to_owned());
+    }
+    let pe = u32_at(0x3c)?;
+    if image.get(pe..pe + 4) != Some(b"PE\0\0") {
+        return Err("no PE signature".to_owned());
+    }
+    let sections = u16_at(pe + 6)?;
+    let optional = pe + 24;
+    let directories = match u16_at(optional)? {
+        0x20b => optional + 112,
+        0x10b => optional + 96,
+        magic => return Err(format!("unknown optional-header magic {magic:#x}")),
+    };
+    // The import directory is the second data directory.
+    let imports = u32_at(directories + 8)?;
+    let table = optional + u16_at(pe + 20)?;
+    let offset = |rva: usize| -> Result<usize, String> {
+        for i in 0..sections {
+            let header = table + i * 40;
+            let size = u32_at(header + 8)?.max(u32_at(header + 16)?);
+            let start = u32_at(header + 12)?;
+            if (start..start + size).contains(&rva) {
+                return Ok(u32_at(header + 20)? + (rva - start));
+            }
+        }
+        Err(format!("address {rva:#x} is in no section"))
+    };
+    let mut dlls = Vec::new();
+    if imports == 0 {
+        return Ok(dlls);
+    }
+    let mut descriptor = offset(imports)?;
+    loop {
+        let name = u32_at(descriptor + 12)?;
+        if name == 0 {
+            return Ok(dlls);
+        }
+        let at = offset(name)?;
+        let len = image
+            .get(at..)
+            .and_then(|rest| rest.iter().position(|&b| b == 0))
+            .ok_or_else(|| format!("unterminated name at {at:#x}"))?;
+        dlls.push(String::from_utf8_lossy(&image[at..at + len]).into_owned());
+        descriptor += 20;
+    }
 }
 
 fn home() -> PathBuf {
@@ -315,4 +414,78 @@ fn copy(from: &Path, to: &Path) -> Result<(), String> {
     fs::copy(from, to)
         .map(|_| ())
         .map_err(|e| format!("copy {} to {}: {e}", from.display(), to.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{imported_dlls, is_c_runtime};
+
+    /// A minimal PE32+ image with one section that imports `dlls`.
+    fn image(dlls: &[&str]) -> Vec<u8> {
+        let mut b = vec![0u8; 0x400];
+        let put16 =
+            |b: &mut Vec<u8>, at: usize, v: u16| b[at..at + 2].copy_from_slice(&v.to_le_bytes());
+        let put32 =
+            |b: &mut Vec<u8>, at: usize, v: u32| b[at..at + 4].copy_from_slice(&v.to_le_bytes());
+        b[..2].copy_from_slice(b"MZ");
+        put32(&mut b, 0x3c, 0x40);
+        b[0x40..0x44].copy_from_slice(b"PE\0\0");
+        put16(&mut b, 0x40 + 4, 0x8664);
+        put16(&mut b, 0x40 + 6, 1);
+        put16(&mut b, 0x40 + 20, 240);
+        let optional = 0x40 + 24;
+        put16(&mut b, optional, 0x20b);
+        put32(&mut b, optional + 112 + 8, 0x1000);
+        // The section: virtual size, virtual address, raw size, raw offset.
+        let section = optional + 240;
+        put32(&mut b, section + 8, 0x200);
+        put32(&mut b, section + 12, 0x1000);
+        put32(&mut b, section + 16, 0x200);
+        put32(&mut b, section + 20, 0x200);
+        let mut name_rva = 0x1100;
+        for (i, dll) in dlls.iter().enumerate() {
+            put32(&mut b, 0x200 + i * 20 + 12, name_rva);
+            let at = 0x200 + (name_rva as usize - 0x1000);
+            b[at..at + dll.len()].copy_from_slice(dll.as_bytes());
+            name_rva += 0x20;
+        }
+        b
+    }
+
+    #[test]
+    fn imports_are_read_in_order() {
+        let dlls = [
+            "KERNEL32.dll",
+            "VCRUNTIME140.dll",
+            "api-ms-win-crt-heap-l1-1-0.dll",
+        ];
+        assert_eq!(
+            imported_dlls(&image(&dlls)),
+            Ok(dlls.map(String::from).to_vec())
+        );
+        assert_eq!(imported_dlls(&image(&[])), Ok(Vec::new()));
+        assert!(imported_dlls(b"MZ").is_err());
+        assert!(imported_dlls(b"\x7fELF").is_err());
+    }
+
+    #[test]
+    fn the_c_runtime_is_recognized() {
+        for dll in [
+            "VCRUNTIME140.dll",
+            "vcruntime140_1.dll",
+            "MSVCP140.dll",
+            "api-ms-win-crt-runtime-l1-1-0.dll",
+            "ucrtbase.dll",
+        ] {
+            assert!(is_c_runtime(dll), "{dll}");
+        }
+        for dll in [
+            "KERNEL32.dll",
+            "ntdll.dll",
+            "api-ms-win-core-synch-l1-2-0.dll",
+            "bcryptprimitives.dll",
+        ] {
+            assert!(!is_c_runtime(dll), "{dll}");
+        }
+    }
 }

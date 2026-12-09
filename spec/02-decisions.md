@@ -1372,3 +1372,19 @@ Template:
   on average (spec 13 §6). It removes the blank-then-paint step, so a terminal that shows a
   redraw as it arrives paints changed cells in place. The cost is a frame kept in memory, and
   a comparison of every cell per redraw, which is small next to composing the frame.
+
+## D-073 — Release builds check that Windows binaries carry their C runtime
+- Date: 2026-12-08
+- Status: Proposed
+- Decision: `cargo xtask dist` adds `-C target-feature=+crt-static` to `RUSTFLAGS` for the
+  Windows targets, and after building reads `tmdu.exe`'s import table and fails if it imports
+  any DLL of the Visual C++ runtime or the Universal C Runtime (`VCRUNTIME*`, `MSVCP*`,
+  `ucrtbase.dll`, `api-ms-win-crt-*`). The reader is a short PE parser in xtask, with no new
+  dependency. The fix shipped as 0.1.3.
+- Why: D-007 asked for a statically linked C runtime, but nothing set it: `RUSTFLAGS` held
+  only the path remapping (D-037), and it overrides Cargo's configured rustflags anyway. 0.1.0
+  to 0.1.2 therefore needed `VCRUNTIME140.dll`, and the winget validator's clean machine got
+  `0xC0000135` (DLL not found) running `tmdu.exe` on x64 and ARM64 (pull requests #499439 and
+  #499841, `Validation-Executable-Error`). The release smoke tests didn't notice, because
+  GitHub's Windows runners have the Visual C++ Redistributable installed. Checking the imports
+  catches it on any runner, without needing a clean machine.

@@ -7,6 +7,17 @@ What's new in each tmdu release, newest first. Each release's full notes and dow
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-08
+A bug-fix beta for Windows.
+
+### Fixed
+- **Windows: tmdu didn't start on PCs without the Visual C++ Redistributable.** The Windows
+  downloads (and the Scoop and winget packages made from them) needed Microsoft's C runtime
+  installed separately, which many PCs have but a fresh Windows doesn't; without it, tmdu
+  exited at once with a missing-DLL error. The runtime is now built into `tmdu.exe`, as intended
+  from the start, so it runs on any Windows 10 or 11 PC. Builds from `cargo install` weren't
+  affected.
+
 ## [0.1.2] - 2026-12-08
 A bug-fix beta for the explorer on older Windows consoles.
 
@@ -53,7 +64,8 @@ The first release, a beta.
   (not on Windows) and shell completions for bash, zsh, fish, PowerShell, and elvish.
 - The complete design specification in [`spec/`](spec/README.md).
 
-[Unreleased]: https://github.com/richarddlarson/tmdu/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/richarddlarson/tmdu/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/richarddlarson/tmdu/releases/tag/v0.1.3
 [0.1.2]: https://github.com/richarddlarson/tmdu/releases/tag/v0.1.2
 [0.1.1]: https://github.com/richarddlarson/tmdu/releases/tag/v0.1.1
 [0.1.0]: https://github.com/richarddlarson/tmdu/releases/tag/v0.1.0
