@@ -12,6 +12,7 @@ this document lists what tmdu needs, how it detects it, and what it falls back t
 | Alternate screen, cursor movement | Explorer | Print mode only |
 | Mouse reporting (SGR) | Hover, click | Keyboard only (always works) |
 | Synchronized updates (mode 2026) | Flicker-free redraws | Ignored harmlessly where unsupported |
+| Clipboard sequence (OSC 52) | Copying a path (`y`) over SSH, or where no clipboard tool works (§7) | Ignored where unsupported; the message says the copy went through the terminal |
 
 ## 2. Color depth detection (`--color-depth auto`)
 In order; the first rule that applies wins (clarified by D-048):
@@ -63,5 +64,29 @@ These are the only intended differences; everything else must match (N-5).
 - **Paths:** shown in each platform's form (`C:\Users\…` vs `/home/…`).
 - **Messages that only apply on one platform:** macOS Full Disk Access (spec 08 §3), Windows
   elevation (spec 09 §5).
+- **Copying a path (`y`):** each system's own clipboard tool does it (§7); on Linux one must be
+  installed (`wl-copy`, `xclip`, or `xsel`), or the terminal must allow OSC 52.
 - **What can be measured:** alternate data streams on Windows (spec 09 §3) and btrfs compression on
   Linux (spec 07 §5) are not visible.
+
+## 7. Clipboard (D-074)
+`y` in the explorer copies a full path. tmdu tries, in order:
+1. **The system's clipboard tool**, unless tmdu runs over SSH (`SSH_CONNECTION`, `SSH_CLIENT`, or
+   `SSH_TTY` set), where it would fill the remote computer's clipboard:
+   | System | Tool | Input |
+   |--------|------|-------|
+   | Windows | `%SystemRoot%\System32\clip.exe` (never from `PATH`) | UTF-16LE with a byte-order mark |
+   | macOS | `/usr/bin/pbcopy`, with `LC_CTYPE=UTF-8` | UTF-8 |
+   | Linux and other Unix | `wl-copy` if `WAYLAND_DISPLAY` is set; `xclip -selection clipboard`, then `xsel --clipboard --input`, if `DISPLAY` is set; found on `PATH` | UTF-8 |
+
+   The text is the tool's standard input, its output and errors are discarded (so it can't draw
+   over the explorer), and it counts only if it exits with success within 2 s; otherwise it is
+   stopped and the next is tried. `wl-copy`, `xclip`, and `xsel` keep serving the clipboard in
+   the background after they exit, as they always do.
+2. **The terminal**, with OSC 52: `ESC ] 52 ; c ; <Base64 of the UTF-8 text> BEL`. Windows
+   Terminal, iTerm2 (when "Applications in terminal may access clipboard" is on), kitty, WezTerm,
+   Ghostty, Alacritty, and foot accept it; xterm only when configured; tmux
+   and screen pass it on only when set up to (tmux: `set-clipboard on`). Terminals that don't
+   know it ignore it.
+
+The status line says which route was taken: `copied: …` or `copied through the terminal: …`.

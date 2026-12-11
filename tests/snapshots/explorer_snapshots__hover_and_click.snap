@@ -26,5 +26,5 @@ expression: "format!(\"{hovered}\\n{}\\n{opened}\", plain(&clicked))"
 █ backup-2026-11.tar.zst   5.0 GiB   4.3% █▏
 █ Music/                   4.4 GiB   3.8% █                             50 files
  Photos/2026/img-023.jpg  550 MiB  0.5%
- ↑↓ select  ⏎/→ open  ⌫/← back  s style:shaded  c color:top  v view:map+list  ?…
+ ↑↓ select  ⏎/→ open  ⌫/← back  s style:shaded  c color:top  v view:map+list  y…
  /home/alex/Photos                                          38.3 GiB · 90 files

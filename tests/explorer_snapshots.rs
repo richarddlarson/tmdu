@@ -2,6 +2,7 @@
 //! synthetic home folder. Most snapshots are the plain text, which shows the structure; a few keep
 //! the escape sequences (as `␛`) to pin down colors, dimming, and selection.
 
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use tmdu::app::input::Action;
@@ -10,6 +11,7 @@ use tmdu::app::view::{MapCache, compose, target};
 use tmdu::render::frame::{Depth, Frame};
 use tmdu::render::scene::ColorMode;
 use tmdu::scan::tree::{SizeMode, Tree};
+use tmdu::term::clipboard::Route;
 
 mod common;
 use common::{home, home_partial, mac_home};
@@ -34,7 +36,7 @@ fn settings(depth: Depth) -> Settings {
 fn explorer(depth: Depth) -> State {
     let mut state = State::new(
         home(SizeMode::Disk),
-        "/home/alex".to_owned(),
+        PathBuf::from("/home/alex"),
         settings(depth),
     );
     state.scanning = false;
@@ -195,6 +197,27 @@ fn help_overlay() {
     insta::assert_snapshot!(plain(&draw(&mut s, &mut cache, 80, 30)));
 }
 
+/// `y` copies the full path of the item the status line describes, and the status line shows it,
+/// shortened from the left (D-074). The event loop does the copy; here it is pretended.
+#[test]
+fn copying_paths() {
+    let mut s = explorer(Depth::TrueColor);
+    let mut cache = MapCache::default();
+    let mut lines = Vec::new();
+    s.key(Action::Copy);
+    let selected = s.copy_request.take().unwrap();
+    s.copied(Route::System, selected);
+    lines.push(row(&draw(&mut s, &mut cache, 80, 24), 22));
+    let screen = compose(&s, &mut cache, 80, 24, Instant::now());
+    s.hover(target(&s, &cache, &screen.geometry, 40, 5));
+    s.key(Action::Copy);
+    let hovered = s.copy_request.take().unwrap();
+    s.copied(Route::Terminal, hovered);
+    lines.push(row(&draw(&mut s, &mut cache, 80, 24), 22));
+    lines.push(row(&draw(&mut s, &mut cache, 50, 24), 22));
+    insta::assert_snapshot!(lines.join("\n"));
+}
+
 #[test]
 fn hover_and_click() {
     let mut s = explorer(Depth::TrueColor);
@@ -226,7 +249,7 @@ fn while_scanning() {
     // The root and its first four folders have been listed; the rest are still pending.
     let mut s = State::new(
         home_partial(5),
-        "/home/alex".to_owned(),
+        PathBuf::from("/home/alex"),
         settings(Depth::TrueColor),
     );
     s.scanning = true;
@@ -241,7 +264,11 @@ fn while_scanning() {
 /// shows (D-060).
 #[test]
 fn privacy_blocked_folders() {
-    let mut s = State::new(mac_home(), "/Users/alex".to_owned(), settings(Depth::None));
+    let mut s = State::new(
+        mac_home(),
+        PathBuf::from("/Users/alex"),
+        settings(Depth::None),
+    );
     s.elapsed = Duration::from_millis(1234);
     s.scan_finished();
     let mut cache = MapCache::default();

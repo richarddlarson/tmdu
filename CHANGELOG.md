@@ -7,6 +7,11 @@ What's new in each tmdu release, newest first. Each release's full notes and dow
 
 ## [Unreleased]
 
+### Added
+- **Copy a path.** In the explorer, `y` copies the full path of the item the bottom line shows
+  (the one under the mouse pointer, or else the selected one) to the clipboard, to use
+  elsewhere. tmdu uses the system's clipboard tool, or over SSH asks the terminal to copy it.
+
 ## [0.1.3] - 2026-12-08
 A bug-fix beta for Windows.
 

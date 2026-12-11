@@ -13,10 +13,13 @@ use crate::render::scene::{
     ColorMode, MapRender, NONE, PRIVACY_BLOCKED, REST, Scene, count_text, files_text, flag_labels,
     node_path, relative_path,
 };
-use crate::render::text::{format_count, format_size, truncate, truncate_left, width, wrap};
+use crate::render::text::{
+    format_count, format_size, sanitize_str, truncate, truncate_left, width, wrap,
+};
 use crate::render::{boxes, shaded};
 use crate::scan::backend::{Flags, Kind};
 use crate::scan::tree::{NodeId, SizeMode, Tree};
+use crate::term::clipboard::Route;
 
 /// Header and status line background (spec 11 §4).
 const BAR: Rgb = Rgb(35, 38, 52);
@@ -421,7 +424,18 @@ fn status(frame: &mut Frame, state: &State, y: usize, width: usize, color: bool)
     frame.fill(0, y, width, ' ', style);
     let text = if let Some(message) = &state.message {
         message.to_string()
-    } else if let Some(node) = state.hover.or(state.selected) {
+    } else if let Some(copied) = &state.copied {
+        // The path's end, where its name is, stays when it is shortened.
+        let label = match copied.route {
+            Route::System => "copied: ",
+            Route::Terminal => "copied through the terminal: ",
+        };
+        let room = (width - 2).saturating_sub(label.len());
+        format!(
+            "{label}{}",
+            truncate_left(&sanitize_str(&copied.path), room)
+        )
+    } else if let Some(node) = state.described() {
         describe(state, node)
     } else {
         String::new()
@@ -494,7 +508,7 @@ fn hints(frame: &mut Frame, state: &State, y: usize, width: usize, color: bool) 
         View::List => "list",
     };
     let text = format!(
-        "↑↓ select  ⏎/→ open  ⌫/← back  s style:{style}  {middle}  v view:{view}  ? help  q quit"
+        "↑↓ select  ⏎/→ open  ⌫/← back  s style:{style}  {middle}  v view:{view}  y copy path  ? help  q quit"
     );
     let paint = if color { Style::fg(GRAY) } else { Style::PLAIN };
     frame.put_str(1, y, &truncate(&text, width - 1), width - 1, paint);

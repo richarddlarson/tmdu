@@ -13,7 +13,8 @@ use std::time::{Duration, Instant};
 use crossterm::event;
 
 use crate::render::frame::{Depth, Frame};
-use crate::scan::{self, ScanEvent, ScanOptions, StartError, display_path};
+use crate::scan::{self, ScanEvent, ScanOptions, StartError};
+use crate::term::clipboard;
 use crate::term::session::Session;
 use input::Action;
 use state::{Settings, State};
@@ -37,7 +38,7 @@ const MERGE_BUDGET: Duration = Duration::from_millis(25);
 pub fn run(root: &Path, options: ScanOptions, settings: Settings) -> Result<(), AppError> {
     let (tree, scan) = scan::start(root, &options).map_err(AppError::Start)?;
     let started = Instant::now();
-    let mut state = State::new(tree, display_path(&scan.summary().root), settings);
+    let mut state = State::new(tree, scan.summary().root.clone(), settings);
     let session = Session::enter().map_err(AppError::Terminal)?;
     let mut screen = Terminal::new(settings.depth);
     let mut cache = MapCache::default();
@@ -144,7 +145,15 @@ fn handle(state: &mut State, cache: &MapCache, geometry: &Geometry, action: Acti
         }
         Action::Resize => false,
         Action::RightClick if state.overlay.is_some() => false,
-        _ => state.key(action),
+        _ => {
+            let quit = state.key(action);
+            // The copy happens here, where the terminal is owned: OSC 52 is written to it.
+            if let Some(path) = state.copy_request.take() {
+                let route = clipboard::copy(&path);
+                state.copied(route, path);
+            }
+            quit
+        }
     }
 }
 

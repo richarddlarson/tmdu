@@ -58,6 +58,7 @@ tmdu/
 │   │   └── mounts.rs     mount tables and filesystem classification, per OS
 │   └── term/
 │       ├── caps.rs       color depth and size detection (spec 12)
+│       ├── clipboard.rs  copying a path: the system's clipboard tool, or OSC 52 (spec 12 §7)
 │       └── session.rs    raw mode, alternate screen, mouse; restored on drop and on panic
 ├── xtask/                developer tasks (D-031): gate, corpus, floor, bench (D-054); later dist,
 │                         completions, man, notices

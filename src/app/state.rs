@@ -2,6 +2,7 @@
 //! drawn. Actions change it; `view::compose` draws it.
 
 use std::borrow::Cow;
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use super::input::Action;
@@ -10,6 +11,8 @@ use crate::render::scene::{ColorMode, sorted_children};
 use crate::render::text::format_count;
 use crate::scan::backend::{Flags, Kind};
 use crate::scan::tree::{NodeId, SizeMode, Tree};
+use crate::scan::{display_path, names};
+use crate::term::clipboard::Route;
 
 /// The map style in the explorer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,6 +49,13 @@ pub enum Target {
     Nothing,
 }
 
+/// A path the user copied, shown in the status line until the next key or click (D-074).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Copied {
+    pub route: Route,
+    pub path: String,
+}
+
 /// Two clicks on the same item within this time open it (spec 11 §4, Mouse).
 const DOUBLE_CLICK: Duration = Duration::from_millis(400);
 
@@ -63,8 +73,10 @@ pub struct Settings {
 
 pub struct State {
     pub tree: Tree,
-    /// The scan root as given, for display.
+    /// The scan root for display.
     pub root: String,
+    /// The scan root as an absolute path, links not resolved, for copying full paths.
+    pub root_path: PathBuf,
     pub folder: NodeId,
     pub selected: Option<NodeId>,
     /// The folders above the current one, each with the selection it had.
@@ -79,6 +91,10 @@ pub struct State {
     pub overlay: Option<Overlay>,
     /// A short message for the status line, until the next key or click.
     pub message: Option<Cow<'static, str>>,
+    /// The path last copied, until the next key or click.
+    pub copied: Option<Copied>,
+    /// A path to copy, taken by the event loop, which owns the terminal (D-074).
+    pub copy_request: Option<String>,
     /// The deepest item under the pointer, if it is over the map.
     pub hover: Option<NodeId>,
     /// Time since the scan started, and whether it has finished.
@@ -94,10 +110,11 @@ pub struct State {
 }
 
 impl State {
-    pub fn new(tree: Tree, root: String, settings: Settings) -> State {
+    pub fn new(tree: Tree, root: PathBuf, settings: Settings) -> State {
         let mut state = State {
             tree,
-            root,
+            root: display_path(&root),
+            root_path: root,
             folder: Tree::ROOT,
             selected: None,
             history: Vec::new(),
@@ -110,6 +127,8 @@ impl State {
             depth: settings.depth,
             overlay: None,
             message: None,
+            copied: None,
+            copy_request: None,
             hover: None,
             elapsed: Duration::ZERO,
             scanning: true,
@@ -154,7 +173,7 @@ impl State {
         self.scanning = false;
         self.tree_changed();
         let n = self.tree.privacy_blocked();
-        if n > 0 && self.message.is_none() {
+        if n > 0 && self.message.is_none() && self.copied.is_none() {
             let (folders, which) = if n == 1 {
                 ("folder", "it")
             } else {
@@ -184,6 +203,7 @@ impl State {
             return false;
         }
         self.message = None;
+        self.copied = None;
         match action {
             Action::Up => self.move_by(-1),
             Action::Down => self.move_by(1),
@@ -239,6 +259,7 @@ impl State {
                     View::List => View::MapAndList,
                 };
             }
+            Action::Copy => self.request_copy(),
             Action::Help => self.overlay = Some(Overlay::Help),
             Action::Quit => return true,
             Action::OtherKey | Action::Hover { .. } | Action::Click { .. } | Action::Resize => {}
@@ -261,6 +282,7 @@ impl State {
             return;
         }
         self.message = None;
+        self.copied = None;
         self.hover(target);
         let item = match target {
             Target::Map { top, .. } => top,
@@ -280,6 +302,47 @@ impl State {
         } else {
             self.last_click = Some((item, now));
         }
+    }
+
+    /// The item the status line describes: the one under the pointer, else the selected one.
+    pub fn described(&self) -> Option<NodeId> {
+        self.hover.or(self.selected)
+    }
+
+    /// The full path of `id`: the scan root's absolute path and the names below it.
+    pub fn full_path(&self, id: NodeId) -> PathBuf {
+        let mut names = Vec::new();
+        let mut at = id;
+        while let Some(parent) = self.tree.node(at).parent() {
+            names.push(names::to_os(self.tree.name(at)));
+            at = parent;
+        }
+        let mut path = self.root_path.clone();
+        path.extend(names.iter().rev());
+        path
+    }
+
+    /// Asks the event loop to copy the described item's full path, or says why it can't be: the
+    /// clipboard holds text, and a path that isn't valid text, or holds control characters
+    /// (which a paste could run as commands), would not come back as the same path (D-074).
+    fn request_copy(&mut self) {
+        let Some(id) = self.described() else {
+            self.message = Some("nothing to copy".into());
+            return;
+        };
+        let path = self.full_path(id);
+        match path.to_str() {
+            None => self.message = Some("can't copy: the path isn't valid text".into()),
+            Some(text) if text.chars().any(char::is_control) => {
+                self.message = Some("can't copy: the path has control characters".into());
+            }
+            Some(text) => self.copy_request = Some(text.to_owned()),
+        }
+    }
+
+    /// Records that `path` was copied by `route`, for the status line.
+    pub fn copied(&mut self, route: Route, path: String) {
+        self.copied = Some(Copied { route, path });
     }
 
     fn move_by(&mut self, delta: isize) {
@@ -378,7 +441,7 @@ mod tests {
         );
         State::new(
             tree,
-            "/home".to_owned(),
+            PathBuf::from("/home"),
             Settings {
                 style: MapStyle::Shaded,
                 color_by: ColorMode::Top,
@@ -521,6 +584,57 @@ mod tests {
             "a key closes the help without quitting"
         );
         assert!(s.key(Action::Quit));
+    }
+
+    /// `y` asks to copy the full path of the item the status line describes: the hovered one,
+    /// else the selected one (D-074).
+    #[test]
+    fn copying_asks_for_the_full_path() {
+        let mut s = state();
+        s.key(Action::Copy);
+        let want = PathBuf::from("/home").join("big");
+        assert_eq!(s.copy_request.take().map(PathBuf::from), Some(want.clone()));
+        s.copied(Route::System, want.display().to_string());
+        assert!(s.copied.is_some());
+        s.key(Action::Down);
+        assert!(s.copied.is_none(), "the next key clears the notice");
+
+        let big = s.items()[0].0;
+        let inner = s.tree.children(big)[1];
+        let b = s.tree.children(inner)[0];
+        s.hover(Target::Map {
+            top: big,
+            deepest: b,
+        });
+        s.key(Action::Copy);
+        let want = PathBuf::from("/home").join("big").join("inner").join("b");
+        assert_eq!(s.copy_request.take().map(PathBuf::from), Some(want));
+    }
+
+    #[test]
+    fn paths_that_are_not_plain_text_are_not_copied() {
+        let tree = build("home", vec![file("two\nlines", 1)], SizeMode::Disk);
+        let mut s = state();
+        s.tree = tree;
+        s.selected = None;
+        s.settle();
+        s.key(Action::Copy);
+        assert_eq!(s.copy_request, None);
+        assert_eq!(
+            s.message.as_deref(),
+            Some("can't copy: the path has control characters")
+        );
+        #[cfg(unix)]
+        {
+            use std::os::unix::ffi::OsStrExt;
+            s.root_path = PathBuf::from(std::ffi::OsStr::from_bytes(b"/ho\xFFme"));
+            s.key(Action::Copy);
+            assert_eq!(s.copy_request, None);
+            assert_eq!(
+                s.message.as_deref(),
+                Some("can't copy: the path isn't valid text")
+            );
+        }
     }
 
     #[test]

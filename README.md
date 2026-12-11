@@ -111,6 +111,7 @@ tmdu --json . > scan.json
 | `c` | Color by item ⇄ by extension |
 | `a` | Disk usage ⇄ apparent size |
 | `v` | Map + list / map / list |
+| `y` | Copy the full path of the item shown at the bottom |
 | `?` | Help |
 | `q` | Quit |
 

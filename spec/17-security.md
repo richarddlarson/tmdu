@@ -20,8 +20,13 @@ withstand:
 - **Supply-chain attacks:** compromised dependencies or build steps. → §4.
 
 What tmdu does **not** do, so there is nothing to attack: it never writes or deletes files, never
-reads file contents, never connects to a network, has no configuration file, and never runs other
-programs (D-010).
+reads file contents, never connects to a network, has no configuration file, and runs no other
+program (D-010), with one exception: when the user presses `y` in the explorer, it runs the
+system's clipboard tool to copy a path (D-074, spec 12 §7). That tool is fixed per platform
+(`clip.exe` from the system folder, `/usr/bin/pbcopy`, or `wl-copy`, `xclip`, `xsel` on
+`PATH`), runs without a shell, gets the path on its standard input, never on its command line,
+and has its output discarded. Paths with control characters are never copied, so a paste can't
+run commands hidden in a file name.
 
 ## 2. Robustness rules
 - The scanner is iterative (job queues), so folder depth can't overflow a stack. Rendering recursion

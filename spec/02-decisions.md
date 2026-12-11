@@ -94,6 +94,8 @@ Template:
 - [D-070](#d-070--package-manager-channels-how-they-are-published) Package-manager channels: how they are published
 - [D-071](#d-071--the-apt-and-dnf-repository-is-self-hosted-with-a-key-that-doesnt-expire) The apt and dnf repository is self-hosted, with a key that doesn't expire
 - [D-072](#d-072--explorer-redraws-write-only-the-cells-that-changed) Explorer redraws write only the cells that changed
+- [D-073](#d-073--release-builds-check-that-windows-binaries-carry-their-c-runtime) Release builds check that Windows binaries carry their C runtime
+- [D-074](#d-074--y-copies-the-full-path-the-status-line-describes) `y` copies the full path the status line describes
 <!-- index:end -->
 
 ---
@@ -1388,3 +1390,47 @@ Template:
   #499841, `Validation-Executable-Error`). The release smoke tests didn't notice, because
   GitHub's Windows runners have the Visual C++ Redistributable installed. Checking the imports
   catches it on any runner, without needing a clean machine.
+
+## D-074 — `y` copies the full path the status line describes
+- Date: 2026-12-10
+- Status: Proposed. The owner asked for a way to copy the path the bottom line shows and left the
+  design to the assistant (2026-12-10: "Decide on a way to allow the user to easily do that, then
+  implement it").
+- Decision:
+  - **The key:** `y` (as in "yank", the copy key of vi and of many terminal programs) copies the
+    **full path** of the item the status line describes: the one under the pointer, else the
+    selected one. It works the same during a scan and in every style and view. There is no mouse
+    action for it: moving the pointer from the map to the status line crosses other items and
+    changes what the line shows, so "hover, then press `y`" is the mouse user's way.
+  - **The full path** is the scan root as an absolute path (links not resolved, as the scan
+    reports it, spec 06 §6) joined with the names below it, in the platform's form, exactly as
+    stored, not as displayed: no `?` replacements, no quoting.
+  - **What is refused:** a path that isn't valid Unicode (Linux and macOS bytes, Windows unpaired
+    surrogates), since the clipboard holds text and the pasted path would name a different file:
+    `can't copy: the path isn't valid text`; and a path with control characters (C0, DEL, C1),
+    since pasting a line break into a shell could run what follows it: `can't copy: the path has
+    control characters`. Nothing to describe gives `nothing to copy`.
+  - **How it is copied** (spec 12 §7): on the user's own computer, by the system's clipboard
+    tool: `clip.exe` from the Windows system folder (the text as UTF-16 with a byte-order mark),
+    `/usr/bin/pbcopy` on macOS (with `LC_CTYPE=UTF-8`), and on Linux `wl-copy` in a Wayland
+    session, then `xclip -selection clipboard` and `xsel --clipboard --input` under X11, found on
+    `PATH`. The text goes to the tool's standard input; its output and errors go nowhere, and a
+    tool that hasn't exited within 2 s is stopped. Over SSH (`SSH_CONNECTION`, `SSH_CLIENT`, or
+    `SSH_TTY` set), or when no tool took the text, tmdu writes the OSC 52 sequence
+    (`ESC ] 52 ; c ; <Base64> BEL`) to the terminal instead, which sets the clipboard of the
+    computer the user sits at, if the terminal allows it.
+  - **What the user sees:** the status line says `copied: <path>` when a tool took it, or
+    `copied through the terminal: <path>` when OSC 52 was sent (whether the terminal allowed it
+    can't be known), the path shortened from the left so its name stays, until the next key or
+    click. The key hints gain `y copy path`; `--help` and the `?` overlay list `y`, and `--help`
+    explains the routes under "Copying paths".
+- Why: The status line shows a path relative to the current folder; users want the real path to
+  use elsewhere. A key matches every other explorer action, and `y` is free and familiar. OSC 52
+  alone would keep tmdu from running any other program, and works over SSH, but Windows 10's
+  console host and macOS Terminal.app, the default terminals there, ignore it, as do some Linux
+  terminals. The system tools work in all of them, so the experience is the same on every system
+  (N-5); OSC 52 covers SSH and Linux desktops without a clipboard tool. A native clipboard API
+  would need `unsafe` outside the scanner modules on Windows (spec 17 §3) and a new dependency on
+  macOS (spec 05 §6); running the system's own tools needs neither. This is the only program tmdu
+  runs, only when the user presses `y`, with no shell and the text never on a command line; it
+  writes no file and makes no connection, so D-010 still holds. Spec 17 §1 says so.
