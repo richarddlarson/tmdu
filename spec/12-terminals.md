@@ -66,6 +66,9 @@ These are the only intended differences; everything else must match (N-5).
   elevation (spec 09 §5).
 - **Copying a path (`y`, beta):** on Linux the copied path outlasts tmdu only if a clipboard
   manager runs (§7); Windows and macOS keep it.
+- **Showing an item (`o`, beta):** Explorer, Finder, or the desktop's file manager (§8); on Linux
+  a file manager without the D-Bus interface opens the folder without selecting the item, and as
+  root tmdu refuses on Linux and macOS but not on Windows.
 - **What can be measured:** alternate data streams on Windows (spec 09 §3) and btrfs compression on
   Linux (spec 07 §5) are not visible.
 
@@ -103,3 +106,19 @@ These are the only intended differences; everything else must match (N-5).
 
 The status line says which route was taken: `copied: …` (the system clipboard), `copied through
 the terminal: …` (the terminal said it can), or `sent to the terminal (may be ignored): …`.
+
+## 8. Showing an item in the file manager (D-079; beta)
+`o` in the explorer opens the folder of the item the status line describes in the system's file
+manager, with the item selected ("open file location"). tmdu never opens the item itself, so a
+program is shown, not started. Nothing is run over SSH, on Linux without a display, or when tmdu
+runs as root on Linux or macOS.
+
+| System | How |
+|--------|-----|
+| Windows | `%SystemRoot%\explorer.exe /select,"<path>"`, not waited for (Explorer's exit code is 1 even when it worked) |
+| macOS | `/usr/bin/open -R <path>` (Finder) |
+| Linux and other Unix | `dbus-send` → `org.freedesktop.FileManager1.ShowItems` with the item's percent-encoded `file://` URI, reply within 5 s; else `xdg-open <the item's folder>`, without the selection |
+
+Each tool runs without a shell, with nothing connected to its input or output, so it can't read
+keys meant for tmdu or write over the explorer. The status line says `showing in Explorer: …`,
+`showing in Finder: …`, `showing in the file manager: …`, or `showing its folder: …`.

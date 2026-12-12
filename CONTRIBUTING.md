@@ -24,6 +24,9 @@ cargo run -- -p ~/some/folder     # print mode
 cargo test                        # the test suite
 ```
 
+To have every commit that changes the app install itself as the `tmdu` on your `PATH` (in
+`~/.cargo/bin`), turn on the repository's git hook once: `git config core.hooksPath .githooks`.
+
 ## Before every commit
 
 Run the same checks CI runs, in this order, and commit only if all of them pass:

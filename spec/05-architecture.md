@@ -16,6 +16,7 @@ tmdu/
 ├── clippy.toml           Clippy settings: unwrap allowed in tests, "TreeMap" as a doc word (D-035)
 ├── build.rs              target triple for --version; embeds the third-party notices (spec 15 §4)
 ├── .cargo/config.toml    the `cargo xtask` alias (D-031, D-035)
+├── .githooks/post-commit installs each commit that changes the app as the local `tmdu` (D-081)
 ├── src/
 │   ├── main.rs           thin entry: parse the CLI, pick the mode, panic hook, exit codes
 │   ├── lib.rs            the crate's internal API, used by main, tests, and xtask
@@ -28,6 +29,7 @@ tmdu/
 │   │   ├── mod.rs        event loop: input, resize, scan records, redraw scheduling
 │   │   ├── state.rs      navigation state, selection, style, view, color mode, caches
 │   │   ├── input.rs      keys and mouse → actions
+│   │   ├── reveal.rs     showing an item in the file manager (spec 12 §8)
 │   │   └── view.rs       compose(state, width, height) → Frame (pure, snapshot-tested)
 │   ├── render/           everything that turns a tree into cells (spec 10)
 │   │   ├── squarify.rs   squarified layout
@@ -179,7 +181,7 @@ Only these crates may be used at the start. Each addition is a decision (spec 04
 | `unicode-width` | Display width of characters | all | MIT OR Apache-2.0 |
 | `unicode-segmentation` | Grapheme clusters, for truncating names safely | all | MIT OR Apache-2.0 |
 | `rustc-hash` | Fast hashing for dedupe sets and caches | all | Apache-2.0 OR MIT |
-| `rustix` | Safe wrappers for `openat`, `statx`, `getdents64`, `statfs`, `fstatat`, and (macOS) the open-file limit; terminal settings, for reading the terminal's answer about copying (D-075) | Linux, macOS | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
+| `rustix` | Safe wrappers for `openat`, `statx`, `getdents64`, `statfs`, `fstatat`, and (macOS) the open-file limit; terminal settings, for reading the terminal's answer about copying (D-075); the effective user id, so a file manager is never started as root (D-079) | Linux, macOS | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | `libc` | `getattrlistbulk` and other calls rustix doesn't wrap | macOS | MIT OR Apache-2.0 |
 | `windows-sys` | Win32 file, console, and security APIs, and `NtCreateFile` for relative opens (D-067); in `xtask`, peak memory for benchmarks (D-066) | Windows | MIT OR Apache-2.0 |
 | `arboard` (text only) | The system clipboard, for copying a path (D-075): Windows clipboard, macOS pasteboard, X11 | all | MIT OR Apache-2.0 |

@@ -436,6 +436,13 @@ fn status(frame: &mut Frame, state: &State, y: usize, width: usize, color: bool)
             "{label}{}",
             truncate_left(&sanitize_str(&copied.path), room)
         )
+    } else if let Some(revealed) = &state.revealed {
+        let label = revealed.how.label();
+        let room = (width - 2).saturating_sub(label.len());
+        format!(
+            "{label}{}",
+            truncate_left(&sanitize_str(&revealed.path), room)
+        )
     } else if let Some(node) = state.described() {
         describe(state, node)
     } else {

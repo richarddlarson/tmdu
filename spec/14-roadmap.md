@@ -9,16 +9,26 @@ Status values: **Idea** (captured, not designed) · **Planned** (designed, sched
 **In progress** · **Done**.
 
 ## Where we left off (updated at the end of each working session)
-**2026-12-12 (branch `session/2026-12-12-clipboard-note`):** At the owner's request the two
+**2026-12-12 (branches `session/2026-12-12-clipboard-note`, `session/2026-12-12-open-location`):** At the owner's request the two
 Dependabot pull requests were checked (both green; the gate also passed here with both merged onto
 `main`) and merged by `ci-shipper`: #25 (`rustc-hash` 2.1.4, `unicode-segmentation` 1.14.0) and
 #22 (the ClusterFuzzLite build image's digest). Then the owner, trying copying (beta) in Ghostty on
 Linux Mint (X11), found the terminal still pasted older text after `y`: the paste was
 Shift+Insert, which pastes the X11 selection, not the clipboard (Ctrl+Shift+V pasted the path).
 The owner chose to keep setting only the clipboard and to say so (**D-078**, spec 12 §7, spec 11,
-the README, and the website).
-**Next:** as before: watch winget PRs #504262 (0.2.0) and #501380 (0.1.3); once one merges,
-winget goes into the README, the website, and the release header. The owner tries `y` on Windows
+the README, and the website). PR #30 merged it, with the version taken out of the README's status
+line and the website's beta panel. On winget, #501380 (0.1.3) was closed in favor of #504262
+(0.2.0), which a moderator had marked Needs-Author-Feedback without a comment; the owner answered
+there. Then the owner asked about opening the selected item with the system's default handler,
+and chose instead to always show it in the file manager: **R-019 done** (**D-079**, beta): `o`
+opens the item's folder in Explorer, Finder, or the desktop's file manager with the item selected
+(spec 12 §8), refusing over SSH, without a display, and as root on Linux and macOS. Tried here:
+Nemo's `ShowItems` over D-Bus. Trying it, the owner found the arrows moved the selection while
+the bottom line and `o` stayed on the item under the resting pointer: keys that move the
+selection now end the hover (**D-080**).
+**Next:** the owner tries `o` in tmdu on Linux, then on Windows (also elevated: does Explorer
+open unelevated?) and macOS. Watch winget PR #504262 (0.2.0); once it merges, winget goes into
+the README, the website, and the release header. The owner tries `y` on Windows
 (Command Prompt and Windows Terminal), macOS (Terminal.app and iTerm2), and over SSH, including a
 path with non-ASCII letters; then R-034. Try `cargo binstall tmdu` where it is installed. The next
 full `bench.yml` run measures the macOS backend on `realistic-1m` (P-1 to P-3) and gates Windows at
@@ -277,8 +287,12 @@ platforms.
 - **R-016 — Move to trash from the explorer** (Idea): needs the owner's answer to Q4.
 - **R-017 — Exclude patterns** (Idea): `--exclude <glob>`, applied during the scan.
 - **R-018 — Save and compare scans** (Idea): save JSON, then show growth between two scans.
-- **R-019 — Reveal in the file manager** (Idea): open the selected item's folder in Explorer, Finder,
-  or the desktop's file manager (this opens a program, not the file).
+- **R-019 — Reveal in the file manager** (Done 2026-12-12, beta; D-079): `o` in the explorer
+  shows the item in Explorer, Finder, or the desktop's file manager, selected in its folder
+  (spec 12 §8). The owner's request (2026-12-12): "allow a user of the app to open the selected
+  path/file using the system default handler"; then, to avoid running programs, "Just always
+  explore into the location where the file is located? So 'o' command becomes 'open file
+  location'?" Taking it out of beta goes with R-034.
 - **R-020 — Colorblind-safe palette and themes** (Idea): an alternative palette chosen for
   deuteranopia and protanopia, selectable by option.
 - **R-021 — Braille mode** (Idea): `⣿` braille dots give 2 × 4 pixels per cell for a finer

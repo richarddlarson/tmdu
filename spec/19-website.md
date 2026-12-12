@@ -78,7 +78,8 @@ The page's picture is tmdu itself: a recording of the explorer, played on a canv
 4. **Speed:** "A million files in under a second", from spec 13's measurements only (the shipped
    musl build on Linux: 0.75 s against `du -s` 3.21 s on `realistic-1m`), with how it was measured
    and a link to spec 13. New claims need a measurement there first.
-5. **Keys:** the explorer's keys and the mouse (as in the README), with `y` marked beta (D-076),
+5. **Keys:** the explorer's keys and the mouse (as in the README), with `y` and `o` marked beta
+   (D-076, D-079),
    and five example commands.
 6. **Install:** the release's version and date, then tabs for macOS, Linux, Windows, and building
    from source, with every route of spec 16 §2: Homebrew, the install scripts, the `.deb` and `.rpm`

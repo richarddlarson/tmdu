@@ -23,6 +23,8 @@ pub enum Action {
     CycleView,
     /// Copy the full path of the item the status line describes.
     Copy,
+    /// Show the item the status line describes in the file manager.
+    Reveal,
     Help,
     Quit,
     /// Any other key (closes the help overlay).
@@ -80,6 +82,7 @@ fn key_action(key: &KeyEvent) -> Option<Action> {
         KeyCode::Char('a') => Action::SwitchSize,
         KeyCode::Char('v') | KeyCode::Tab => Action::CycleView,
         KeyCode::Char('y') => Action::Copy,
+        KeyCode::Char('o') => Action::Reveal,
         KeyCode::Char('?') => Action::Help,
         KeyCode::Char('q') | KeyCode::Esc => Action::Quit,
         _ => Action::OtherKey,
@@ -126,6 +129,7 @@ mod tests {
             (KeyCode::Char('a'), Action::SwitchSize),
             (KeyCode::Tab, Action::CycleView),
             (KeyCode::Char('y'), Action::Copy),
+            (KeyCode::Char('o'), Action::Reveal),
             (KeyCode::Char('?'), Action::Help),
             (KeyCode::Esc, Action::Quit),
             (KeyCode::Char('x'), Action::OtherKey),

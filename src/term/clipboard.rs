@@ -98,13 +98,13 @@ impl Clipboard {
 }
 
 /// Whether the variable is set to something.
-fn set(var: &impl Fn(&str) -> Option<OsString>, name: &str) -> bool {
+pub(crate) fn set(var: &impl Fn(&str) -> Option<OsString>, name: &str) -> bool {
     var(name).is_some_and(|v| !v.is_empty())
 }
 
 /// Whether tmdu runs in an SSH session, where the system clipboard would be the remote
 /// computer's instead of the user's.
-fn remote(var: &impl Fn(&str) -> Option<OsString>) -> bool {
+pub(crate) fn remote(var: &impl Fn(&str) -> Option<OsString>) -> bool {
     ["SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY"]
         .iter()
         .any(|name| set(var, name))
@@ -112,7 +112,7 @@ fn remote(var: &impl Fn(&str) -> Option<OsString>) -> bool {
 
 /// Whether a system clipboard is expected: always on Windows and macOS, and with an X11 or
 /// Wayland display elsewhere.
-fn has_display(var: &impl Fn(&str) -> Option<OsString>) -> bool {
+pub(crate) fn has_display(var: &impl Fn(&str) -> Option<OsString>) -> bool {
     cfg!(any(windows, target_os = "macos")) || set(var, "DISPLAY") || set(var, "WAYLAND_DISPLAY")
 }
 

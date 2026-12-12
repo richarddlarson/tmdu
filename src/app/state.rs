@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use super::input::Action;
+use super::reveal::Shown;
 use crate::render::frame::Depth;
 use crate::render::scene::{ColorMode, sorted_children};
 use crate::render::text::format_count;
@@ -56,6 +57,14 @@ pub struct Copied {
     pub path: String,
 }
 
+/// An item shown in the file manager, in the status line until the next key or click (D-079).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Revealed {
+    pub how: Shown,
+    /// The full path, for display only.
+    pub path: String,
+}
+
 /// Two clicks on the same item within this time open it (spec 11 §4, Mouse).
 const DOUBLE_CLICK: Duration = Duration::from_millis(400);
 
@@ -95,6 +104,10 @@ pub struct State {
     pub copied: Option<Copied>,
     /// A path to copy, taken by the event loop, which owns the terminal (D-074).
     pub copy_request: Option<String>,
+    /// The item last shown in the file manager, until the next key or click.
+    pub revealed: Option<Revealed>,
+    /// A path to show in the file manager, taken by the event loop (D-079).
+    pub reveal_request: Option<PathBuf>,
     /// The deepest item under the pointer, if it is over the map.
     pub hover: Option<NodeId>,
     /// Time since the scan started, and whether it has finished.
@@ -129,6 +142,8 @@ impl State {
             message: None,
             copied: None,
             copy_request: None,
+            revealed: None,
+            reveal_request: None,
             hover: None,
             elapsed: Duration::ZERO,
             scanning: true,
@@ -173,7 +188,7 @@ impl State {
         self.scanning = false;
         self.tree_changed();
         let n = self.tree.privacy_blocked();
-        if n > 0 && self.message.is_none() && self.copied.is_none() {
+        if n > 0 && self.message.is_none() && self.copied.is_none() && self.revealed.is_none() {
             let (folders, which) = if n == 1 {
                 ("folder", "it")
             } else {
@@ -204,6 +219,7 @@ impl State {
         }
         self.message = None;
         self.copied = None;
+        self.revealed = None;
         match action {
             Action::Up => self.move_by(-1),
             Action::Down => self.move_by(1),
@@ -260,6 +276,7 @@ impl State {
                 };
             }
             Action::Copy => self.request_copy(),
+            Action::Reveal => self.request_reveal(),
             Action::Help => self.overlay = Some(Overlay::Help),
             Action::Quit => return true,
             Action::OtherKey | Action::Hover { .. } | Action::Click { .. } | Action::Resize => {}
@@ -283,6 +300,7 @@ impl State {
         }
         self.message = None;
         self.copied = None;
+        self.revealed = None;
         self.hover(target);
         let item = match target {
             Target::Map { top, .. } => top,
@@ -340,12 +358,32 @@ impl State {
         }
     }
 
+    /// Asks the event loop to show the described item in the file manager (D-079). Any path
+    /// can be: it goes to the file manager as an argument or a URI, never through a shell.
+    fn request_reveal(&mut self) {
+        match self.described() {
+            Some(id) => self.reveal_request = Some(self.full_path(id)),
+            None => self.message = Some("nothing to show".into()),
+        }
+    }
+
+    /// Records that `path` was shown in the file manager, for the status line.
+    pub fn revealed(&mut self, how: Shown, path: &std::path::Path) {
+        self.revealed = Some(Revealed {
+            how,
+            path: path.to_string_lossy().into_owned(),
+        });
+    }
+
     /// Records that `path` was copied by `route`, for the status line.
     pub fn copied(&mut self, route: Route, path: String) {
         self.copied = Some(Copied { route, path });
     }
 
+    /// Moving the selection by key (or wheel) ends the hover, so the status line, `y`, and `o`
+    /// follow the selection until the pointer moves again (D-080).
     fn move_by(&mut self, delta: isize) {
+        self.hover = None;
         let items = self.items();
         if items.is_empty() {
             return;
@@ -356,6 +394,7 @@ impl State {
     }
 
     fn move_to(&mut self, index: usize) {
+        self.hover = None;
         let items = self.items();
         if let Some(last) = items.len().checked_sub(1) {
             self.selected = Some(items[index.min(last)].0);
@@ -609,6 +648,92 @@ mod tests {
         s.key(Action::Copy);
         let want = PathBuf::from("/home").join("big").join("inner").join("b");
         assert_eq!(s.copy_request.take().map(PathBuf::from), Some(want));
+    }
+
+    /// `o` asks to show the item the status line describes, by its full path, whatever its name
+    /// holds (D-079).
+    #[test]
+    fn showing_asks_for_the_full_path() {
+        let mut s = state();
+        s.key(Action::Reveal);
+        let want = PathBuf::from("/home").join("big");
+        assert_eq!(s.reveal_request.take(), Some(want.clone()));
+        s.revealed(Shown::FileManager, &want);
+        assert!(s.revealed.is_some());
+        s.key(Action::Down);
+        assert!(s.revealed.is_none(), "the next key clears the notice");
+
+        let big = s.items()[0].0;
+        let inner = s.tree.children(big)[1];
+        let b = s.tree.children(inner)[0];
+        s.hover(Target::Map {
+            top: big,
+            deepest: b,
+        });
+        s.key(Action::Reveal);
+        let want = PathBuf::from("/home").join("big").join("inner").join("b");
+        assert_eq!(s.reveal_request.take(), Some(want));
+
+        let tree = build("home", vec![file("two\nlines", 1)], SizeMode::Disk);
+        s.tree = tree;
+        s.hover = None;
+        s.selected = None;
+        s.settle();
+        s.key(Action::Reveal);
+        assert_eq!(
+            s.reveal_request.take(),
+            Some(PathBuf::from("/home").join("two\nlines"))
+        );
+    }
+
+    /// After the pointer rested on the map, moving the selection by key makes the status line,
+    /// `y`, and `o` describe the newly selected item, until the pointer moves again (D-080).
+    #[test]
+    fn keys_that_move_the_selection_end_the_hover() {
+        let mut s = state();
+        let big = s.items()[0].0;
+        let inner = s.tree.children(big)[1];
+        let b = s.tree.children(inner)[0];
+        let hover = Target::Map {
+            top: big,
+            deepest: b,
+        };
+        for action in [
+            Action::Down,
+            Action::Up,
+            Action::PageDown,
+            Action::PageUp,
+            Action::First,
+            Action::Last,
+        ] {
+            s.hover(hover);
+            assert_eq!(s.described(), Some(b));
+            s.key(action);
+            assert_eq!(s.hover, None, "{action:?}");
+            assert_eq!(s.described(), s.selected, "{action:?}");
+        }
+        s.key(Action::First);
+        s.hover(hover);
+        s.key(Action::Down);
+        s.key(Action::Reveal);
+        let second = s.items()[1].0;
+        assert_eq!(s.reveal_request.take(), Some(s.full_path(second)));
+        // Keys that don't move the selection keep the hover.
+        s.hover(hover);
+        s.key(Action::Copy);
+        assert_eq!(s.hover, Some(b));
+    }
+
+    #[test]
+    fn nothing_to_show_says_so() {
+        let mut s = state();
+        s.tree = build("home", vec![], SizeMode::Disk);
+        s.hover = None;
+        s.selected = None;
+        s.settle();
+        s.key(Action::Reveal);
+        assert_eq!(s.reveal_request, None);
+        assert_eq!(s.message.as_deref(), Some("nothing to show"));
     }
 
     #[test]

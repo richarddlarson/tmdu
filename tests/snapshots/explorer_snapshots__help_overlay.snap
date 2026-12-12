@@ -17,18 +17,18 @@ expression: "plain(&draw(&mut s, &mut cache, 80, 30))"
 ▀│   a                   disk usage ⇄ apparent size                          │▀
 ▀│   v Tab               map and list / map only / list only                 │▀▀
 ▀│   y                   copy the full path of the item at the bottom (beta) │
+▀│   o                   show that item in the file manager (beta)           │▀▀
 ▀│   ?                   this help                                           │▀▀
 ▀│   q Esc Ctrl-C        quit                                                │▀▀
-▀│                                                                           │▀▀
-▀│ Mouse in the explorer:                                                    │▀
+▀│                                                                           │▀
+█│ Mouse in the explorer:                                                    │es
 █│   move over the map   show the item under the pointer                     │es
 █│   click               select a tile or list row                           │es
-█│   double-click        open it                                             │es
-█│   right-click         back                                                │le
-█│   wheel               previous / next item                                │es
-█│                                                                           │
-█│ Press any key to close.                                                   │es
+█│   double-click        open it                                             │le
+█│   right-click         back                                                │es
+█│   wheel               previous / next item                                │
+█│                                                                           │es
+█│ Press any key to close.                                                   │le
 █└───────────────────────────────────────────────────────────────────────────┘le
-█ .cache/                  3.0 GiB   2.6% ▊                               1 file
  Videos  39.8 GiB  34.4%  54 files  2 dirs
  ↑↓ select  ⏎/→ open  ⌫/← back  s style:shaded  c color:top  v view:map+list  y…

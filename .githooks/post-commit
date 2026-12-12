@@ -1,0 +1,25 @@
+#!/bin/sh
+# After a commit that changes the app, install that build as the `tmdu` on PATH
+# (~/.cargo/bin), so a new terminal runs the latest dev build (spec 04 §Local dev build, D-081).
+# Opt in per clone: git config core.hooksPath .githooks
+# Skip once: TMDU_NO_INSTALL=1 git commit ...
+
+[ -n "$TMDU_NO_INSTALL" ] && exit 0
+
+# Only commits that touch what goes into the binary.
+changed=$(git diff-tree --root --no-commit-id --name-only -r HEAD -- src Cargo.toml Cargo.lock build.rs)
+[ -n "$changed" ] || exit 0
+
+command -v cargo >/dev/null 2>&1 || . "$HOME/.cargo/env" 2>/dev/null
+if ! command -v cargo >/dev/null 2>&1; then
+    echo "post-commit: cargo not found; tmdu not installed" >&2
+    exit 0
+fi
+
+echo "post-commit: installing this build as tmdu (cargo install --path . --locked)"
+if cargo install --path . --locked --force --quiet; then
+    echo "post-commit: $(command -v tmdu 2>/dev/null || echo tmdu) is now $(git rev-parse --short HEAD) on $(git rev-parse --abbrev-ref HEAD)"
+else
+    echo "post-commit: install failed; the commit is kept" >&2
+fi
+exit 0
