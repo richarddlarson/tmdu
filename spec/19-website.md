@@ -11,7 +11,11 @@ live in the terminal: quiet, dark, and to the point, with real commands as the c
 - **Build:** none beyond copying. The Pages workflow (§5) copies `site/` and writes the latest
   release's version and date into `index.html` in place of `{{version}}` and `{{date}}`.
 - **Hosting:** GitHub Pages for this repository, deployed by GitHub Actions:
-  `https://richarddlarson.github.io/tmdu/`. No custom domain (the owner may add one).
+  `https://richarddlarson.github.io/tmdu/`. The owner's domain **tmdu.dev** (and `www.tmdu.dev`)
+  redirects there with a 301, through a redirect service the owner runs outside the repository;
+  the repository sets no custom domain for Pages. Links to the site use `https://tmdu.dev`: the
+  repository's About box, `Cargo.toml`'s `homepage` (crates.io), and the README. The page's own
+  canonical and social-preview addresses stay on `github.io`, where it is served.
 - **No dependencies:** plain HTML, CSS, and JavaScript; no framework, no web fonts, no analytics,
   no third-party requests. The page talks to nothing but its own files.
 
