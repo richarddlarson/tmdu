@@ -69,7 +69,7 @@ These are the only intended differences; everything else must match (N-5).
 - **What can be measured:** alternate data streams on Windows (spec 09 §3) and btrfs compression on
   Linux (spec 07 §5) are not visible.
 
-## 7. Clipboard (D-074, D-075; beta, D-076)
+## 7. Clipboard (D-074, D-075, D-078; beta, D-076)
 `y` in the explorer copies a full path. tmdu tries, in order:
 1. **The system clipboard**, unless tmdu runs over SSH (`SSH_CONNECTION`, `SSH_CLIENT`, or
    `SSH_TTY` set), where it would be the remote computer's:
@@ -83,6 +83,12 @@ These are the only intended differences; everything else must match (N-5).
    serves the text to programs that paste; when the explorer ends it hands the text to the
    clipboard manager if one runs (most desktops run one: Cinnamon's `csd-clipboard`, KDE's
    Klipper), so it can still be pasted. Without one, the text is gone when tmdu exits.
+
+   On Linux and other Unix systems tmdu sets only the **clipboard**, which Ctrl+V (Ctrl+Shift+V
+   in most terminals) pastes, never the **selection** (X11 `PRIMARY`), which holds the text last
+   highlighted with the mouse and which middle-click and Shift+Insert paste (D-078). Clipboard
+   managers don't keep the selection, so it would empty when tmdu quits, and setting it would
+   replace what the user had highlighted.
 2. **The terminal**, with OSC 52: `ESC ] 52 ; c ; <Base64 of the UTF-8 text> BEL`. Windows
    Terminal, iTerm2 (when "Applications in terminal may access clipboard" is on), kitty, WezTerm,
    Ghostty, Alacritty, and foot accept it; xterm only when configured; tmux

@@ -99,6 +99,7 @@ Template:
 - [D-075](#d-075--copying-sets-the-system-clipboard-through-arboard-and-asks-the-terminal-before-claiming-a-copy) Copying sets the system clipboard through `arboard`, and asks the terminal before claiming a copy
 - [D-076](#d-076--copying-paths-is-beta) Copying paths is beta
 - [D-077](#d-077--a-website-on-github-pages-with-a-demo-drawn-by-tmdus-renderer) A website on GitHub Pages, with a demo drawn by tmdu's renderer
+- [D-078](#d-078--copying-sets-the-clipboard-not-the-selection) Copying sets the clipboard, not the selection
 <!-- index:end -->
 
 ---
@@ -1544,3 +1545,21 @@ Template:
   screenshots or a video would need remaking by hand and hide the text. A GIF or asciinema player
   was the alternative: the first is large and blurry, the second a third-party script. No
   framework or web fonts keeps the page fast and the project's dependency list unchanged.
+
+## D-078 — Copying sets the clipboard, not the selection
+- Date: 2026-12-12
+- Status: Accepted (the owner, 2026-12-12: "keep clipboard only, add the note to the spec and
+  README").
+- Decision: On Linux and other Unix systems `y` sets only the clipboard (X11 `CLIPBOARD`, or
+  Wayland's regular clipboard through `wl-copy` without `--primary`), which Ctrl+V and terminals'
+  Ctrl+Shift+V paste. It never sets the selection (X11 `PRIMARY`, Wayland's primary selection),
+  which holds the text last highlighted with the mouse and which middle-click and Shift+Insert
+  paste. Spec 12 §7 and the README say so.
+- Why: The owner tried `y` in Ghostty on Linux Mint (Cinnamon, X11) and found other programs
+  pasted the path but the terminal still pasted older text: the paste was Shift+Insert, which
+  Ghostty binds to `paste_from_selection`; Ctrl+Shift+V pasted the path. Setting the selection as
+  well was considered (`arboard` can, and `wl-copy` has `--primary`) and turned down: clipboard
+  managers save only `CLIPBOARD` (as `arboard`'s source notes), so the selection would empty when
+  tmdu quits and Shift+Insert would paste the path only while tmdu runs; and it would replace
+  whatever the user had highlighted, which a copy key isn't expected to do. Programs that copy on
+  a key press set only the clipboard too.
