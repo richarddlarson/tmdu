@@ -17,7 +17,7 @@ each.
 ![Status: beta](https://img.shields.io/badge/status-beta-yellow.svg)
 ![Platforms: Linux | macOS | Windows](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-informational.svg)
 
-> **Status:** tmdu 0.1 is a **beta**. The interactive explorer (`tmdu [PATH]`), print mode
+> **Status:** tmdu is a **beta**. The interactive explorer (`tmdu [PATH]`), print mode
 > (`tmdu -p [PATH]`), and JSON output work on Linux, macOS, and Windows, each with its own fast
 > parallel scanner. It is new, so please [report anything that looks wrong](https://github.com/richarddlarson/tmdu/issues/new/choose).
 
@@ -145,9 +145,11 @@ Mouse: hover shows the item under the pointer, click selects, double-click opens
 back.
 
 **Copying a path is in beta.** `y` puts the path on the system clipboard; over SSH it asks your
-terminal to copy it, which works only in terminals that allow it. It is new and still being tried
-on each system, so please [report](https://github.com/richarddlarson/tmdu/issues/new/choose)
-anything that doesn't paste as expected.
+terminal to copy it, which works only in terminals that allow it. On Linux, paste it with Ctrl+V
+(Ctrl+Shift+V in a terminal): middle-click and Shift+Insert paste the text you last highlighted
+instead, which `y` leaves alone. It is new and still being tried on each system, so please
+[report](https://github.com/richarddlarson/tmdu/issues/new/choose) anything that doesn't paste as
+expected.
 
 ## How it's built
 

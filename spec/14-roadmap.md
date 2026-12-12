@@ -9,42 +9,20 @@ Status values: **Idea** (captured, not designed) · **Planned** (designed, sched
 **In progress** · **Done**.
 
 ## Where we left off (updated at the end of each working session)
-**2026-12-08 to 2026-12-11 (branches `session/2026-12-08-static-crt`,
-`session/2026-12-09-after-0.1.3`, `session/2026-12-10-copy-path`, `session/2026-12-11-website`):** The winget validator's logs
-showed every Windows release so far needed the Visual C++ runtime (D-007's `+crt-static` was never
-set). At the owner's request **0.1.3 was published** with the runtime built in (PR #20, D-073
-Proposed); the tap, the bucket, and crates.io were updated, the winget pull requests for 0.1.1 and
-0.1.2 were closed, and **winget #501380 (0.1.3) passed validation**: `tmdu.exe` ran with exit code
-0 on a clean machine, x64 and ARM64. It waits for a moderator's approval (automatic merge is on).
-Then the owner asked for a way to copy the path the status line shows and left the design to the
-assistant: **R-033 done** (D-074 Proposed): `y` copies the full path of the hovered or selected
-item. On the owner's Cinnamon/X11 desktop the first version said it copied and nothing reached
-the clipboard (no `xclip`/`xsel`, and VTE ignores OSC 52). After a survey of how other terminal
-programs copy, the owner chose **`arboard`** (D-075): tmdu now sets the Windows, macOS, and X11
-clipboards itself (`wl-copy` first under Wayland), and asks the terminal (DA1, XTGETTCAP `Ms`)
-before saying a copy over SSH went through. Tried here on the real X11 desktop (pasted while tmdu
-ran and after it quit, through `csd-clipboard`) and in a pseudo-terminal for each terminal answer;
-the owner confirmed it works on Linux Mint (X11).
-The owner made **copying beta** in notes, pull requests, and releases (D-076, R-034). PR #24
-merged it. Then the owner asked for a homepage on GitHub Pages like FreeKards', more professional,
-for people who live in the terminal: **R-035 in progress** (spec 19, D-077 Proposed). The draft in
-`site/` plays a demo of the explorer that tmdu's own renderer draws (`cargo xtask site`), with the
-install commands for each system; `pages.yml` deploys it.
-
-**Website live** (PR #26): the owner checked it on a phone and a desktop. Then the README got real
-pictures in place of the mockups. The owner's domain **tmdu.dev** now redirects to it; the
-About box, `Cargo.toml`'s `homepage`, and the README link there (PR #27). Then the owner started
-**release 0.2.0** (the owner chose the version: a new feature bumps the minor number) with copying
-labeled beta in the CHANGELOG and the notes (D-076) and a line on the website, which the release
-header also links. **0.2.0 was published** (PR #28, 2026-12-12 UTC): `publish.yml` passed, and
-Homebrew, Scoop, and crates.io (with `homepage` tmdu.dev) carry 0.2.0, the website shows it, and
-`releases/latest` serves it. winget: PR #504262 (0.2.0) is open with Needs-CLA, as #501380 (0.1.3)
-was at first before it cleared; #501380 passed validation and still waits for a moderator.
-**Next:** watch both winget PRs (once one merges, winget goes into the README, the website, and
-the release header). The owner tries `y` on Windows (Command Prompt and Windows Terminal), macOS
-(Terminal.app and iTerm2), and over SSH, including a path with non-ASCII letters; then R-034. Once winget #501380 is merged, winget goes into the README and release header.
-Try `cargo binstall tmdu` where it is installed. The next full `bench.yml` run
-measures the macOS backend on `realistic-1m` (P-1 to P-3) and gates Windows at 96.
+**2026-12-12 (branch `session/2026-12-12-clipboard-note`):** At the owner's request the two
+Dependabot pull requests were checked (both green; the gate also passed here with both merged onto
+`main`) and merged by `ci-shipper`: #25 (`rustc-hash` 2.1.4, `unicode-segmentation` 1.14.0) and
+#22 (the ClusterFuzzLite build image's digest). Then the owner, trying copying (beta) in Ghostty on
+Linux Mint (X11), found the terminal still pasted older text after `y`: the paste was
+Shift+Insert, which pastes the X11 selection, not the clipboard (Ctrl+Shift+V pasted the path).
+The owner chose to keep setting only the clipboard and to say so (**D-078**, spec 12 §7, spec 11,
+the README, and the website).
+**Next:** as before: watch winget PRs #504262 (0.2.0) and #501380 (0.1.3); once one merges,
+winget goes into the README, the website, and the release header. The owner tries `y` on Windows
+(Command Prompt and Windows Terminal), macOS (Terminal.app and iTerm2), and over SSH, including a
+path with non-ASCII letters; then R-034. Try `cargo binstall tmdu` where it is installed. The next
+full `bench.yml` run measures the macOS backend on `realistic-1m` (P-1 to P-3) and gates Windows at
+96.
 Waiting on the owner: the explorer on macOS; R-025 when a Mac is at hand (it also checks why
 Apple Silicon uses more memory, D-061); cold Windows runs on real hardware.
 

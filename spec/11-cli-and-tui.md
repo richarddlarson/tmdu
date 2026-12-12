@@ -124,7 +124,7 @@ Other
 | `c` | Shaded style: color by top-level item ⇄ by extension (in the box style: a message to press `s`) |
 | `a` | Disk usage ⇄ apparent size (both are always recorded, so no rescan) |
 | `v` `Tab` | Cycle views |
-| `y` | Copy the full path of the item the status line describes (the hovered one, else the selected one) to the clipboard (D-074, D-075, spec 12 §7); beta (D-076) |
+| `y` | Copy the full path of the item the status line describes (the hovered one, else the selected one) to the clipboard, not the selection (D-074, D-075, D-078, spec 12 §7); beta (D-076) |
 | `?` | Help overlay listing keys and mouse actions; any key closes it (overlays, D-060) |
 | `q` `Esc` `Ctrl-C` | Quit (also cancels a running scan) |
 
