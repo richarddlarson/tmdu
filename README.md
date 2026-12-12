@@ -17,7 +17,7 @@ each.
 ![Status: beta](https://img.shields.io/badge/status-beta-yellow.svg)
 ![Platforms: Linux | macOS | Windows](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-informational.svg)
 
-> **Status:** tmdu 0.1 is a **beta**. The interactive explorer (`tmdu [PATH]`), print mode
+> **Status:** tmdu is a **beta**. The interactive explorer (`tmdu [PATH]`), print mode
 > (`tmdu -p [PATH]`), and JSON output work on Linux, macOS, and Windows, each with its own fast
 > parallel scanner. It is new, so please [report anything that looks wrong](https://github.com/richarddlarson/tmdu/issues/new/choose).
 
