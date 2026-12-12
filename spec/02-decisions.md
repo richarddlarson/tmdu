@@ -1518,8 +1518,8 @@ Template:
   the time."). Proposed: everything else here, the content and look included, until the owner has
   reviewed the page.
 - Decision: The website is described in spec 19. In short:
-  - **Hosting:** `site/` deployed by `pages.yml` to `https://richarddlarson.github.io/tmdu/`, no
-    custom domain. Plain HTML, CSS, and JavaScript, no build tool: the workflow only writes the
+  - **Hosting:** `site/` deployed by `pages.yml` to `https://richarddlarson.github.io/tmdu/`; the
+    owner's domain `tmdu.dev` redirects there. Plain HTML, CSS, and JavaScript, no build tool: the workflow only writes the
     latest release's version and date into the page.
   - **Look:** dark, the system's fonts, the treemap's palette as the only color, terminal windows,
     and commands with copy buttons.
@@ -1531,6 +1531,13 @@ Template:
     were made; copying is marked beta (D-076); winget is "coming" until it is published.
   - **Install:** the quickest command for the visitor's system first, then tabs with every route
     of spec 16 §2 and direct links to the archives.
+  - **The README's pictures** come from the same demo (spec 19 §3), in place of the design mockups,
+    and its plain-text picture is the real print snapshot (2026-12-11). The crate leaves `site/`
+    out.
+  - **The address:** `https://tmdu.dev`, the owner's domain, redirecting to the page, in the About
+    box, `Cargo.toml`'s `homepage`, and the README (Accepted, the owner, 2026-12-11: "I now have
+    "tmdu.dev" pointed to the github page you just created. feel free to update the about box and
+    the Cargo.toml with it as the link for the page.").
 - Why: FreeKards' site is a download page for people who click; tmdu's visitors install from a
   shell and want to see the tool before they install it. A recording drawn by the renderer is
   exact, crisp at any size, small (73 KB compressed), and can't drift from what tmdu really does;

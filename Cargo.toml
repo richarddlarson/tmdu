@@ -33,6 +33,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage = "https://tmdu.dev"
 readme = "README.md"
 keywords = ["disk-usage", "treemap", "du", "tui", "cli"]
 categories = ["command-line-utilities", "filesystem"]
@@ -40,7 +41,7 @@ categories = ["command-line-utilities", "filesystem"]
 # (D-070).
 exclude = [
   "/.cargo/", "/.claude/", "/.clusterfuzzlite/", "/.github/", "/fuzz/", "/spec/", "/xtask/",
-  "/.editorconfig", "/.gitattributes", "/.gitignore", "/CLAUDE.md", "/clippy.toml", "/deny.toml",
+  "/site/", "/.editorconfig", "/.gitattributes", "/.gitignore", "/CLAUDE.md", "/clippy.toml", "/deny.toml",
   "/rust-toolchain.toml",
 ]
 

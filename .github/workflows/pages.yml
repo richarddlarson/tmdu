@@ -48,7 +48,7 @@ jobs:
           echo "Latest release: $version ($date)"
           mkdir _site
           cp -R site/. _site/
-          rm _site/social.html
+          rm _site/capture.html
           sed -i "s/{{version}}/$version/g; s/{{date}}/$date/g" _site/index.html
           if grep -n '{{' _site/index.html; then
             echo "::error::a placeholder is left in index.html"

@@ -6,11 +6,16 @@ live in the terminal: quiet, dark, and to the point, with real commands as the c
 
 ## 1. Where it lives
 - **Source:** `site/`: `index.html`, `site.css`, `site.js`, `demo.js` (generated, §3), and `img/`
-  (`icon.svg`, `social.png`). `site/social.html` lays out the social image (§3) and is not deployed.
+  (`icon.svg`, `social.png`, and the README's pictures `explorer-*.png`). `site/capture.html` lays
+  out the generated pictures (§3) and is not deployed. The crate leaves `site/` out.
 - **Build:** none beyond copying. The Pages workflow (§5) copies `site/` and writes the latest
   release's version and date into `index.html` in place of `{{version}}` and `{{date}}`.
 - **Hosting:** GitHub Pages for this repository, deployed by GitHub Actions:
-  `https://richarddlarson.github.io/tmdu/`. No custom domain (the owner may add one).
+  `https://richarddlarson.github.io/tmdu/`. The owner's domain **tmdu.dev** (and `www.tmdu.dev`)
+  redirects there with a 301, through a redirect service the owner runs outside the repository;
+  the repository sets no custom domain for Pages. Links to the site use `https://tmdu.dev`: the
+  repository's About box, `Cargo.toml`'s `homepage` (crates.io), and the README. The page's own
+  canonical and social-preview addresses stay on `github.io`, where it is served.
 - **No dependencies:** plain HTML, CSS, and JavaScript; no framework, no web fonts, no analytics,
   no third-party requests. The page talks to nothing but its own files.
 
@@ -52,9 +57,14 @@ The page's picture is tmdu itself: a recording of the explorer, played on a canv
   loops with a pause at the end.
 - **Reduced motion:** the demo starts paused on the finished map and moves only when asked.
 - `?step=N` opens the demo paused at step N (for checking a frame and making the social image).
-- **Social image** (`img/social.png`, 1200 × 630): `site/social.html?step=4` captured at that size
-  (for example `firefox --headless --window-size=1200,630 --screenshot`). Make it again when the look
-  changes.
+- **Pictures from the demo**, made again when the look changes:
+  - the social image (`img/social.png`, 1200 × 630): `site/capture.html?step=4` captured at that
+    size, for example with `firefox --headless --window-size=1200,630 --screenshot`;
+  - the README's pictures (`img/explorer-shaded.png`, `-extensions.png`, `-boxes.png`: steps 4, 10,
+    and 12): `site/capture.html?step=N&window`, the terminal window alone, captured 1000 pixels wide
+    and taller than needed, then trimmed to the window (`convert … -fuzz 1% -trim`) and compressed
+    with `optipng`.
+  The README's plain-text picture is the print snapshot `boxes_plain_80x24` (spec 18 §5).
 
 ## 4. Content, top to bottom
 1. **Top bar:** the icon and `tmdu`; Features, Speed, Keys, Install, and GitHub.
@@ -85,7 +95,7 @@ The page's picture is tmdu itself: a recording of the explorer, played on a canv
   change `site/` or the workflow, pull requests that change them (build only, no deploy), and by
   hand.
 - **Build:** checkout; `gh release view` gives the latest full release's tag and date (drafts and
-  pre-releases never count); copy `site/` to `_site/` without `social.html`; replace `{{version}}`
+  pre-releases never count); copy `site/` to `_site/` without `capture.html`; replace `{{version}}`
   and `{{date}}`; fail if any `{{` is left; upload with `actions/upload-pages-artifact`.
 - **Deploy:** `actions/deploy-pages` in the `github-pages` environment, with `pages: write` and
   `id-token: write` in that job only.
@@ -108,7 +118,8 @@ name.
 
 ## 7. Updating the site
 - A change to how tmdu looks: run `cargo xtask site` and commit `site/demo.js` (the test asks for
-  it); remake the social image if the first finished frame changed.
+  it); remake the pictures (§3) whose frames changed, and the README's plain-text picture if that
+  snapshot changed.
 - New features, keys, or install routes: edit `site/index.html` alongside the README.
 - Check the page locally: copy `site/` somewhere, replace `{{version}}` and `{{date}}`, and open
   `index.html` (it works from a file, no server needed).

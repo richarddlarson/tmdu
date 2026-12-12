@@ -29,10 +29,11 @@ The owner made **copying beta** in notes, pull requests, and releases (D-076, R-
 merged it. Then the owner asked for a homepage on GitHub Pages like FreeKards', more professional,
 for people who live in the terminal: **R-035 in progress** (spec 19, D-077 Proposed). The draft in
 `site/` plays a demo of the explorer that tmdu's own renderer draws (`cargo xtask site`), with the
-install commands for each system; `pages.yml` deploys it. It waits for the owner's review.
+install commands for each system; `pages.yml` deploys it.
 
-**Next:** the owner reviews the website draft; on their word, push it, turn on Pages (§R-035), and
-merge. The owner tries `y` on Windows (Command Prompt and Windows Terminal), macOS
+**Website live** (PR #26): the owner checked it on a phone and a desktop. Then the README got real
+pictures in place of the mockups. The owner's domain **tmdu.dev** now redirects to it; the
+About box, `Cargo.toml`'s `homepage`, and the README link there. **Next:** the owner tries `y` on Windows (Command Prompt and Windows Terminal), macOS
 (Terminal.app and iTerm2), and over SSH, including a path with non-ASCII letters; then R-034. Once winget #501380 is merged, winget goes into the README and release header.
 Try `cargo binstall tmdu` where it is installed. The next full `bench.yml` run
 measures the macOS backend on `realistic-1m` (P-1 to P-3) and gates Windows at 96.
@@ -263,8 +264,7 @@ moves there (newest first) and is replaced by the new one.
   from the CHANGELOG's next entry, the README, and the help.
 
 ### R-035 — Website
-- **Status:** In progress (2026-12-11): the draft is on `session/2026-12-11-website` (spec 19,
-  D-077 Proposed).
+- **Status:** Done (2026-12-11): live at <https://tmdu.dev> (spec 19, D-077).
 - **The owner's request (2026-12-11):** "create a nice useful homepage for people to land on in
   github pages, similar to the one I did for my other project, freekards. This one should be a
   little more professional of course since it's a terminal tool directed at people who live in the
@@ -273,8 +273,13 @@ moves there (newest first) and is replaced by the new one.
   `pages` workflow builds it); before merging, set Pages to deploy from GitHub Actions and let the
   `github-pages` environment deploy from `main` and tags `v*` (spec 19 §5); merge; check the live
   page; add its address to the repository's About box.
-- **Done when:** the page is live at `https://richarddlarson.github.io/tmdu/` and the README links
-  to it.
+- **Progress:** PR #26 merged (2026-12-11); the page is live at
+  `https://richarddlarson.github.io/tmdu/` and the README links to it. The README's design mockups
+  were replaced with pictures drawn by the renderer (spec 19 §3) and the real printed output.
+- **The domain:** the owner pointed **tmdu.dev** at the page (a 301 redirect, also from `www`).
+  The About box links to it (set 2026-12-11), and `Cargo.toml`'s `homepage` and the README use it.
+- **Done when:** the page is live and linked from the README, and the domain is in the About box and
+  `Cargo.toml` (crates.io shows it from the next release).
 
 **1.0** is R-001 to R-012 and R-025 done, the targets of spec 13 met, and a period of real use on all three
 platforms.
