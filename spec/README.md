@@ -33,6 +33,7 @@ is recorded here.
 | [16-packaging-and-release.md](16-packaging-and-release.md) | Release artifacts, install routes for each OS, CI workflows, signing, and versioning. |
 | [17-security.md](17-security.md) | Threat model, safety rules for the code, and supply-chain and repository protection. |
 | [18-testing.md](18-testing.md) | Test strategy: unit, snapshot, per-OS scanner, oracle-equivalence, and benchmark tests. |
+| [19-website.md](19-website.md) | The website on GitHub Pages: content, look, the terminal demo drawn by tmdu's renderer, and deploying. |
 | [session-log.md](session-log.md) | What each working session did, newest first (the latest is at the top of 14-roadmap.md). |
 | [img/](img/) | Design mockups referenced by 10 and 11 (see 15 §5 for their origin). |
 

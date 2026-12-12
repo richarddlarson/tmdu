@@ -1,0 +1,74 @@
+# The website (spec 19, D-077): copies site/, writes the latest release's version and date into the
+# page, and deploys it to GitHub Pages. Every action is pinned to a full commit SHA.
+name: pages
+
+on:
+  # Publishing a release updates the version and date on the page (spec 19 §5).
+  release:
+    types: [published]
+  # A merged change to the site redeploys it.
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - '.github/workflows/pages.yml'
+  # Pull requests that touch the site check that it builds; they never deploy.
+  pull_request:
+    paths:
+      - 'site/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time; a newer run waits rather than cancelling one halfway through.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Copy the site and write the latest release into it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # The latest full release: drafts and pre-releases never count.
+          read -r tag published < <(gh release view --repo "$GITHUB_REPOSITORY" \
+            --json tagName,publishedAt --jq '"\(.tagName) \(.publishedAt)"')
+          version="${tag#v}"
+          date="$(date -u -d "$published" '+%B %-d, %Y')"
+          echo "Latest release: $version ($date)"
+          mkdir _site
+          cp -R site/. _site/
+          rm _site/social.html
+          sed -i "s/{{version}}/$version/g; s/{{date}}/$date/g" _site/index.html
+          if grep -n '{{' _site/index.html; then
+            echo "::error::a placeholder is left in index.html"
+            exit 1
+          fi
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: _site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -5,6 +5,7 @@ mod dist;
 mod manifests;
 #[cfg(windows)]
 mod peak;
+mod site;
 
 use std::env;
 use std::ffi::OsString;
@@ -48,7 +49,9 @@ tasks:
                             `cargo xtask dist --help` lists the targets
   manifests --version <X.Y.Z> --sums <SHA256SUMS> [--out <dir>]
                             write the Homebrew, Scoop, and winget manifests of a release from its
-                            checksums (spec 16 §4) [default out: target/manifests]";
+                            checksums (spec 16 §4) [default out: target/manifests]
+  site                      write site/demo.js, the website's terminal demo, with tmdu's renderer
+                            (spec 19 §3)";
 
 /// The commit gate, in the order CI runs it (spec 04). Each step must pass before the next runs.
 const GATE: &[&[&str]] = &[
@@ -76,6 +79,7 @@ fn main() -> ExitCode {
         Some("bench") => bench::run(&args[1..]),
         Some("dist") => dist::run(&args[1..]),
         Some("manifests") => manifests::run(&args[1..]),
+        Some("site") => site::run(&args[1..]),
         Some("help" | "--help" | "-h") | None => {
             println!("{USAGE}");
             Ok(())

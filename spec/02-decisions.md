@@ -98,6 +98,7 @@ Template:
 - [D-074](#d-074--y-copies-the-full-path-the-status-line-describes) `y` copies the full path the status line describes
 - [D-075](#d-075--copying-sets-the-system-clipboard-through-arboard-and-asks-the-terminal-before-claiming-a-copy) Copying sets the system clipboard through `arboard`, and asks the terminal before claiming a copy
 - [D-076](#d-076--copying-paths-is-beta) Copying paths is beta
+- [D-077](#d-077--a-website-on-github-pages-with-a-demo-drawn-by-tmdus-renderer) A website on GitHub Pages, with a demo drawn by tmdu's renderer
 <!-- index:end -->
 
 ---
@@ -1507,3 +1508,32 @@ Template:
   owner has tried copying on Windows, macOS, and Linux (R-034).
 - Why: Clipboards differ on every system and terminal, and so far copying has been tried only on
   Linux. Users should expect rough edges and know to report them.
+
+## D-077 — A website on GitHub Pages, with a demo drawn by tmdu's renderer
+- Date: 2026-12-11
+- Status: Accepted that there is a homepage on GitHub Pages, like FreeKards' and more professional
+  (the owner, 2026-12-11: "create a nice useful homepage for people to land on in github pages,
+  similar to the one I did for my other project, freekards. This one should be a little more
+  professional of course since it's a terminal tool directed at people who live in the TUI most of
+  the time."). Proposed: everything else here, the content and look included, until the owner has
+  reviewed the page.
+- Decision: The website is described in spec 19. In short:
+  - **Hosting:** `site/` deployed by `pages.yml` to `https://richarddlarson.github.io/tmdu/`, no
+    custom domain. Plain HTML, CSS, and JavaScript, no build tool: the workflow only writes the
+    latest release's version and date into the page.
+  - **Look:** dark, the system's fonts, the treemap's palette as the only color, terminal windows,
+    and commands with copy buttons.
+  - **The picture is tmdu:** a demo of the explorer drawn by tmdu's own renderer on the snapshot
+    tests' synthetic home folder, after a script of keys (`cargo xtask site`), played on a canvas
+    with block and line characters drawn as shapes. A test keeps it current with the renderer.
+    `Frame::grapheme` was added so the demo can read each cell's text.
+  - **Claims come from the spec:** the speed section quotes spec 13's measurements, with how they
+    were made; copying is marked beta (D-076); winget is "coming" until it is published.
+  - **Install:** the quickest command for the visitor's system first, then tabs with every route
+    of spec 16 §2 and direct links to the archives.
+- Why: FreeKards' site is a download page for people who click; tmdu's visitors install from a
+  shell and want to see the tool before they install it. A recording drawn by the renderer is
+  exact, crisp at any size, small (73 KB compressed), and can't drift from what tmdu really does;
+  screenshots or a video would need remaking by hand and hide the text. A GIF or asciinema player
+  was the alternative: the first is large and blurry, the second a third-party script. No
+  framework or web fonts keeps the page fast and the project's dependency list unchanged.

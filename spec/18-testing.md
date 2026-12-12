@@ -72,6 +72,8 @@ root is also compared with `du -sk` (both count hard links once).
   scanning (`scan::synthetic::build_partial`). Most are plain text; the selection snapshots keep
   their escape sequences.
 - JSON output for the same trees, including invalid names.
+- The website's demo (`site/demo.js`) is the explorer drawn on the same tree; a test in `xtask`
+  fails when it differs from what the renderer draws now (spec 19 §3).
 - Snapshot changes are reviewed like code (`cargo insta review`), never accepted blindly.
 
 ## 6. Fuzzing (not in the per-PR CI)
