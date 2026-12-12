@@ -16,7 +16,7 @@ Dependabot pull requests were checked (both green; the gate also passed here wit
 Linux Mint (X11), found the terminal still pasted older text after `y`: the paste was
 Shift+Insert, which pastes the X11 selection, not the clipboard (Ctrl+Shift+V pasted the path).
 The owner chose to keep setting only the clipboard and to say so (**D-078**, spec 12 §7, spec 11,
-README).
+the README, and the website).
 **Next:** as before: watch winget PRs #504262 (0.2.0) and #501380 (0.1.3); once one merges,
 winget goes into the README, the website, and the release header. The owner tries `y` on Windows
 (Command Prompt and Windows Terminal), macOS (Terminal.app and iTerm2), and over SSH, including a

@@ -1554,7 +1554,7 @@ Template:
   Wayland's regular clipboard through `wl-copy` without `--primary`), which Ctrl+V and terminals'
   Ctrl+Shift+V paste. It never sets the selection (X11 `PRIMARY`, Wayland's primary selection),
   which holds the text last highlighted with the mouse and which middle-click and Shift+Insert
-  paste. Spec 12 §7 and the README say so.
+  paste. Spec 12 §7, the README, and the website (spec 19) say so.
 - Why: The owner tried `y` in Ghostty on Linux Mint (Cinnamon, X11) and found other programs
   pasted the path but the terminal still pasted older text: the paste was Shift+Insert, which
   Ghostty binds to `paste_from_selection`; Ctrl+Shift+V pasted the path. Setting the selection as
