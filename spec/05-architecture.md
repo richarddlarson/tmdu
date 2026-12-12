@@ -16,6 +16,7 @@ tmdu/
 ├── clippy.toml           Clippy settings: unwrap allowed in tests, "TreeMap" as a doc word (D-035)
 ├── build.rs              target triple for --version; embeds the third-party notices (spec 15 §4)
 ├── .cargo/config.toml    the `cargo xtask` alias (D-031, D-035)
+├── .githooks/post-commit installs each commit that changes the app as the local `tmdu` (D-081)
 ├── src/
 │   ├── main.rs           thin entry: parse the CLI, pick the mode, panic hook, exit codes
 │   ├── lib.rs            the crate's internal API, used by main, tests, and xtask

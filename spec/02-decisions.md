@@ -102,6 +102,7 @@ Template:
 - [D-078](#d-078--copying-sets-the-clipboard-not-the-selection) Copying sets the clipboard, not the selection
 - [D-079](#d-079--o-shows-the-item-in-the-file-manager-open-file-location) `o` shows the item in the file manager ("open file location")
 - [D-080](#d-080--moving-the-selection-by-key-ends-the-hover) Moving the selection by key ends the hover
+- [D-081](#d-081--each-commit-that-changes-the-app-installs-it-as-the-local-tmdu) Each commit that changes the app installs it as the local `tmdu`
 <!-- index:end -->
 
 ---
@@ -1628,3 +1629,19 @@ Template:
 - Why: The status line describes the hovered item before the selected one (D-074). A terminal
   reports the pointer only when it moves, so a pointer left resting on the map kept describing
   that item after the arrows had moved the selection elsewhere, and `o` showed the wrong item.
+
+## D-081 — Each commit that changes the app installs it as the local `tmdu`
+- Date: 2026-12-12
+- Status: Accepted that the local `tmdu` follows the dev build (the owner, 2026-12-12: "whenever
+  we finish updates to the app in the current branch we automatically update the default path to
+  the tmdu executable to be the most recent dev build, that way I can just start a new terminal
+  window to test any changes we make"). Proposed: the mechanism below.
+- Decision: A git `post-commit` hook, tracked as `.githooks/post-commit` and enabled per clone with
+  `git config core.hooksPath .githooks`, runs `cargo install --path . --locked --force` after
+  each commit that changes `src/`, `Cargo.toml`, `Cargo.lock`, or `build.rs` (spec 04 §Local dev
+  build). It never fails the commit; `TMDU_NO_INSTALL=1` skips it once.
+- Why: A commit is where a change is finished (the gate has passed), on any branch, by the owner
+  or the assistant, so a git hook catches every case, and needs neither the assistant nor a
+  watcher running; a Claude Code hook would miss the owner's own commits. Spec-only commits don't
+  change the binary, so they don't reinstall. The owner's `tmdu` was already installed from this
+  folder with `cargo install --path .`, so the hook keeps the same route.

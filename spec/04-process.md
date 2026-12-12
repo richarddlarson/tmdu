@@ -97,6 +97,15 @@ Set on GitHub (Settings → Rules, Code security, Actions), not in files, once C
    never merges a PR unless the owner asks, and never pushes to `main`.
 5. **After the merge:** delete the branch (on GitHub and locally) and fast-forward local `main`.
 
+### Local dev build (D-081)
+`.githooks/post-commit` installs the build of each commit that touches `src/`, `Cargo.toml`,
+`Cargo.lock`, or `build.rs` as the `tmdu` on `PATH` (`cargo install --path . --locked --force`,
+into `~/.cargo/bin`), so a new terminal runs the latest dev build. A clone opts in with
+`git config core.hooksPath .githooks` (the owner's is set). The commit gate has just built the
+release profile, so the install is mostly a copy. A failed install is reported and the commit
+kept; `TMDU_NO_INSTALL=1` skips it for one commit. `cargo install tmdu --force` goes back to the
+released version.
+
 ## Parallel work (background agents)
 - When a background agent is editing files, the main session holds its own edits to the same files
   and applies them after the agent finishes, so neither overwrites the other.
