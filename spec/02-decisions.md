@@ -1531,6 +1531,12 @@ Template:
     were made; copying is marked beta (D-076); winget is "coming" until it is published.
   - **Install:** the quickest command for the visitor's system first, then tabs with every route
     of spec 16 §2 and direct links to the archives.
+  - **The README's pictures** come from the same demo (spec 19 §3), in place of the design mockups,
+    and its plain-text picture is the real print snapshot (2026-12-11). The crate leaves `site/`
+    out.
+  - **The address:** the page's own address until the owner's domain redirects to it; then the
+    domain goes in the About box, `Cargo.toml`'s `homepage`, and the README (Accepted, the owner,
+    2026-12-11).
 - Why: FreeKards' site is a download page for people who click; tmdu's visitors install from a
   shell and want to see the tool before they install it. A recording drawn by the renderer is
   exact, crisp at any size, small (73 KB compressed), and can't drift from what tmdu really does;

@@ -29,10 +29,11 @@ The owner made **copying beta** in notes, pull requests, and releases (D-076, R-
 merged it. Then the owner asked for a homepage on GitHub Pages like FreeKards', more professional,
 for people who live in the terminal: **R-035 in progress** (spec 19, D-077 Proposed). The draft in
 `site/` plays a demo of the explorer that tmdu's own renderer draws (`cargo xtask site`), with the
-install commands for each system; `pages.yml` deploys it. It waits for the owner's review.
+install commands for each system; `pages.yml` deploys it.
 
-**Next:** the owner reviews the website draft; on their word, push it, turn on Pages (§R-035), and
-merge. The owner tries `y` on Windows (Command Prompt and Windows Terminal), macOS
+**Website live** (PR #26): the owner checked it on a phone and a desktop. Then the README got real
+pictures in place of the mockups. **Next:** the domain the owner is setting up goes in the About
+box, `Cargo.toml`'s `homepage`, and the README (R-035). The owner tries `y` on Windows (Command Prompt and Windows Terminal), macOS
 (Terminal.app and iTerm2), and over SSH, including a path with non-ASCII letters; then R-034. Once winget #501380 is merged, winget goes into the README and release header.
 Try `cargo binstall tmdu` where it is installed. The next full `bench.yml` run
 measures the macOS backend on `realistic-1m` (P-1 to P-3) and gates Windows at 96.
@@ -273,8 +274,15 @@ moves there (newest first) and is replaced by the new one.
   `pages` workflow builds it); before merging, set Pages to deploy from GitHub Actions and let the
   `github-pages` environment deploy from `main` and tags `v*` (spec 19 §5); merge; check the live
   page; add its address to the repository's About box.
-- **Done when:** the page is live at `https://richarddlarson.github.io/tmdu/` and the README links
-  to it.
+- **Progress:** PR #26 merged (2026-12-11); the page is live at
+  `https://richarddlarson.github.io/tmdu/` and the README links to it. The README's design mockups
+  were replaced with pictures drawn by the renderer (spec 19 §3) and the real printed output.
+- **Waiting on the owner:** the owner is setting up a domain that redirects to the page (as
+  freekards.org does). Once it works, put the domain in the repository's About box, in
+  `Cargo.toml` as `homepage`, and in the README; not before (the owner, 2026-12-11: "don't update
+  the about box just yet").
+- **Done when:** the page is live and linked from the README (done), and the domain is in the About
+  box and `Cargo.toml`.
 
 **1.0** is R-001 to R-012 and R-025 done, the targets of spec 13 met, and a period of real use on all three
 platforms.

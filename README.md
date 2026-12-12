@@ -20,9 +20,11 @@ each.
 > **Status:** tmdu 0.1 is a **beta**. The interactive explorer (`tmdu [PATH]`), print mode
 > (`tmdu -p [PATH]`), and JSON output work on Linux, macOS, and Windows, each with its own fast
 > parallel scanner. It is new, so please [report anything that looks wrong](https://github.com/richarddlarson/tmdu/issues/new/choose).
-> The pictures below are design mockups.
 
-![tmdu's interactive explorer, shaded style (design mockup)](spec/img/mockup-shaded.png)
+![tmdu's interactive explorer in the shaded style: a cushion treemap of a home folder above a ranked list](site/img/explorer-shaded.png)
+
+<sub>Every picture here is drawn by tmdu's own renderer from a sample home folder. The
+[website](https://richarddlarson.github.io/tmdu/) plays the whole tour.</sub>
 
 ## Features
 
@@ -35,41 +37,63 @@ each.
 - **Print mode** for a one-shot picture, and **JSON output** for scripts.
 - **Fast on every OS.** A parallel scanner with a native fast path for each platform: `statx` on
   Linux, `getattrlistbulk` on macOS, and directory information classes on Windows, so sizes come
-  with the listing instead of one call per file.
+  with the listing instead of one call per file. On Linux it scans a million files and folders in
+  0.75 s, about four times faster than `du -s`
+  ([measurements](spec/13-performance.md#6-measurements)).
 - **Accurate.** Disk usage by default (sparse files and compression included), hard links counted
   once, no link following, virtual and duplicate mounts skipped, unreadable folders flagged.
 - **Safe.** Strictly read-only and offline: never writes, deletes, or reads file contents, never
   downloads cloud placeholders, and never connects to the network.
 
-## A taste of the box style
+## More styles
+
+| Colored by file extension, with a legend | The box style, two levels deep |
+|---|---|
+| ![The shaded style colored by file extension: .jpg, .mov, .mp4, and others each have a color](site/img/explorer-extensions.png) | ![The box style: outlined tiles with labels, two levels of nesting](site/img/explorer-boxes.png) |
+
+Print mode works anywhere, even without color. This is `tmdu -p -s boxes --color never -W 80 -H 24 ~`
+on the same folder:
 
 ```text
-┌─────────────────────────┬─────────────────────────┬────────────┬───────────┐
-│Videos/                  │Photos/                  │Projects/   │Games/     │
-│41.9 GiB 34%             │40.1 GiB 33%             │7.6 GiB 6%  │7.1 GiB 6% │
-│                         │                         │            │           │
-│                         │                         │            │           │
-│                         │                         │            │           │
-│                         │                         ├───────────┬┴───────────┤
-│                         │                         │Downloads/ │Music/      │
-│                         │                         │7.0 GiB 6% │4.4 GiB 4%  │
-│                         │                         │           ├─────┬──────┤
-│                         │                         │           │.loc…│.cach…│
-│                         │                         ├───────────┤     │      │
-│                         │                         │backup-202…│     │      │
-│                         │                         │5.2 GiB 4% │     │      │
-│                         │                         │           │     ├──────┤
-└─────────────────────────┴─────────────────────────┴───────────┴─────┴──────┘
-  Videos/                 41.9 GiB  34.4% ████████▎···············    65 files
-  Photos/                 40.1 GiB  33.0% ███████▉················ 1,731 files
-  Projects/                7.6 GiB   6.3% █▌······················ 1,271 files
-  Games/                   7.1 GiB   5.8% █▍······················    31 files
-  Downloads/               7.0 GiB   5.7% █▍······················    26 files
-  backup-2026-11.tar.zst   5.2 GiB   4.3% █·······················            
+/home/alex  ·  116 GiB  ·  206 files  ·  20 dirs  ·  1.2s  ·  1 unreadable
+┌──────────────────────────┬─────────────────────────┬────────────┬────────────┐
+│Videos/                   │Photos/                  │Projects/   │Downloads/  │
+│39.8 GiB 34%              │38.3 GiB 33%             │7.0 GiB 6%  │7.0 GiB 6%  │
+│                          │                         │            │            │
+│                          │                         │            │            │
+│                          │                         │            │            │
+│                          │                         │            │            │
+│                          │                         │            │            │
+│                          │                         │            │            │
+│                          │                         ├────────────┴─┬──────────┤
+│                          │                         │Games/        │backup-20…│
+│                          │                         │7.0 GiB 6%    │5.0 GiB 4%│
+│                          │                         │              │          │
+│                          │                         │              │          │
+│                          │                         │              │          │
+│                          │                         │              │          │
+│                          │                         ├─────────┬────┴───┬──────┤
+│                          │                         │Music/   │.local/ │.cach…│
+│                          │                         │4.4 GiB  │4.0 GiB │      │
+│                          │                         │         │        │      │
+│                          │                         │         │        │      │
+│                          │                         │         │        │      │
+│                          │                         │         │        ├──────┤
+└──────────────────────────┴─────────────────────────┴─────────┴────────┴──────┘
+  Videos/                 39.8 GiB  34.4% ██████████··················· 54 files
+  Photos/                 38.3 GiB  33.0% █████████▋··················· 90 files
+  Projects/                7.0 GiB   6.0% █▊···························  2 files
+  Downloads/               7.0 GiB   6.0% █▊···························   1 file
+  Games/                   7.0 GiB   6.0% █▊···························  2 files
+  backup-2026-11.tar.zst   5.0 GiB   4.3% █▎···························
+  Music/                   4.4 GiB   3.8% █▏··························· 50 files
+  .local/                  4.0 GiB   3.5% █····························   1 file
+  .cache/                  3.0 GiB   2.6% ▊····························   1 file
+  Documents/               429 MiB   0.4% ▏····························  2 files
+  notes.md                12.0 KiB   0.0% ·····························
+  .bashrc                  4.0 KiB   0.0% ·····························
+  … 1 more item (4.0 KiB)
 ```
-
-More mockups: [box style](spec/img/mockup-boxes.png) ·
-[colored by file extension](spec/img/mockup-extensions.png).
 
 ## Install
 

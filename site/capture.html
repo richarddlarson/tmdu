@@ -1,8 +1,10 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
-<!-- Lays out img/social.png (spec 19 §3): open as social.html?step=4 at 1200 × 630 and capture. Not deployed. -->
+<!-- Lays out the generated pictures (spec 19 §3); not deployed. `capture.html?step=4` at 1200 × 630
+     is img/social.png; `capture.html?step=N&window` is the terminal window alone, 1000 pixels wide,
+     for the README's pictures (img/explorer-*.png; capture taller and trim the background). -->
 <meta name="robots" content="noindex">
-<title>tmdu social image</title><link rel="stylesheet" href="site.css">
+<title>tmdu pictures</title><link rel="stylesheet" href="site.css">
 <style>
   html, body { width: 1200px; height: 630px; overflow: hidden; margin: 0; }
   body { background: radial-gradient(ellipse 90% 70% at 50% 110%, #16233d 0%, var(--bg) 70%); }
@@ -15,7 +17,15 @@
   .title span { color: var(--muted); font-weight: 600; }
   .term { width: 1072px; }
   .demo-bar, .keycap { display: none !important; }
-</style></head>
+  /* The terminal window alone. */
+  .window, .window body { width: 1000px; height: auto; background: var(--bg); }
+  .window .social { padding: 0; }
+  .window .head, .window .title { display: none; }
+  .window .term { width: 1000px; box-shadow: none; }
+</style>
+<script>
+  if (new URLSearchParams(location.search).has('window')) document.documentElement.classList.add('window');
+</script></head>
 <body><div class="social">
   <div class="head"><span class="brand"><img src="img/icon.svg" alt=""><span>tmdu</span></span>
     <span class="platforms">Linux · macOS · Windows</span></div>

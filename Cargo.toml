@@ -40,7 +40,7 @@ categories = ["command-line-utilities", "filesystem"]
 # (D-070).
 exclude = [
   "/.cargo/", "/.claude/", "/.clusterfuzzlite/", "/.github/", "/fuzz/", "/spec/", "/xtask/",
-  "/.editorconfig", "/.gitattributes", "/.gitignore", "/CLAUDE.md", "/clippy.toml", "/deny.toml",
+  "/site/", "/.editorconfig", "/.gitattributes", "/.gitignore", "/CLAUDE.md", "/clippy.toml", "/deny.toml",
   "/rust-toolchain.toml",
 ]
 
