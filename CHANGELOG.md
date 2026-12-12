@@ -7,6 +7,9 @@ What's new in each tmdu release, newest first. Each release's full notes and dow
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-11
+A beta with one new feature, itself in beta: copying a path.
+
 ### Added
 - **Copy a path (beta).** In the explorer, `y` copies the full path of the item the bottom line
   shows (the one under the mouse pointer, or else the selected one) to the clipboard, to use
@@ -14,6 +17,7 @@ What's new in each tmdu release, newest first. Each release's full notes and dow
   asks the terminal to copy it, and says whether the terminal confirmed it can. Copying is a
   beta feature: it is new on every system, so please
   [report](https://github.com/richarddlarson/tmdu/issues) anything that doesn't work.
+- **A website:** [tmdu.dev](https://tmdu.dev) shows tmdu at work and every way to install it.
 
 ## [0.1.3] - 2026-12-08
 A bug-fix beta for Windows.
@@ -72,7 +76,8 @@ The first release, a beta.
   (not on Windows) and shell completions for bash, zsh, fish, PowerShell, and elvish.
 - The complete design specification in [`spec/`](spec/README.md).
 
-[Unreleased]: https://github.com/richarddlarson/tmdu/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/richarddlarson/tmdu/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/richarddlarson/tmdu/releases/tag/v0.2.0
 [0.1.3]: https://github.com/richarddlarson/tmdu/releases/tag/v0.1.3
 [0.1.2]: https://github.com/richarddlarson/tmdu/releases/tag/v0.1.2
 [0.1.1]: https://github.com/richarddlarson/tmdu/releases/tag/v0.1.1
