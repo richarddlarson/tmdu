@@ -124,7 +124,7 @@ Other
 | `c` | Shaded style: color by top-level item ⇄ by extension (in the box style: a message to press `s`) |
 | `a` | Disk usage ⇄ apparent size (both are always recorded, so no rescan) |
 | `v` `Tab` | Cycle views |
-| `y` | Copy the full path of the item the status line describes (the hovered one, else the selected one) to the clipboard (D-074, spec 12 §7) |
+| `y` | Copy the full path of the item the status line describes (the hovered one, else the selected one) to the clipboard (D-074, D-075, spec 12 §7); beta (D-076) |
 | `?` | Help overlay listing keys and mouse actions; any key closes it (overlays, D-060) |
 | `q` `Esc` `Ctrl-C` | Quit (also cancels a running scan) |
 
@@ -133,8 +133,9 @@ Opening a file, an empty folder, or an unreadable folder shows a message instead
 folders` overlay instead. Going back from the scan root shows "at the starting folder". When a scan
 ends with privacy-blocked folders, the status line says `<n> folders privacy blocked: open one to see
 why`. `y` on a path that isn't valid text or has control characters says `can't copy: …` instead of
-copying it. Messages stay until the next key or click; the full list is in D-050, D-060, and
-D-074. Quitting
+copying it; a copy says `copied: <path>`, `copied through the terminal: <path>`, or `sent to the
+terminal (may be ignored): <path>` (D-075). Messages stay until the next key or click; the full
+list is in D-050, D-060, D-074, and D-075. Quitting
 exits with code 0.
 
 **Overlays** (D-060): the key help and every explanation are drawn the same way, as a titled box in

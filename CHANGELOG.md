@@ -8,9 +8,12 @@ What's new in each tmdu release, newest first. Each release's full notes and dow
 ## [Unreleased]
 
 ### Added
-- **Copy a path.** In the explorer, `y` copies the full path of the item the bottom line shows
-  (the one under the mouse pointer, or else the selected one) to the clipboard, to use
-  elsewhere. tmdu uses the system's clipboard tool, or over SSH asks the terminal to copy it.
+- **Copy a path (beta).** In the explorer, `y` copies the full path of the item the bottom line
+  shows (the one under the mouse pointer, or else the selected one) to the clipboard, to use
+  elsewhere. tmdu sets the system clipboard itself, with nothing else to install; over SSH it
+  asks the terminal to copy it, and says whether the terminal confirmed it can. Copying is a
+  beta feature: it is new on every system, so please
+  [report](https://github.com/richarddlarson/tmdu/issues) anything that doesn't work.
 
 ## [0.1.3] - 2026-12-08
 A bug-fix beta for Windows.

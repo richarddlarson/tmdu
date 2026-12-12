@@ -198,7 +198,8 @@ fn help_overlay() {
 }
 
 /// `y` copies the full path of the item the status line describes, and the status line shows it,
-/// shortened from the left (D-074). The event loop does the copy; here it is pretended.
+/// shortened from the left, with the route it took (D-074, D-075). The event loop does the copy;
+/// here it is pretended.
 #[test]
 fn copying_paths() {
     let mut s = explorer(Depth::TrueColor);
@@ -215,6 +216,10 @@ fn copying_paths() {
     s.copied(Route::Terminal, hovered);
     lines.push(row(&draw(&mut s, &mut cache, 80, 24), 22));
     lines.push(row(&draw(&mut s, &mut cache, 50, 24), 22));
+    s.key(Action::Copy);
+    let again = s.copy_request.take().unwrap();
+    s.copied(Route::Unconfirmed, again);
+    lines.push(row(&draw(&mut s, &mut cache, 80, 24), 22));
     insta::assert_snapshot!(lines.join("\n"));
 }
 

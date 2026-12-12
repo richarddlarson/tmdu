@@ -9,7 +9,7 @@ Status values: **Idea** (captured, not designed) · **Planned** (designed, sched
 **In progress** · **Done**.
 
 ## Where we left off (updated at the end of each working session)
-**2026-12-08 to 2026-12-10 (branches `session/2026-12-08-static-crt`,
+**2026-12-08 to 2026-12-11 (branches `session/2026-12-08-static-crt`,
 `session/2026-12-09-after-0.1.3`, `session/2026-12-10-copy-path`):** The winget validator's logs
 showed every Windows release so far needed the Visual C++ runtime (D-007's `+crt-static` was never
 set). At the owner's request **0.1.3 was published** with the runtime built in (PR #20, D-073
@@ -18,14 +18,16 @@ Proposed); the tap, the bucket, and crates.io were updated, the winget pull requ
 0 on a clean machine, x64 and ARM64. It waits for a moderator's approval (automatic merge is on).
 Then the owner asked for a way to copy the path the status line shows and left the design to the
 assistant: **R-033 done** (D-074 Proposed): `y` copies the full path of the hovered or selected
-item, by the system's clipboard tool (`clip.exe`, `pbcopy`, `wl-copy`/`xclip`/`xsel`) or, over
-SSH or without a tool, OSC 52; the status line says which. Tested in a pseudo-terminal here:
-OSC 52 with no tool installed, a stand-in `xclip` taking the path, and OSC 52 over SSH even with
-`xclip` present. `clip.exe` and `pbcopy` are untried on real machines.
+item. On the owner's Cinnamon/X11 desktop the first version said it copied and nothing reached
+the clipboard (no `xclip`/`xsel`, and VTE ignores OSC 52). After a survey of how other terminal
+programs copy, the owner chose **`arboard`** (D-075): tmdu now sets the Windows, macOS, and X11
+clipboards itself (`wl-copy` first under Wayland), and asks the terminal (DA1, XTGETTCAP `Ms`)
+before saying a copy over SSH went through. Tried here on the real X11 desktop (pasted while tmdu
+ran and after it quit, through `csd-clipboard`) and in a pseudo-terminal for each terminal answer.
+The owner made **copying beta** in notes, pull requests, and releases (D-076, R-034).
 
-**Next:** the owner tries `y` on Windows (Command Prompt and Windows Terminal) and macOS
-(Terminal.app), where `clip.exe` and `pbcopy` do the copying, including a path with non-ASCII
-letters. Once winget #501380 is merged, winget goes into the README and release header.
+**Next:** the owner tries `y` on Windows (Command Prompt and Windows Terminal), macOS
+(Terminal.app and iTerm2), and over SSH, including a path with non-ASCII letters; then R-034. Once winget #501380 is merged, winget goes into the README and release header.
 Try `cargo binstall tmdu` where it is installed. The next full `bench.yml` run
 measures the macOS backend on `realistic-1m` (P-1 to P-3) and gates Windows at 96.
 Waiting on the owner: the explorer on macOS; R-025 when a Mac is at hand (it also checks why
@@ -237,13 +239,22 @@ moves there (newest first) and is replaced by the new one.
   console host; fewer cells changing when the selection moves.
 
 ### R-033 — Copy the path shown in the status line
-- **Status:** Done (2026-12-10; D-074).
+- **Status:** Done (2026-12-10; D-074; reworked 2026-12-11, D-075; beta, D-076).
 - **The owner's request (2026-12-10):** "allowing the user to copy the currently highlighted
   file's full path to the clipboard. Whenever a file or folder path is shown in the bottom line of
   the TUI, such as when a user clicks or hovers over the treemap, we should provide a method for
   them to copy that path to the clipboard so that they can use it elsewhere. Decide on a way to
   allow the user to easily do that, then implement it."
 - **Done:** `y` in the explorer (spec 11 §4, spec 12 §7).
+
+### R-034 — Take copying out of beta
+- **Status:** Planned.
+- **The owner's request (2026-12-11):** "we need to mark the clipboard functionality as beta in our
+  notes, pushes, and releases for the time being as we'll probably run into various issues as we
+  test across all OS platforms. I want people to know that it's beta for a while."
+- **Steps:** the owner tries copying on Windows, macOS, and Linux (X11, Wayland, over SSH); fix
+  what turns up; then, when the owner decides, a decision lifts D-076 and the "(beta)" labels go
+  from the CHANGELOG's next entry, the README, and the help.
 
 **1.0** is R-001 to R-012 and R-025 done, the targets of spec 13 met, and a period of real use on all three
 platforms.

@@ -89,7 +89,8 @@ Set on GitHub (Settings → Rules, Code security, Actions), not in files, once C
 3. **When the owner asks to push,** push the branch and open one pull request for the session (as a
    draft if more changes are expected). Its title names the session's main change. Its body lists
    what changed, the decisions recorded (D-numbers), roadmap items touched, and how it was tested
-   (including benchmark results for performance work). Later pushes update the same PR. The push,
+   (including benchmark results for performance work). A change to a feature that is in beta
+   (D-076: copying paths) says so in the title or the first line. Later pushes update the same PR. The push,
    the PR, and the CI wait are handed to the background `ci-shipper` agent (§CI hand-off).
 4. **The owner merges** when ready, or asks the assistant to, with a **merge commit**, not squash or
    rebase. This keeps each commit, and the decision it records, in `main`'s history. The assistant

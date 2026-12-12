@@ -429,6 +429,7 @@ fn status(frame: &mut Frame, state: &State, y: usize, width: usize, color: bool)
         let label = match copied.route {
             Route::System => "copied: ",
             Route::Terminal => "copied through the terminal: ",
+            Route::Unconfirmed => "sent to the terminal (may be ignored): ",
         };
         let room = (width - 2).saturating_sub(label.len());
         format!(

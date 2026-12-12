@@ -51,7 +51,7 @@ and folder is a rectangle whose area is proportional to its size, plus a ranked 
 - **F-20** **Interactive explorer** (default on a terminal): opens immediately, fills in while the
   scan runs, and lets the user select, drill in, go back, switch style, colors, and view, by
   keyboard and by mouse, with hover showing the path under the pointer, and copy the full path
-  of the item shown to the clipboard (D-074).
+  of the item shown to the clipboard (D-074, D-075; beta, D-076).
 - **F-21** **Print mode** (`-p`, and automatic when output is not a terminal): one picture of the
   folder (header, map, list) written to standard output, then exit.
 - **F-22** **JSON output** (`--json`): the scan result as JSON, for scripts and other tools.

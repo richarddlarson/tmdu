@@ -21,11 +21,13 @@ withstand:
 
 What tmdu does **not** do, so there is nothing to attack: it never writes or deletes files, never
 reads file contents, never connects to a network, has no configuration file, and runs no other
-program (D-010), with one exception: when the user presses `y` in the explorer, it runs the
-system's clipboard tool to copy a path (D-074, spec 12 §7). That tool is fixed per platform
-(`clip.exe` from the system folder, `/usr/bin/pbcopy`, or `wl-copy`, `xclip`, `xsel` on
-`PATH`), runs without a shell, gets the path on its standard input, never on its command line,
-and has its output discarded. Paths with control characters are never copied, so a paste can't
+program (D-010), with one exception: when the user presses `y` in the explorer in a Wayland
+session, it runs `wl-copy` (found on `PATH`) to copy a path (D-074, D-075, spec 12 §7), without a
+shell, with the path on its standard input, never on its command line, and its output discarded.
+Elsewhere the clipboard is set through `arboard`, in-process; under X11 that means tmdu answers
+other programs' requests for the copied text, through the X server it already reaches, until it
+exits. Over SSH or without a display, the explorer asks the terminal once whether it can copy
+(spec 12 §7) and reads only the reply. Paths with control characters are never copied, so a paste can't
 run commands hidden in a file name.
 
 ## 2. Robustness rules
