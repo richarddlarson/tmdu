@@ -23,7 +23,8 @@ the clipboard (no `xclip`/`xsel`, and VTE ignores OSC 52). After a survey of how
 programs copy, the owner chose **`arboard`** (D-075): tmdu now sets the Windows, macOS, and X11
 clipboards itself (`wl-copy` first under Wayland), and asks the terminal (DA1, XTGETTCAP `Ms`)
 before saying a copy over SSH went through. Tried here on the real X11 desktop (pasted while tmdu
-ran and after it quit, through `csd-clipboard`) and in a pseudo-terminal for each terminal answer.
+ran and after it quit, through `csd-clipboard`) and in a pseudo-terminal for each terminal answer;
+the owner confirmed it works on Linux Mint (X11).
 The owner made **copying beta** in notes, pull requests, and releases (D-076, R-034).
 
 **Next:** the owner tries `y` on Windows (Command Prompt and Windows Terminal), macOS
