@@ -100,6 +100,7 @@ Template:
 - [D-076](#d-076--copying-paths-is-beta) Copying paths is beta
 - [D-077](#d-077--a-website-on-github-pages-with-a-demo-drawn-by-tmdus-renderer) A website on GitHub Pages, with a demo drawn by tmdu's renderer
 - [D-078](#d-078--copying-sets-the-clipboard-not-the-selection) Copying sets the clipboard, not the selection
+- [D-079](#d-079--o-shows-the-item-in-the-file-manager-open-file-location) `o` shows the item in the file manager ("open file location")
 <!-- index:end -->
 
 ---
@@ -1563,3 +1564,53 @@ Template:
   tmdu quits and Shift+Insert would paste the path only while tmdu runs; and it would replace
   whatever the user had highlighted, which a copy key isn't expected to do. Programs that copy on
   a key press set only the clipboard too.
+
+## D-079 — `o` shows the item in the file manager ("open file location")
+- Date: 2026-12-12
+- Status: Accepted (the owner, 2026-12-12). The owner asked what opening the selected item with
+  the system's default handler would take; after the risks (a program would be run, and with
+  tmdu's rights) the owner proposed "always explore into the location where the file is located
+  ... 'o' command becomes 'open file location'", and accepted the choices below ("yes, let's
+  accept all those decisions"). Proposed: the wording of the messages and the time limits.
+- Decision:
+  - **`o`** in the explorer shows the item the status line describes (the hovered one, else the
+    selected one, as `y`) in the system's file manager: its folder opens with the item selected.
+    The same for a file and a folder (a folder is shown selected in its parent). tmdu never opens
+    the item itself, so nothing is run through its file type: a program is shown, not started.
+    D-010 holds: tmdu still never opens a file.
+  - **How**, without a shell and with nothing connected to the tool's input or output:
+    Windows: `%SystemRoot%\explorer.exe /select,"<path>"`, the argument passed as written (the
+    quotes keep a comma in the path from ending it; Windows paths can't contain `"`); Explorer's
+    exit code means nothing (1 even when it worked), so it isn't waited for. macOS:
+    `/usr/bin/open -R <path>`. Linux and other Unix: `dbus-send` (on `PATH`) calls
+    `org.freedesktop.FileManager1.ShowItems` on the session bus with the item's `file://` URI
+    (every byte but the unreserved ones and `/` percent-encoded) and waits up to 5 s for the
+    reply (Nemo, Nautilus, Dolphin, Caja, and Thunar provide it); if that fails, `xdg-open` (on
+    `PATH`) opens the item's folder, without the selection. A tool expected to finish quickly is
+    waited for at most 2 s; `xdg-open` and `open` still running then are left running (they may
+    have become the file manager) and waited for on another thread.
+  - **When it refuses** (a message, nothing run): over SSH (`can't show over SSH: the item is on
+    the other computer`); on Linux without `DISPLAY` or `WAYLAND_DISPLAY` (`can't show: no
+    display`); when tmdu runs as root on Linux or macOS (`can't show: tmdu is running as root`),
+    so a file manager never runs with root's rights. On Windows an elevated tmdu may show items:
+    Explorer opens the window in the user's unelevated session (to be confirmed on Windows).
+    With no item: `nothing to show`. When the tool fails: `can't show: the file manager didn't
+    open`.
+  - **What the user sees:** `showing in Explorer: <path>`, `showing in Finder: <path>`,
+    `showing in the file manager: <path>` (D-Bus), or `showing its folder: <path>` (`xdg-open`),
+    the path shortened from the left as for copying (D-074).
+  - **Beta**, as copying is (D-076): "(beta)" in the README, the website, `--help`, the key list
+    in `--help` and the `?` overlay (`o  show that item in the file manager (beta)`), pull
+    requests, the CHANGELOG, and release notes. The key hints line doesn't list `o`, for room
+    (it is 99 columns, D-075).
+- Why: Opening an item with its default handler means running it when it is a program (`.exe`,
+  `.bat`, `.ps1`, `.app`, `.desktop`, an executable script), and with tmdu's rights, which are
+  often root or Administrator for a disk-usage tool; recognizing programs by name or permission
+  is never complete (macro documents, `.url`, `.command`). Showing the item where it lives is
+  safe for every item, means one thing on every system (N-5), and suits a disk-usage tool: the
+  user finds what takes the space and lands where they can move, delete, or open it. It was
+  roadmap idea R-019. Running each system's own tool keeps the dependency list unchanged: the
+  `open` and `opener` crates do the same in more code (several fallbacks on Linux, `cmd` in some
+  cases on Windows), and `ShellExecuteW` or `SHOpenFolderAndSelectItems` would need `unsafe`
+  outside the scanner modules (spec 17 §3). Tried here on Linux Mint (Cinnamon, X11): Nemo
+  answered `ShowItems` for a path with a space and a comma in 9 ms.

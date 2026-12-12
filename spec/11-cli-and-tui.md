@@ -125,6 +125,7 @@ Other
 | `a` | Disk usage ⇄ apparent size (both are always recorded, so no rescan) |
 | `v` `Tab` | Cycle views |
 | `y` | Copy the full path of the item the status line describes (the hovered one, else the selected one) to the clipboard, not the selection (D-074, D-075, D-078, spec 12 §7); beta (D-076) |
+| `o` | Show the item the status line describes in the system's file manager, selected in its folder ("open file location"; D-079, spec 12 §8); beta |
 | `?` | Help overlay listing keys and mouse actions; any key closes it (overlays, D-060) |
 | `q` `Esc` `Ctrl-C` | Quit (also cancels a running scan) |
 
@@ -134,8 +135,11 @@ folders` overlay instead. Going back from the scan root shows "at the starting f
 ends with privacy-blocked folders, the status line says `<n> folders privacy blocked: open one to see
 why`. `y` on a path that isn't valid text or has control characters says `can't copy: …` instead of
 copying it; a copy says `copied: <path>`, `copied through the terminal: <path>`, or `sent to the
-terminal (may be ignored): <path>` (D-075). Messages stay until the next key or click; the full
-list is in D-050, D-060, D-074, and D-075. Quitting
+terminal (may be ignored): <path>` (D-075). `o` says `showing in Explorer: <path>`, `showing in
+Finder: <path>`, `showing in the file manager: <path>`, or `showing its folder: <path>`, or why
+it can't (`nothing to show`, `can't show over SSH: …`, `can't show: no display`, `can't show:
+tmdu is running as root`, `can't show: the file manager didn't open`; D-079). Messages stay until
+the next key or click; the full list is in D-050, D-060, D-074, D-075, and D-079. Quitting
 exits with code 0.
 
 **Overlays** (D-060): the key help and every explanation are drawn the same way, as a titled box in

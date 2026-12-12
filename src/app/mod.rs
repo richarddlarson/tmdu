@@ -2,6 +2,7 @@
 //! mouse, and resizes, and redraws only the cells that changed.
 
 pub mod input;
+pub mod reveal;
 pub mod state;
 pub mod view;
 
@@ -17,6 +18,7 @@ use crate::scan::{self, ScanEvent, ScanOptions, StartError};
 use crate::term::clipboard::Clipboard;
 use crate::term::session::Session;
 use input::Action;
+use reveal::Revealer;
 use state::{Settings, State};
 use view::{Geometry, MapCache};
 
@@ -43,6 +45,7 @@ pub fn run(root: &Path, options: ScanOptions, settings: Settings) -> Result<(), 
     // Kept until the explorer ends: under X11 the copied text is served from it, and dropping it
     // hands the text to the clipboard manager (D-075).
     let mut clipboard = Clipboard::open();
+    let revealer = Revealer::open();
     let mut screen = Terminal::new(settings.depth);
     let mut cache = MapCache::default();
     let mut geometry = Geometry::default();
@@ -120,7 +123,11 @@ pub fn run(root: &Path, options: ScanOptions, settings: Settings) -> Result<(), 
         loop {
             let event = event::read().map_err(AppError::Terminal)?;
             if let Some(action) = input::action(&event) {
-                if handle(&mut state, &mut clipboard, &cache, &geometry, action) {
+                let mut tools = Tools {
+                    clipboard: &mut clipboard,
+                    revealer: &revealer,
+                };
+                if handle(&mut state, &mut tools, &cache, &geometry, action) {
                     drop(session);
                     return Ok(());
                 }
@@ -133,10 +140,16 @@ pub fn run(root: &Path, options: ScanOptions, settings: Settings) -> Result<(), 
     }
 }
 
+/// What the explorer reaches outside the terminal with, for the keys that use it.
+struct Tools<'a> {
+    clipboard: &'a mut Clipboard,
+    revealer: &'a Revealer,
+}
+
 /// Applies one action. Returns true to quit.
 fn handle(
     state: &mut State,
-    clipboard: &mut Clipboard,
+    tools: &mut Tools<'_>,
     cache: &MapCache,
     geometry: &Geometry,
     action: Action,
@@ -158,8 +171,14 @@ fn handle(
             let quit = state.key(action);
             // The copy happens here, where the terminal is owned: OSC 52 is written to it.
             if let Some(path) = state.copy_request.take() {
-                let route = clipboard.copy(&path);
+                let route = tools.clipboard.copy(&path);
                 state.copied(route, path);
+            }
+            if let Some(path) = state.reveal_request.take() {
+                match tools.revealer.show(&path) {
+                    Ok(how) => state.revealed(how, &path),
+                    Err(why) => state.message = Some(why.into()),
+                }
             }
             quit
         }

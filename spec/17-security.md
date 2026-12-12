@@ -24,6 +24,12 @@ reads file contents, never connects to a network, has no configuration file, and
 program (D-010), with one exception: when the user presses `y` in the explorer in a Wayland
 session, it runs `wl-copy` (found on `PATH`) to copy a path (D-074, D-075, spec 12 §7), without a
 shell, with the path on its standard input, never on its command line, and its output discarded.
+When the user presses `o` in the explorer, it asks the system's file manager to show the item
+(D-079, spec 12 §8): it runs `explorer.exe` (from `%SystemRoot%`), `/usr/bin/open -R`, or
+`dbus-send` and then `xdg-open` (found on `PATH`), without a shell, with the path as one argument
+or a percent-encoded URI, and nothing connected to their input or output. It never opens the item
+itself, so no program is started through its file type; and it refuses over SSH, without a
+display, and as root on Linux and macOS, so no file manager runs with root's rights.
 Elsewhere the clipboard is set through `arboard`, in-process; under X11 that means tmdu answers
 other programs' requests for the copied text, through the X server it already reaches, until it
 exits. Over SSH or without a display, the explorer asks the terminal once whether it can copy

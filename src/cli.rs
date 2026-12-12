@@ -59,6 +59,7 @@ Keys in the explorer:
   a                   disk usage ⇄ apparent size
   v Tab               map and list / map only / list only
   y                   copy the full path of the item at the bottom (beta)
+  o                   show that item in the file manager (beta)
   ?                   this help
   q Esc Ctrl-C        quit
 
@@ -134,6 +135,13 @@ Copying paths (beta):
   sequence): 'copied through the terminal' when the terminal said it can, 'sent to the
   terminal (may be ignored)' when it didn't say. Copying is new and may not work everywhere
   yet: please report what you find.
+
+Showing in the file manager (beta):
+  In the explorer, o opens the folder of the item the bottom line shows in Explorer, Finder,
+  or the desktop's file manager, with the item selected. tmdu never opens the item itself, so
+  a program is shown, not started. On Linux the file manager is asked over D-Bus (dbus-send);
+  if none answers, its folder is opened with xdg-open, without the selection. Not over SSH,
+  without a display, or when tmdu runs as root on Linux or macOS.
 
 Windows:
   Run tmdu from an elevated terminal (Run as administrator) to include folders that only

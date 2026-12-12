@@ -138,6 +138,7 @@ tmdu --json . > scan.json
 | `a` | Disk usage ⇄ apparent size |
 | `v` | Map + list / map / list |
 | `y` | Copy the full path of the item shown at the bottom (beta) |
+| `o` | Show that item in Explorer, Finder, or your file manager (beta) |
 | `?` | Help |
 | `q` | Quit |
 
@@ -150,6 +151,11 @@ terminal to copy it, which works only in terminals that allow it. On Linux, past
 instead, which `y` leaves alone. It is new and still being tried on each system, so please
 [report](https://github.com/richarddlarson/tmdu/issues/new/choose) anything that doesn't paste as
 expected.
+
+**Showing an item in the file manager is in beta too.** `o` opens the folder of the item shown at
+the bottom in Explorer, Finder, or your desktop's file manager, with the item selected, like
+"Open file location". tmdu never opens the item itself, so a program is shown, not started. It
+doesn't work over SSH, or when tmdu runs as root on Linux or macOS.
 
 ## How it's built
 
