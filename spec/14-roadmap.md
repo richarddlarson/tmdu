@@ -36,7 +36,12 @@ pictures in place of the mockups. The owner's domain **tmdu.dev** now redirects 
 About box, `Cargo.toml`'s `homepage`, and the README link there (PR #27). Then the owner started
 **release 0.2.0** (the owner chose the version: a new feature bumps the minor number) with copying
 labeled beta in the CHANGELOG and the notes (D-076) and a line on the website, which the release
-header also links. **Next:** tag the merge, review the draft, publish. The owner tries `y` on Windows (Command Prompt and Windows Terminal), macOS
+header also links. **0.2.0 was published** (PR #28, 2026-12-12 UTC): `publish.yml` passed, and
+Homebrew, Scoop, and crates.io (with `homepage` tmdu.dev) carry 0.2.0, the website shows it, and
+`releases/latest` serves it. winget: PR #504262 (0.2.0) is open with Needs-CLA, as #501380 (0.1.3)
+was at first before it cleared; #501380 passed validation and still waits for a moderator.
+**Next:** watch both winget PRs (once one merges, winget goes into the README, the website, and
+the release header). The owner tries `y` on Windows (Command Prompt and Windows Terminal), macOS
 (Terminal.app and iTerm2), and over SSH, including a path with non-ASCII letters; then R-034. Once winget #501380 is merged, winget goes into the README and release header.
 Try `cargo binstall tmdu` where it is installed. The next full `bench.yml` run
 measures the macOS backend on `realistic-1m` (P-1 to P-3) and gates Windows at 96.
