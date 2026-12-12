@@ -58,6 +58,7 @@ tmdu/
 │   │   └── mounts.rs     mount tables and filesystem classification, per OS
 │   └── term/
 │       ├── caps.rs       color depth and size detection (spec 12)
+│       ├── clipboard.rs  copying a path: the system clipboard, or OSC 52 (spec 12 §7)
 │       └── session.rs    raw mode, alternate screen, mouse; restored on drop and on panic
 ├── xtask/                developer tasks (D-031): gate, corpus, floor, bench (D-054); later dist,
 │                         completions, man, notices
@@ -177,9 +178,10 @@ Only these crates may be used at the start. Each addition is a decision (spec 04
 | `unicode-width` | Display width of characters | all | MIT OR Apache-2.0 |
 | `unicode-segmentation` | Grapheme clusters, for truncating names safely | all | MIT OR Apache-2.0 |
 | `rustc-hash` | Fast hashing for dedupe sets and caches | all | Apache-2.0 OR MIT |
-| `rustix` | Safe wrappers for `openat`, `statx`, `getdents64`, `statfs`, `fstatat`, and (macOS) the open-file limit | Linux, macOS | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
+| `rustix` | Safe wrappers for `openat`, `statx`, `getdents64`, `statfs`, `fstatat`, and (macOS) the open-file limit; terminal settings, for reading the terminal's answer about copying (D-075) | Linux, macOS | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | `libc` | `getattrlistbulk` and other calls rustix doesn't wrap | macOS | MIT OR Apache-2.0 |
 | `windows-sys` | Win32 file, console, and security APIs, and `NtCreateFile` for relative opens (D-067); in `xtask`, peak memory for benchmarks (D-066) | Windows | MIT OR Apache-2.0 |
+| `arboard` (text only) | The system clipboard, for copying a path (D-075): Windows clipboard, macOS pasteboard, X11 | all | MIT OR Apache-2.0 |
 | `mimalloc` | Global allocator, only if benchmarks justify it (D-023); measured and not used (D-055) | per platform | MIT |
 
 Development and build-time only (not shipped):

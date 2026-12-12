@@ -13,7 +13,8 @@ use std::time::{Duration, Instant};
 use crossterm::event;
 
 use crate::render::frame::{Depth, Frame};
-use crate::scan::{self, ScanEvent, ScanOptions, StartError, display_path};
+use crate::scan::{self, ScanEvent, ScanOptions, StartError};
+use crate::term::clipboard::Clipboard;
 use crate::term::session::Session;
 use input::Action;
 use state::{Settings, State};
@@ -37,8 +38,11 @@ const MERGE_BUDGET: Duration = Duration::from_millis(25);
 pub fn run(root: &Path, options: ScanOptions, settings: Settings) -> Result<(), AppError> {
     let (tree, scan) = scan::start(root, &options).map_err(AppError::Start)?;
     let started = Instant::now();
-    let mut state = State::new(tree, display_path(&scan.summary().root), settings);
+    let mut state = State::new(tree, scan.summary().root.clone(), settings);
     let session = Session::enter().map_err(AppError::Terminal)?;
+    // Kept until the explorer ends: under X11 the copied text is served from it, and dropping it
+    // hands the text to the clipboard manager (D-075).
+    let mut clipboard = Clipboard::open();
     let mut screen = Terminal::new(settings.depth);
     let mut cache = MapCache::default();
     let mut geometry = Geometry::default();
@@ -116,7 +120,7 @@ pub fn run(root: &Path, options: ScanOptions, settings: Settings) -> Result<(), 
         loop {
             let event = event::read().map_err(AppError::Terminal)?;
             if let Some(action) = input::action(&event) {
-                if handle(&mut state, &cache, &geometry, action) {
+                if handle(&mut state, &mut clipboard, &cache, &geometry, action) {
                     drop(session);
                     return Ok(());
                 }
@@ -130,7 +134,13 @@ pub fn run(root: &Path, options: ScanOptions, settings: Settings) -> Result<(), 
 }
 
 /// Applies one action. Returns true to quit.
-fn handle(state: &mut State, cache: &MapCache, geometry: &Geometry, action: Action) -> bool {
+fn handle(
+    state: &mut State,
+    clipboard: &mut Clipboard,
+    cache: &MapCache,
+    geometry: &Geometry,
+    action: Action,
+) -> bool {
     match action {
         Action::Hover { col, row } => {
             let target = view::target(state, cache, geometry, col.into(), row.into());
@@ -144,7 +154,15 @@ fn handle(state: &mut State, cache: &MapCache, geometry: &Geometry, action: Acti
         }
         Action::Resize => false,
         Action::RightClick if state.overlay.is_some() => false,
-        _ => state.key(action),
+        _ => {
+            let quit = state.key(action);
+            // The copy happens here, where the terminal is owned: OSC 52 is written to it.
+            if let Some(path) = state.copy_request.take() {
+                let route = clipboard.copy(&path);
+                state.copied(route, path);
+            }
+            quit
+        }
     }
 }
 

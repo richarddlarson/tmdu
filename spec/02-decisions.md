@@ -94,6 +94,10 @@ Template:
 - [D-070](#d-070--package-manager-channels-how-they-are-published) Package-manager channels: how they are published
 - [D-071](#d-071--the-apt-and-dnf-repository-is-self-hosted-with-a-key-that-doesnt-expire) The apt and dnf repository is self-hosted, with a key that doesn't expire
 - [D-072](#d-072--explorer-redraws-write-only-the-cells-that-changed) Explorer redraws write only the cells that changed
+- [D-073](#d-073--release-builds-check-that-windows-binaries-carry-their-c-runtime) Release builds check that Windows binaries carry their C runtime
+- [D-074](#d-074--y-copies-the-full-path-the-status-line-describes) `y` copies the full path the status line describes
+- [D-075](#d-075--copying-sets-the-system-clipboard-through-arboard-and-asks-the-terminal-before-claiming-a-copy) Copying sets the system clipboard through `arboard`, and asks the terminal before claiming a copy
+- [D-076](#d-076--copying-paths-is-beta) Copying paths is beta
 <!-- index:end -->
 
 ---
@@ -1388,3 +1392,118 @@ Template:
   #499841, `Validation-Executable-Error`). The release smoke tests didn't notice, because
   GitHub's Windows runners have the Visual C++ Redistributable installed. Checking the imports
   catches it on any runner, without needing a clean machine.
+
+## D-074 — `y` copies the full path the status line describes
+- Date: 2026-12-10
+- Status: Proposed. The owner asked for a way to copy the path the bottom line shows and left the
+  design to the assistant (2026-12-10: "Decide on a way to allow the user to easily do that, then
+  implement it"). **How it is copied** and the copy messages are **Superseded by D-075**; the
+  feature is beta (D-076).
+- Decision:
+  - **The key:** `y` (as in "yank", the copy key of vi and of many terminal programs) copies the
+    **full path** of the item the status line describes: the one under the pointer, else the
+    selected one. It works the same during a scan and in every style and view. There is no mouse
+    action for it: moving the pointer from the map to the status line crosses other items and
+    changes what the line shows, so "hover, then press `y`" is the mouse user's way.
+  - **The full path** is the scan root as an absolute path (links not resolved, as the scan
+    reports it, spec 06 §6) joined with the names below it, in the platform's form, exactly as
+    stored, not as displayed: no `?` replacements, no quoting.
+  - **What is refused:** a path that isn't valid Unicode (Linux and macOS bytes, Windows unpaired
+    surrogates), since the clipboard holds text and the pasted path would name a different file:
+    `can't copy: the path isn't valid text`; and a path with control characters (C0, DEL, C1),
+    since pasting a line break into a shell could run what follows it: `can't copy: the path has
+    control characters`. Nothing to describe gives `nothing to copy`.
+  - **How it is copied** (spec 12 §7): on the user's own computer, by the system's clipboard
+    tool: `clip.exe` from the Windows system folder (the text as UTF-16 with a byte-order mark),
+    `/usr/bin/pbcopy` on macOS (with `LC_CTYPE=UTF-8`), and on Linux `wl-copy` in a Wayland
+    session, then `xclip -selection clipboard` and `xsel --clipboard --input` under X11, found on
+    `PATH`. The text goes to the tool's standard input; its output and errors go nowhere, and a
+    tool that hasn't exited within 2 s is stopped. Over SSH (`SSH_CONNECTION`, `SSH_CLIENT`, or
+    `SSH_TTY` set), or when no tool took the text, tmdu writes the OSC 52 sequence
+    (`ESC ] 52 ; c ; <Base64> BEL`) to the terminal instead, which sets the clipboard of the
+    computer the user sits at, if the terminal allows it.
+  - **What the user sees:** the status line says `copied: <path>` when a tool took it, or
+    `copied through the terminal: <path>` when OSC 52 was sent (whether the terminal allowed it
+    can't be known), the path shortened from the left so its name stays, until the next key or
+    click. The key hints gain `y copy path` (shortened to `y copy` by D-075); `--help` and the `?`
+    overlay list `y`, and `--help`
+    explains the routes under "Copying paths".
+- Why: The status line shows a path relative to the current folder; users want the real path to
+  use elsewhere. A key matches every other explorer action, and `y` is free and familiar. OSC 52
+  alone would keep tmdu from running any other program, and works over SSH, but Windows 10's
+  console host and macOS Terminal.app, the default terminals there, ignore it, as do some Linux
+  terminals. The system tools work in all of them, so the experience is the same on every system
+  (N-5); OSC 52 covers SSH and Linux desktops without a clipboard tool. A native clipboard API
+  would need `unsafe` outside the scanner modules on Windows (spec 17 §3) and a new dependency on
+  macOS (spec 05 §6); running the system's own tools needs neither. This is the only program tmdu
+  runs, only when the user presses `y`, with no shell and the text never on a command line; it
+  writes no file and makes no connection, so D-010 still holds. Spec 17 §1 says so.
+
+## D-075 — Copying sets the system clipboard through `arboard`, and asks the terminal before claiming a copy
+- Date: 2026-12-11
+- Status: Accepted: the owner chose `arboard` and the terminal check (2026-12-11: "yes, let's try
+  arboard"). The details below (routes, wording, the time limit) are the assistant's and Proposed.
+- Decision:
+  - **The system clipboard** is set through the `arboard` crate (3.7, default features off: text
+    only), opened at the first copy and kept until the explorer ends: the Windows clipboard, the
+    macOS pasteboard, and the X11 `CLIPBOARD` selection. Under X11 the text is served from tmdu
+    while it runs; when the explorer ends, `arboard` hands it to the clipboard manager if one runs
+    (the `CLIPBOARD_MANAGER` `SAVE_TARGETS` protocol, waiting at most 100 ms), so it can still be
+    pasted after tmdu exits. Without a clipboard manager it is gone when tmdu exits.
+  - **Wayland:** in a session with `WAYLAND_DISPLAY` set, `wl-copy` (found on `PATH`, text on its
+    standard input, 2 s limit, as in D-074) is tried first, then `arboard` through XWayland.
+    `arboard`'s own Wayland support is left off: it needs a protocol GNOME's compositor lacked
+    and about twenty more crates.
+  - `clip.exe`, `pbcopy`, `xclip`, and `xsel` are no longer run.
+  - **The terminal (OSC 52)** is used over SSH, or when the system clipboard didn't take the text,
+    as in D-074. Before that can happen (over SSH, or on Linux with neither `DISPLAY` nor
+    `WAYLAND_DISPLAY`), tmdu asks the terminal once, as the explorer starts, whether it can set
+    the clipboard, as Neovim does: XTGETTCAP for the `Ms` capability (`ESC P + q 4d73 ESC \`,
+    left out when `TERM_PROGRAM` is `Apple_Terminal`, which prints requests it doesn't know), then
+    primary device attributes (DA1, `ESC [ c`). Every terminal answers DA1, and in order, so its
+    reply ends the wait; the limit is 1 s. The terminal can copy if DA1 lists `52`, or `Ms` is
+    found and starts with OSC 52. The answer is read from `/dev/tty` with VMIN 0 and VTIME 1,
+    since macOS can't poll a terminal; input that isn't the answer, such as a key pressed in that
+    moment, is dropped. Windows doesn't ask (its terminal route is unconfirmed).
+  - **What the user sees:** `copied: <path>` (system clipboard), `copied through the terminal:
+    <path>` (the terminal said it can), or `sent to the terminal (may be ignored): <path>` (it
+    didn't say, or wasn't asked). The path is shortened from the left as in D-074.
+  - **The key hint** is `y copy`, not `y copy path`: with the longest style, color, and view
+    names the line is then 99 columns, so `? help  q quit` shows in a 100-column terminal again,
+    as before D-074 (CI's pseudo-terminal smoke test, at 100 columns, waits for `q quit`).
+- Why: The first version (D-074) ran the system's clipboard tools, and fell back to OSC 52 with a
+  message that sounded like success. On the owner's Linux Mint desktop (Cinnamon, X11) none of
+  `xclip`, `xsel`, or `wl-copy` was installed, and the terminal (VTE-based) ignores OSC 52 (VTE's
+  source lists it among sequences it doesn't handle), so `y` said it copied and nothing reached
+  the clipboard. A survey of open-source terminal programs (2026-12-11, from their source) found
+  two ways past this. gitui, Yazi, Helix, micro, and lazygit run the same tools and either assume
+  OSC 52 worked or fail; broot (through `x11-clipboard`) and programs using `arboard` speak the
+  X11 protocol themselves, needing nothing installed. Neovim asks the terminal (DA1, then
+  XTGETTCAP `Ms`) and uses OSC 52 only when it says yes. `arboard` (1Password, MIT OR
+  Apache-2.0) does X11 with the clipboard-manager hand-over, and replaces two more programs on
+  Windows and macOS with system calls, so the only program tmdu still runs is `wl-copy`. Its
+  `unsafe` stays inside the crate (spec 17 §3 covers tmdu's own code). New crates in the lockfile:
+  `arboard`, `x11rb`, `x11rb-protocol`, `gethostname`, `percent-encoding` (Linux);
+  `clipboard-win`, `error-code` (Windows; BSL-1.0); `objc2` and six `objc2-*` crates and
+  `dispatch2` (macOS; MIT or Zlib OR Apache-2.0 OR MIT); all allowed by spec 15 §2, and
+  `cargo deny check` passes. `x11rb` alone (three crates) would have meant writing the selection
+  serving and the hand-over ourselves. Asking the terminal is still sending OSC 52 when it didn't
+  say, because some terminals that copy (tmux set up for it, for one) don't say so; the message
+  is what changes. Tried here: on Cinnamon/X11 the path was on the clipboard while tmdu ran and
+  after it quit (Cinnamon's `csd-clipboard` took it); in a pseudo-terminal, DA1 with 52, `Ms`,
+  VTE-like and silent terminals each gave the right message, and Terminal.app got DA1 only.
+
+## D-076 — Copying paths is beta
+- Date: 2026-12-11
+- Status: Accepted (the owner, 2026-12-11: "we need to mark the clipboard functionality as beta in
+  our notes, pushes, and releases for the time being as we'll probably run into various issues as
+  we test across all OS platforms. I want people to know that it's beta for a while.")
+- Decision: Until the owner says otherwise, copying (`y`, D-074, D-075) is called **beta**
+  wherever it is described: the CHANGELOG entry ("Copy a path (beta)", asking for reports), the
+  README key table and a note under it, `--help` ("Copying paths (beta)") and the key list in
+  `--help` and the `?` overlay, the description of every pull request that changes or mentions
+  it, and the "What's new" of every release whose notes mention it (spec 16 §8). The key hints
+  line stays `y copy`, for room. Taking the label off is a decision of its own, after the
+  owner has tried copying on Windows, macOS, and Linux (R-034).
+- Why: Clipboards differ on every system and terminal, and so far copying has been tried only on
+  Linux. Users should expect rough edges and know to report them.

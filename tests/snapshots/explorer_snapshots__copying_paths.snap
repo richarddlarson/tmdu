@@ -1,0 +1,8 @@
+---
+source: tests/explorer_snapshots.rs
+expression: "lines.join(\"\\n\")"
+---
+ copied: /home/alex/Videos
+ copied through the terminal: /home/alex/Photos/2026/img-023.jpg
+ copied through the terminal: …s/2026/img-023.jpg
+ sent to the terminal (may be ignored): /home/alex/Photos/2026/img-023.jpg

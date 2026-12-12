@@ -58,6 +58,7 @@ Keys in the explorer:
   c                   color by item ⇄ by extension (shaded style)
   a                   disk usage ⇄ apparent size
   v Tab               map and list / map only / list only
+  y                   copy the full path of the item at the bottom (beta)
   ?                   this help
   q Esc Ctrl-C        quit
 
@@ -123,6 +124,16 @@ Privacy blocked folders (macOS):
 ",
     privacy_help!(),
     "
+
+Copying paths (beta):
+  In the explorer, y copies the full path of the item the bottom line shows: the one under
+  the pointer, else the selected one. tmdu puts it on the system clipboard itself (on Linux,
+  the X11 clipboard; in a Wayland session wl-copy is tried first). On Linux the copied path
+  stays after tmdu quits only if a clipboard manager runs, as it does on most desktops.
+  Over SSH, or without a display, tmdu asks the terminal to copy it instead (the OSC 52
+  sequence): 'copied through the terminal' when the terminal said it can, 'sent to the
+  terminal (may be ignored)' when it didn't say. Copying is new and may not work everywhere
+  yet: please report what you find.
 
 Windows:
   Run tmdu from an elevated terminal (Run as administrator) to include folders that only

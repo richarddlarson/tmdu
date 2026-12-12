@@ -12,6 +12,7 @@ this document lists what tmdu needs, how it detects it, and what it falls back t
 | Alternate screen, cursor movement | Explorer | Print mode only |
 | Mouse reporting (SGR) | Hover, click | Keyboard only (always works) |
 | Synchronized updates (mode 2026) | Flicker-free redraws | Ignored harmlessly where unsupported |
+| Clipboard sequence (OSC 52) | Copying a path (`y`) over SSH, or where the system clipboard can't be set (§7) | Asked first (DA1, XTGETTCAP `Ms`); ignored where unsupported, and the message says whether the terminal confirmed it |
 
 ## 2. Color depth detection (`--color-depth auto`)
 In order; the first rule that applies wins (clarified by D-048):
@@ -63,5 +64,36 @@ These are the only intended differences; everything else must match (N-5).
 - **Paths:** shown in each platform's form (`C:\Users\…` vs `/home/…`).
 - **Messages that only apply on one platform:** macOS Full Disk Access (spec 08 §3), Windows
   elevation (spec 09 §5).
+- **Copying a path (`y`, beta):** on Linux the copied path outlasts tmdu only if a clipboard
+  manager runs (§7); Windows and macOS keep it.
 - **What can be measured:** alternate data streams on Windows (spec 09 §3) and btrfs compression on
   Linux (spec 07 §5) are not visible.
+
+## 7. Clipboard (D-074, D-075; beta, D-076)
+`y` in the explorer copies a full path. tmdu tries, in order:
+1. **The system clipboard**, unless tmdu runs over SSH (`SSH_CONNECTION`, `SSH_CLIENT`, or
+   `SSH_TTY` set), where it would be the remote computer's:
+   | System | How |
+   |--------|-----|
+   | Windows | The Windows clipboard, through `arboard` |
+   | macOS | The general pasteboard, through `arboard` |
+   | Linux and other Unix | `wl-copy` (on `PATH`, text on its standard input, output discarded, 2 s limit) if `WAYLAND_DISPLAY` is set; then the X11 `CLIPBOARD` selection through `arboard`, if an X server (or XWayland) is reachable |
+
+   `arboard` is opened at the first copy and kept until the explorer ends. Under X11, tmdu itself
+   serves the text to programs that paste; when the explorer ends it hands the text to the
+   clipboard manager if one runs (most desktops run one: Cinnamon's `csd-clipboard`, KDE's
+   Klipper), so it can still be pasted. Without one, the text is gone when tmdu exits.
+2. **The terminal**, with OSC 52: `ESC ] 52 ; c ; <Base64 of the UTF-8 text> BEL`. Windows
+   Terminal, iTerm2 (when "Applications in terminal may access clipboard" is on), kitty, WezTerm,
+   Ghostty, Alacritty, and foot accept it; xterm only when configured; tmux
+   and screen pass it on only when set up to (tmux: `set-clipboard on`). Terminals that don't
+   know it ignore it; VTE-based ones (GNOME Terminal, Cinnamon's, Tilix) are among them.
+
+   When this route is expected (over SSH, or on Linux with neither `DISPLAY` nor
+   `WAYLAND_DISPLAY`), tmdu asks the terminal once as the explorer starts: `ESC P + q 4d73 ESC \`
+   (XTGETTCAP `Ms`; not sent when `TERM_PROGRAM` is `Apple_Terminal`), then `ESC [ c` (DA1). The
+   DA1 reply ends the wait, which is at most 1 s. The terminal can copy if its DA1 reply lists
+   `52`, or `Ms` was found and starts with OSC 52. Windows doesn't ask.
+
+The status line says which route was taken: `copied: …` (the system clipboard), `copied through
+the terminal: …` (the terminal said it can), or `sent to the terminal (may be ignored): …`.

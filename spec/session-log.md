@@ -4,6 +4,69 @@ What each working session did, newest first. The latest session is at the top of
 [14-roadmap.md](14-roadmap.md) ("Where we left off"); it moves here when the next session ends.
 Never edited after the fact, like the decision log.
 
+**2026-12-07 (session 5; branch `session/2026-12-07-windows-measurements`):** After 0.1.0: at the
+owner's request the published v0.1.0 notes were corrected (no package managers yet), the project
+reached the OpenSSF Best Practices **passing** level (bestpractices.dev project 17656, badge in the
+README; PR #11), and the owner accepted D-064 (PR #12). Then the owner asked to start the Windows
+measurements and, while they ran, relative opens:
+- **D-066:** how Windows is measured: peak memory from the finished process's peak working set
+  (`xtask/src/peak.rs`, the one `unsafe` module in xtask), `xtask bench --jobs` and `--variant`,
+  the listing buffer as a build-time setting (`TMDU_LISTING_KIB`), a compressed-files script,
+  and `bench.yml` started by hand with `windows_measurements` (it also runs the test suite).
+- **D-067:** the Windows backend opens subfolders with `NtCreateFile` relative to the parent's
+  kept handle; the keeping moved to `scan/keep.rs`, shared by all platforms.
+- **Three runs on both Windows runners** (spec 13 §6): the Windows backend is 19× faster than the
+  portable one and meets P-1. They found **WOF-compressed files listed as using no space** (also
+  in 0.1.0), now read from the file itself when a file is listed with data but no allocation,
+  and **memory over P-3** (122.7 and 129.6 bytes per entry), now 92.3 and 94.9 with exact 8-byte
+  dedupe keys (D-068). The listing buffer is 128 KiB; the thread default stays. Relative opens
+  are faster or equal in 14 of 16 comparisons. `deep-5k` stays near 0.8 s on Windows whatever
+  tmdu does (Windows' own cost per open grows with depth).
+- The owner accepted D-066 to D-068, and relaxed P-3 on Windows to 96 for now (D-069). No
+  decision is Proposed.
+
+- **0.1.1 published** by the owner on 2026-12-07 (PRs #13 to #15): the WOF fix, faster Windows
+  scans with less memory. The changelog section heads its release notes.
+- **R-012 started** (branch `session/2026-12-07-package-managers`, D-070 Proposed). The owner
+  chose: the assistant creates `richarddlarson/homebrew-tap` and `richarddlarson/scoop-bucket`
+  (done); winget automatic, its classic token in the `publish` environment; the owner publishes
+  0.1.1 to crates.io by hand to claim the name; the channels are filled for 0.1.1 at once.
+  Written: `cargo xtask manifests` and `publish.yml` (checks on all platforms, then the tap, the
+  bucket, winget, crates.io). The binstall metadata is untested (building `cargo-binstall` here
+  was refused); try `cargo binstall tmdu` after the first release that carries it.
+
+- **R-012 done** apart from winget: the owner added the tokens, published 0.1.1 to crates.io, and
+  turned on trusted publishing; `publish.yml` filled the tap
+  and the bucket for `v0.1.1` and opened the winget pull request (#499439). The README and the
+  release header list the new routes. The owner turned on GitHub's SHA-pinning requirement for
+  actions, and allowed the shipper to start `publish.yml` by hand (a local permission rule).
+- The owner asked for the apt/dnf repository, AUR, and nixpkgs on the roadmap (R-029 to R-031)
+  and chose how the repository is hosted (D-071).
+
+- **2026-12-08 (branch `session/2026-12-08-redraw`):** the winget pull request passed
+  validation after a moderator found the Defender error was a clash between two scans, not a
+  detection. It waits for a moderator's approval. The owner tried the explorer on Windows x64 and
+  ARM64: it works, but in Windows 10's console (Command Prompt and PowerShell windows) the shaded
+  map visibly repainted line by line when moving through the list. Redraws now write only changed
+  cells, with no erase first (D-072, Proposed): about 3× fewer bytes per key (spec 13 §6).
+- At the owner's request ("just do the full release now"), **0.1.2 published** with that fix
+  (PR #18; the first run failed Clippy on Windows only, fixed by naming a type the Windows build
+  couldn't infer). `publish.yml` updated the tap, the bucket, and crates.io, and opened a second
+  winget pull request (#499841, 0.1.2) beside #499439 (0.1.1). Every `cargo binstall` download
+  link in the published crate resolves to a release archive with the expected folder; binstall
+  itself is still untried.
+- The owner tried 0.1.2 on Windows 10's console: a bit faster, but moving through the list still
+  shows a repaint flash there. No more work on it for now (R-032 holds the ideas).
+- **0.1.3 prepared** (branch `session/2026-12-08-static-crt`, D-073 Proposed): the winget
+  validator's logs for #499841 showed `tmdu.exe` exiting with `0xC0000135` (DLL not found) on x64
+  and ARM64. Every Windows release so far needed `VCRUNTIME140.dll` and the Universal C Runtime:
+  D-007's `+crt-static` was never set. `cargo xtask dist` now sets it and fails if `tmdu.exe`
+  imports any C runtime DLL; the import reader was checked against the published 0.1.2 builds.
+- At the owner's request, **0.1.3 published** on 2026-12-09 (PR #20). Both published Windows
+  executables import only system DLLs. `publish.yml` updated the tap, the bucket, and crates.io,
+  and opened winget pull request #501380; at the owner's request the assistant closed #499439
+  and #499841 (the broken 0.1.1 and 0.1.2 builds), each with a comment pointing to #501380.
+
 **2026-12-06 (session 4; branch `session/2026-12-06-macos`, PR #9, then `session/2026-12-06-decisions`):** PR #8 (the Windows
 backend, D-056) was pushed, fixed (the `--version` text), and merged as the owner asked: all 17
 checks passed, the Windows backend's tests passed on its first run, and CI, CodeQL, and Scorecard

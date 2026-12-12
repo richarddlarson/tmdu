@@ -160,7 +160,9 @@ Recorded here when installed (R-002), and updated with each change. Install them
 
 ## 8. Versioning and the release process (D-029)
 1. On the session branch, bump `version` in `Cargo.toml` (and `Cargo.lock`), update `CHANGELOG.md`
-   (a section for the version, in "Keep a Changelog" form), and update the README if needed.
+   (a section for the version, in "Keep a Changelog" form), and update the README if needed. A
+   feature in beta (D-076: copying paths) is labeled "(beta)" in the CHANGELOG and in the
+   release's "What's new", with a line asking for reports.
 2. The PR is merged with a merge commit after CI passes.
 3. The owner tags the merge commit `vX.Y.Z` and pushes the tag (or asks the assistant, which hands
    it to `ci-shipper`).

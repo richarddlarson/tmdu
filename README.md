@@ -111,11 +111,17 @@ tmdu --json . > scan.json
 | `c` | Color by item ⇄ by extension |
 | `a` | Disk usage ⇄ apparent size |
 | `v` | Map + list / map / list |
+| `y` | Copy the full path of the item shown at the bottom (beta) |
 | `?` | Help |
 | `q` | Quit |
 
 Mouse: hover shows the item under the pointer, click selects, double-click opens, right-click goes
 back.
+
+**Copying a path is in beta.** `y` puts the path on the system clipboard; over SSH it asks your
+terminal to copy it, which works only in terminals that allow it. It is new and still being tried
+on each system, so please [report](https://github.com/richarddlarson/tmdu/issues/new/choose)
+anything that doesn't paste as expected.
 
 ## How it's built
 

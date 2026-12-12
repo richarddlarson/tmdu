@@ -25,7 +25,7 @@ expression: "format!(\"{inside}\\n\\n{back}\")"
 █ 2025/     10.5 GiB  27.6% ███████████▉                                30 files
 █ 2024/      6.3 GiB  16.3% ███████                                     20 files
  2026  21.5 GiB  56.1%  40 files  0 dirs
- ↑↓ select  ⏎/→ open  ⌫/← back  s style:shaded  c color:top  v view:map+list  ?…
+ ↑↓ select  ⏎/→ open  ⌫/← back  s style:shaded  c color:top  v view:map+list  y…
 
  /home/alex                                                 116 GiB · 206 files
  Videos/▀▀▀▀▀▀▀▀▀▀drone-c…▀▀Photos/▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀ ▀  ▀Projects/▀  ▀Downloads/▀
@@ -50,4 +50,4 @@ expression: "format!(\"{inside}\\n\\n{back}\")"
 █ backup-2026-11.tar.zst   5.0 GiB   4.3% █▏
 █ Music/                   4.4 GiB   3.8% █                             50 files
  Photos  38.3 GiB  33.0%  90 files  3 dirs
- ↑↓ select  ⏎/→ open  ⌫/← back  s style:shaded  c color:top  v view:map+list  ?…
+ ↑↓ select  ⏎/→ open  ⌫/← back  s style:shaded  c color:top  v view:map+list  y…
