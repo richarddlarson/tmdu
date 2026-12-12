@@ -1,7 +1,7 @@
 ## Which file do I download?
 
-The easiest way is a package manager or the install script (see the
-[README](https://github.com/richarddlarson/tmdu#install)):
+The easiest way is a package manager or the install script (see [tmdu.dev](https://tmdu.dev/#install)
+or the [README](https://github.com/richarddlarson/tmdu#install)):
 
 - **Homebrew** (macOS, Linux): `brew install richarddlarson/tap/tmdu`
 - **Scoop** (Windows): `scoop bucket add tmdu https://github.com/richarddlarson/scoop-bucket`, then
