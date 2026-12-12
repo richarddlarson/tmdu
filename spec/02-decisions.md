@@ -1425,7 +1425,8 @@ Template:
   - **What the user sees:** the status line says `copied: <path>` when a tool took it, or
     `copied through the terminal: <path>` when OSC 52 was sent (whether the terminal allowed it
     can't be known), the path shortened from the left so its name stays, until the next key or
-    click. The key hints gain `y copy path`; `--help` and the `?` overlay list `y`, and `--help`
+    click. The key hints gain `y copy path` (shortened to `y copy` by D-075); `--help` and the `?`
+    overlay list `y`, and `--help`
     explains the routes under "Copying paths".
 - Why: The status line shows a path relative to the current folder; users want the real path to
   use elsewhere. A key matches every other explorer action, and `y` is free and familiar. OSC 52
@@ -1467,6 +1468,9 @@ Template:
   - **What the user sees:** `copied: <path>` (system clipboard), `copied through the terminal:
     <path>` (the terminal said it can), or `sent to the terminal (may be ignored): <path>` (it
     didn't say, or wasn't asked). The path is shortened from the left as in D-074.
+  - **The key hint** is `y copy`, not `y copy path`: with the longest style, color, and view
+    names the line is then 99 columns, so `? help  q quit` shows in a 100-column terminal again,
+    as before D-074 (CI's pseudo-terminal smoke test, at 100 columns, waits for `q quit`).
 - Why: The first version (D-074) ran the system's clipboard tools, and fell back to OSC 52 with a
   message that sounded like success. On the owner's Linux Mint desktop (Cinnamon, X11) none of
   `xclip`, `xsel`, or `wl-copy` was installed, and the terminal (VTE-based) ignores OSC 52 (VTE's
@@ -1499,7 +1503,7 @@ Template:
   README key table and a note under it, `--help` ("Copying paths (beta)") and the key list in
   `--help` and the `?` overlay, the description of every pull request that changes or mentions
   it, and the "What's new" of every release whose notes mention it (spec 16 §8). The key hints
-  line stays `y copy path`, for room. Taking the label off is a decision of its own, after the
+  line stays `y copy`, for room. Taking the label off is a decision of its own, after the
   owner has tried copying on Windows, macOS, and Linux (R-034).
 - Why: Clipboards differ on every system and terminal, and so far copying has been tried only on
   Linux. Users should expect rough edges and know to report them.

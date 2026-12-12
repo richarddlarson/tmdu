@@ -98,7 +98,7 @@ Other
 | 1, optional | Extension legend (extension mode, shaded style). |
 | list rows | The bar list, scrolled to keep the selection visible. |
 | 1 | **Status line** (background `(35, 38, 52)`): the hovered tile's path, else the selected item's: `<path below the current folder>  <size>  <percent>%` (one decimal), for readable folders `  <files> files  <dirs> dirs`, then `  · <flag>` for each flag (`privacy blocked, ⏎ explains` for a privacy-blocked folder, D-060) and `  · scanning…`; or a short message (D-050); or, after `y`, `copied: <full path>` or `copied through the terminal: <full path>`, the path shortened from the left (D-074). |
-| 1 | **Key hints** in gray: `↑↓ select  ⏎/→ open  ⌫/← back  s style:<style>  c color:<mode>  v view:<view>  y copy path  ? help  q quit` (`+/- depth:<n>` replaces the color hint in the box style), cut to the width. |
+| 1 | **Key hints** in gray: `↑↓ select  ⏎/→ open  ⌫/← back  s style:<style>  c color:<mode>  v view:<view>  y copy  ? help  q quit` (`+/- depth:<n>` replaces the color hint in the box style), cut to the width. |
 
 - **Views** (`v` or Tab cycles): *map + list* (list rows = `min(items, max(4, body ÷ 3))`, the map
   takes the rest), *map only*, *list only*.

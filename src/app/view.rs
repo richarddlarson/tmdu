@@ -509,7 +509,7 @@ fn hints(frame: &mut Frame, state: &State, y: usize, width: usize, color: bool) 
         View::List => "list",
     };
     let text = format!(
-        "↑↓ select  ⏎/→ open  ⌫/← back  s style:{style}  {middle}  v view:{view}  y copy path  ? help  q quit"
+        "↑↓ select  ⏎/→ open  ⌫/← back  s style:{style}  {middle}  v view:{view}  y copy  ? help  q quit"
     );
     let paint = if color { Style::fg(GRAY) } else { Style::PLAIN };
     frame.put_str(1, y, &truncate(&text, width - 1), width - 1, paint);
