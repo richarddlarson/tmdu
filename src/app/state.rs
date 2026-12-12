@@ -380,7 +380,10 @@ impl State {
         self.copied = Some(Copied { route, path });
     }
 
+    /// Moving the selection by key (or wheel) ends the hover, so the status line, `y`, and `o`
+    /// follow the selection until the pointer moves again (D-080).
     fn move_by(&mut self, delta: isize) {
+        self.hover = None;
         let items = self.items();
         if items.is_empty() {
             return;
@@ -391,6 +394,7 @@ impl State {
     }
 
     fn move_to(&mut self, index: usize) {
+        self.hover = None;
         let items = self.items();
         if let Some(last) = items.len().checked_sub(1) {
             self.selected = Some(items[index.min(last)].0);
@@ -680,6 +684,44 @@ mod tests {
             s.reveal_request.take(),
             Some(PathBuf::from("/home").join("two\nlines"))
         );
+    }
+
+    /// After the pointer rested on the map, moving the selection by key makes the status line,
+    /// `y`, and `o` describe the newly selected item, until the pointer moves again (D-080).
+    #[test]
+    fn keys_that_move_the_selection_end_the_hover() {
+        let mut s = state();
+        let big = s.items()[0].0;
+        let inner = s.tree.children(big)[1];
+        let b = s.tree.children(inner)[0];
+        let hover = Target::Map {
+            top: big,
+            deepest: b,
+        };
+        for action in [
+            Action::Down,
+            Action::Up,
+            Action::PageDown,
+            Action::PageUp,
+            Action::First,
+            Action::Last,
+        ] {
+            s.hover(hover);
+            assert_eq!(s.described(), Some(b));
+            s.key(action);
+            assert_eq!(s.hover, None, "{action:?}");
+            assert_eq!(s.described(), s.selected, "{action:?}");
+        }
+        s.key(Action::First);
+        s.hover(hover);
+        s.key(Action::Down);
+        s.key(Action::Reveal);
+        let second = s.items()[1].0;
+        assert_eq!(s.reveal_request.take(), Some(s.full_path(second)));
+        // Keys that don't move the selection keep the hover.
+        s.hover(hover);
+        s.key(Action::Copy);
+        assert_eq!(s.hover, Some(b));
     }
 
     #[test]

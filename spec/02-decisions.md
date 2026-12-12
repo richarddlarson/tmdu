@@ -101,6 +101,7 @@ Template:
 - [D-077](#d-077--a-website-on-github-pages-with-a-demo-drawn-by-tmdus-renderer) A website on GitHub Pages, with a demo drawn by tmdu's renderer
 - [D-078](#d-078--copying-sets-the-clipboard-not-the-selection) Copying sets the clipboard, not the selection
 - [D-079](#d-079--o-shows-the-item-in-the-file-manager-open-file-location) `o` shows the item in the file manager ("open file location")
+- [D-080](#d-080--moving-the-selection-by-key-ends-the-hover) Moving the selection by key ends the hover
 <!-- index:end -->
 
 ---
@@ -1614,3 +1615,16 @@ Template:
   cases on Windows), and `ShellExecuteW` or `SHOpenFolderAndSelectItems` would need `unsafe`
   outside the scanner modules (spec 17 §3). Tried here on Linux Mint (Cinnamon, X11): Nemo
   answered `ShowItems` for a path with a space and a comma in 9 ms.
+
+## D-080 — Moving the selection by key ends the hover
+- Date: 2026-12-12
+- Status: Accepted (the owner, 2026-12-12: "When i use the up/down arrows to select a different
+  folder on the list at the bottom, it should reset the selected path to be that folder instead of
+  the file i clicked before, that way o will open that newly selected folder.")
+- Decision: A key that moves the selection (`↑` `k`, `↓` `j`, `PgUp`, `PgDn`, `Home` `g`, `End`
+  `G`, and the mouse wheel, which acts as `↑` and `↓`) ends the hover: the status line, `y`, and
+  `o` describe the newly selected item until the pointer moves again. Other keys (`y`, `o`, `s`,
+  `c`, …) keep the hover, so "hover, then press `y`" still works (D-074).
+- Why: The status line describes the hovered item before the selected one (D-074). A terminal
+  reports the pointer only when it moves, so a pointer left resting on the map kept describing
+  that item after the arrows had moved the selection elsewhere, and `o` showed the wrong item.

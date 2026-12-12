@@ -157,7 +157,9 @@ one is open. An explanation's text is the same as its `--help` section.
 | Wheel | Previous / next item |
 
 A click on a "+N more" or rest tile, or on a box outline, does nothing; hovering one shows the
-selection. A click also moves the hover to where it was made. When the selected item is too small
+selection. A click also moves the hover to where it was made. A key that moves the selection (or
+the wheel) ends the hover, so the status line, `y`, and `o` follow the selection until the pointer
+moves again (D-080). When the selected item is too small
 for its own tile, the rest tile or "+N more" box it is in stays lit (D-050).
 
 ### Progressive scanning (D-021)

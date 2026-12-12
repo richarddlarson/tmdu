@@ -23,7 +23,9 @@ there. Then the owner asked about opening the selected item with the system's de
 and chose instead to always show it in the file manager: **R-019 done** (**D-079**, beta): `o`
 opens the item's folder in Explorer, Finder, or the desktop's file manager with the item selected
 (spec 12 §8), refusing over SSH, without a display, and as root on Linux and macOS. Tried here:
-Nemo's `ShowItems` over D-Bus.
+Nemo's `ShowItems` over D-Bus. Trying it, the owner found the arrows moved the selection while
+the bottom line and `o` stayed on the item under the resting pointer: keys that move the
+selection now end the hover (**D-080**).
 **Next:** the owner tries `o` in tmdu on Linux, then on Windows (also elevated: does Explorer
 open unelevated?) and macOS. Watch winget PR #504262 (0.2.0); once it merges, winget goes into
 the README, the website, and the release header. The owner tries `y` on Windows
