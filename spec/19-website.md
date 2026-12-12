@@ -85,7 +85,8 @@ The page's picture is tmdu itself: a recording of the explorer, played on a canv
    by URL, Scoop, and `cargo install`; winget as coming until it is published. Then direct links to
    the five archives and the install scripts' promises (checksum, no `sudo`).
 7. **Built in the open / Releases you can check / It's a beta:** spec-first development, checksums,
-   SBOM, and attestations, and where to report problems; copying is beta, and on Linux the path
+   SBOM, and attestations, and where to report problems (the beta panel names no version, so it
+   stays true after each release); copying is beta, and on Linux the path
    pastes with Ctrl+V (Ctrl+Shift+V in a terminal), not middle-click or Shift+Insert (D-078).
 8. **Footer:** source, changelog, contributing, license, and the credit for cushion treemaps (van
    Wijk and van de Wetering, 1999) and WinDirStat, with "not affiliated".
