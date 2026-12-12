@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>tmdu: see what's eating your disk, right in the terminal</title>
+  <meta name="description" content="tmdu is a fast, read-only disk-usage explorer for the terminal. It draws what takes up the space as a cushion-shaded treemap with a ranked list. One small binary for Linux, macOS, and Windows, x64 and ARM64. Free and open source (MIT).">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="tmdu: TreeMap Disk Usage">
+  <meta property="og:description" content="See what's eating your disk, right in the terminal. Cushion-shaded treemaps, an interactive explorer, print mode, and JSON. Linux, macOS, and Windows.">
+  <meta property="og:url" content="https://richarddlarson.github.io/tmdu/">
+  <meta property="og:image" content="https://richarddlarson.github.io/tmdu/img/social.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://richarddlarson.github.io/tmdu/">
+  <meta name="theme-color" content="#0b0d11">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="img/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the content</a>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="#top" aria-label="tmdu, back to the top">
+        <img src="img/icon.svg" alt="" width="22" height="22"><span>tmdu</span>
+      </a>
+      <nav aria-label="Sections">
+        <a href="#features">Features</a>
+        <a href="#speed">Speed</a>
+        <a href="#keys">Keys</a>
+        <a href="#install">Install</a>
+        <a href="https://github.com/richarddlarson/tmdu" class="nav-github">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- What it is, how to get it, and the demo -->
+    <section class="hero" id="top">
+      <div class="wrap">
+        <p class="eyebrow"><a href="https://github.com/richarddlarson/tmdu/releases/latest">v{{version}}</a>
+          <span class="sep" aria-hidden="true">·</span> beta
+          <span class="sep" aria-hidden="true">·</span> MIT
+          <span class="sep" aria-hidden="true">·</span> Linux, macOS, Windows</p>
+        <h1>See what's eating your disk.</h1>
+        <p class="lede"><strong>tmdu</strong> is a fast, read-only disk-usage explorer for the terminal.
+          It scans a folder as quickly as your system allows and draws what takes up the space as a
+          cushion-shaded treemap, with a ranked list below. One small binary, no runtime, on x64 and ARM64.</p>
+
+        <div class="hero-install" data-hero-install>
+          <div class="cmd"><code>curl --proto '=https' --tlsv1.2 -LsSf https://github.com/richarddlarson/tmdu/releases/latest/download/install.sh | sh</code></div>
+          <p class="hero-note">The quickest install for <span data-hero-system>Linux and macOS</span> ·
+            <a href="#install">every way to install</a></p>
+        </div>
+
+        <figure class="term demo" data-demo>
+          <div class="term-bar" aria-hidden="true">
+            <span class="dots"><i></i><i></i><i></i></span>
+            <span class="term-title">alex@laptop: ~ — tmdu</span>
+          </div>
+          <div class="term-screen">
+            <canvas role="img" aria-label="A recording of tmdu exploring a home folder: the treemap fills in while the scan runs, then a folder is selected, opened, and closed; the colors switch to file types; the box style is shown with more nesting; the views cycle; and the help screen opens."></canvas>
+            <kbd class="keycap" data-key aria-hidden="true"></kbd>
+            <noscript><p class="noscript">The demo needs JavaScript. Everything else on this page works without it.</p></noscript>
+          </div>
+          <figcaption class="demo-bar">
+            <div class="demo-controls">
+              <button type="button" data-prev aria-label="Previous step"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 3 5.5 8l5 5"/></svg></button>
+              <button type="button" data-play aria-pressed="false" data-state="playing"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="i-pause" d="M5.5 3.5v9M10.5 3.5v9"/><path class="i-play" d="M5 3.2v9.6L12.5 8z"/></svg><span class="vh">Pause</span></button>
+              <button type="button" data-next aria-label="Next step"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m5.5 3 5 5-5 5"/></svg></button>
+            </div>
+            <p class="demo-caption" data-caption></p>
+            <div class="demo-progress" data-progress aria-hidden="true"></div>
+          </figcaption>
+        </figure>
+        <p class="demo-note">Drawn by tmdu's own renderer, frame by frame, from a sample home folder.</p>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section id="features" class="band">
+      <div class="wrap">
+        <h2>Everything you need to find the space, nothing that touches your files</h2>
+        <div class="features">
+          <article>
+            <h3><span class="swatch s1" aria-hidden="true"></span>Two treemap styles</h3>
+            <p><b>Shaded:</b> cushion-shaded tiles in 24-bit color, two pixels per character cell, showing
+              every level of nesting. <b>Boxes:</b> clean outlines with nested levels that work in any
+              terminal, even without color.</p>
+          </article>
+          <article>
+            <h3><span class="swatch s2" aria-hidden="true"></span>An explorer, not a report</h3>
+            <p>Open folders and go back, point at a tile to see what it is, switch styles, color by item
+              or by file extension, and switch between disk usage and apparent size, all without
+              rescanning. Results appear while the scan is still running.</p>
+          </article>
+          <article>
+            <h3><span class="swatch s3" aria-hidden="true"></span>A native fast path on every OS</h3>
+            <p>A parallel scanner that gets sizes with the directory listing instead of one call per
+              file: <code>statx</code> on Linux, <code>getattrlistbulk</code> on macOS, and directory
+              information classes on Windows.</p>
+          </article>
+          <article>
+            <h3><span class="swatch s4" aria-hidden="true"></span>Accurate by default</h3>
+            <p>Real disk usage, so sparse and compressed files count for what they take. Hard links are
+              counted once, links are never followed, virtual and duplicate mounts are skipped, and
+              folders it can't read are flagged rather than hidden.</p>
+          </article>
+          <article>
+            <h3><span class="swatch s5" aria-hidden="true"></span>Read-only and offline</h3>
+            <p>tmdu never writes, moves, or deletes anything, never reads what's inside your files, never
+              downloads cloud placeholders, and never connects to the network.</p>
+          </article>
+          <article>
+            <h3><span class="swatch s6" aria-hidden="true"></span>The same on every system</h3>
+            <p>Linux, macOS, and Windows, on x64 and ARM64, with the same keys, the same pictures, and
+              the same numbers. It adapts to your terminal's colors and size, down to 30 × 8.</p>
+          </article>
+        </div>
+
+        <div class="print-section" id="print">
+          <div class="print-text">
+            <div>
+              <h2>Print it, pipe it, parse it</h2>
+              <p>When you just want the picture, <code>tmdu -p</code> prints one and exits, ready for a
+                log, a ticket, or a chat. Output that isn't a terminal gets print mode on its own.</p>
+            </div>
+            <div>
+              <p><code>tmdu --json</code> writes the whole scan for scripts: every item's disk usage,
+                apparent size, and counts, with <code>--json-depth</code> to keep it short.</p>
+              <div class="cmd"><code>tmdu --json --json-depth 1 ~ | jq '.tree.children | sort_by(-.disk) | .[:5] | map(.name)'</code></div>
+            </div>
+          </div>
+          <figure class="term print" data-print>
+            <div class="term-bar" aria-hidden="true">
+              <span class="dots"><i></i><i></i><i></i></span>
+              <span class="term-title">tmdu -p -s boxes --box-depth 2 ~</span>
+            </div>
+            <div class="term-screen">
+              <canvas role="img" aria-label="A printed box-style treemap of a home folder, two levels deep, with the six largest items listed below it."></canvas>
+            </div>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- Speed -->
+    <section id="speed" class="band">
+      <div class="wrap">
+        <div class="split speed">
+          <div class="split-text">
+            <h2>A million files in under a second</h2>
+            <p>tmdu's scan costs little more than walking the folders: on Linux, a full scan takes about
+              6% longer than just listing every entry. It's about
+              four times faster than <code>du -s</code> on the same tree, and it shows its picture as it
+              goes.</p>
+            <p class="fine">Measured with <code>cargo xtask bench</code> (hyperfine, 10 warm runs) on a
+              synthetic home folder of 1,000,000 files and folders: Linux, Intel Core i7, the shipped
+              musl build. Methods and every result, on each OS, are in
+              <a href="https://github.com/richarddlarson/tmdu/blob/main/spec/13-performance.md">the performance spec</a>.</p>
+          </div>
+          <figure class="bars" aria-label="Time to scan one million entries, in seconds: tmdu 0.75, du -s 3.21.">
+            <div class="bar">
+              <span class="bar-label">tmdu</span>
+              <span class="bar-track"><span class="bar-fill tmdu" style="--v: 0.745"></span></span>
+              <span class="bar-value">0.75 s</span>
+            </div>
+            <div class="bar">
+              <span class="bar-label"><code>du -s</code></span>
+              <span class="bar-track"><span class="bar-fill" style="--v: 3.207"></span></span>
+              <span class="bar-value">3.21 s</span>
+            </div>
+            <figcaption>Scanning 1,000,000 entries (lower is faster)</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- Keys -->
+    <section id="keys" class="band">
+      <div class="wrap">
+        <h2>Keys you already know</h2>
+        <p class="section-lede">Arrows or <kbd>j</kbd> <kbd>k</kbd> to move, <kbd>Enter</kbd> to open,
+          <kbd>Backspace</kbd> to go back. The mouse works too: point to see what a tile is, click to
+          select, double-click to open, right-click to go back.</p>
+        <dl class="keys">
+          <div><dt><kbd>↑</kbd><kbd>↓</kbd> <kbd>k</kbd><kbd>j</kbd></dt><dd>Select</dd></div>
+          <div><dt><kbd>Enter</kbd> <kbd>→</kbd></dt><dd>Open the folder</dd></div>
+          <div><dt><kbd>Backspace</kbd> <kbd>←</kbd></dt><dd>Back</dd></div>
+          <div><dt><kbd>s</kbd></dt><dd>Shaded or boxes</dd></div>
+          <div><dt><kbd>+</kbd> <kbd>-</kbd></dt><dd>Box nesting depth</dd></div>
+          <div><dt><kbd>c</kbd></dt><dd>Color by item or by extension</dd></div>
+          <div><dt><kbd>a</kbd></dt><dd>Disk usage or apparent size</dd></div>
+          <div><dt><kbd>v</kbd></dt><dd>Map and list, map, or list</dd></div>
+          <div><dt><kbd>y</kbd></dt><dd>Copy the full path <span class="tag">beta</span></dd></div>
+          <div><dt><kbd>?</kbd></dt><dd>Help</dd></div>
+          <div><dt><kbd>q</kbd></dt><dd>Quit</dd></div>
+        </dl>
+        <div class="cmd-list">
+          <div class="cmd"><code>tmdu</code><span class="cmd-what">explore the current folder</span></div>
+          <div class="cmd"><code>tmdu ~/Downloads</code><span class="cmd-what">explore a folder</span></div>
+          <div class="cmd"><code>tmdu -p /var</code><span class="cmd-what">print one picture and exit</span></div>
+          <div class="cmd"><code>tmdu -p -s boxes .</code><span class="cmd-what">print the box style</span></div>
+          <div class="cmd"><code>tmdu --help</code><span class="cmd-what">every option</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Install -->
+    <section id="install" class="band">
+      <div class="wrap">
+        <h2>Install</h2>
+        <p class="section-lede">tmdu {{version}} was released {{date}} ·
+          <a href="https://github.com/richarddlarson/tmdu/releases/latest">What's new</a> ·
+          <a href="https://github.com/richarddlarson/tmdu/releases">All releases</a></p>
+
+        <div class="tabs" data-tabs>
+          <div role="tablist" aria-label="Your system">
+            <button role="tab" id="tab-macos" aria-controls="panel-macos" aria-selected="true" data-system="macos">macOS <span class="yours" hidden>· yours</span></button>
+            <button role="tab" id="tab-linux" aria-controls="panel-linux" aria-selected="false" tabindex="-1" data-system="linux">Linux <span class="yours" hidden>· yours</span></button>
+            <button role="tab" id="tab-windows" aria-controls="panel-windows" aria-selected="false" tabindex="-1" data-system="windows">Windows <span class="yours" hidden>· yours</span></button>
+            <button role="tab" id="tab-source" aria-controls="panel-source" aria-selected="false" tabindex="-1" data-system="source">From source <span class="yours" hidden></span></button>
+          </div>
+
+          <div role="tabpanel" id="panel-macos" aria-labelledby="tab-macos">
+            <p class="panel-name">macOS</p>
+            <h3>Homebrew</h3>
+            <div class="cmd" data-quick="macos"><code>brew install richarddlarson/tap/tmdu</code></div>
+            <h3>Install script</h3>
+            <div class="cmd"><code>curl --proto '=https' --tlsv1.2 -LsSf https://github.com/richarddlarson/tmdu/releases/latest/download/install.sh | sh</code></div>
+            <p class="hint">One universal binary for Apple Silicon and Intel Macs.</p>
+          </div>
+
+          <div role="tabpanel" id="panel-linux" aria-labelledby="tab-linux">
+            <p class="panel-name">Linux</p>
+            <h3>Install script</h3>
+            <div class="cmd" data-quick="linux"><code>curl --proto '=https' --tlsv1.2 -LsSf https://github.com/richarddlarson/tmdu/releases/latest/download/install.sh | sh</code></div>
+            <h3>Debian, Ubuntu, Mint</h3>
+            <div class="cmd"><code>curl -LO https://github.com/richarddlarson/tmdu/releases/download/v{{version}}/tmdu_{{version}}-1_amd64.deb &amp;&amp; sudo apt install ./tmdu_{{version}}-1_amd64.deb</code></div>
+            <p class="hint">On ARM, use <code>arm64</code> in place of <code>amd64</code>.</p>
+            <h3>Fedora, RHEL, openSUSE</h3>
+            <div class="cmd"><code>sudo dnf install https://github.com/richarddlarson/tmdu/releases/download/v{{version}}/tmdu-{{version}}-1.x86_64.rpm</code></div>
+            <p class="hint">On ARM, use <code>aarch64</code> in place of <code>x86_64</code>; on openSUSE, <code>sudo zypper install</code>.</p>
+            <h3>Homebrew</h3>
+            <div class="cmd"><code>brew install richarddlarson/tap/tmdu</code></div>
+            <p class="hint">A static binary: it runs on any Linux distribution, glibc or musl.</p>
+          </div>
+
+          <div role="tabpanel" id="panel-windows" aria-labelledby="tab-windows">
+            <p class="panel-name">Windows</p>
+            <h3>Scoop</h3>
+            <div class="cmd"><code>scoop bucket add tmdu https://github.com/richarddlarson/scoop-bucket</code></div>
+            <div class="cmd"><code>scoop install tmdu</code></div>
+            <h3>Install script (PowerShell)</h3>
+            <div class="cmd" data-quick="windows"><code>powershell -ExecutionPolicy Bypass -c "irm https://github.com/richarddlarson/tmdu/releases/latest/download/install.ps1 | iex"</code></div>
+            <p class="hint">Windows 10 (1809) or later, x64 or ARM64. winget
+              (<code>winget install richarddlarson.tmdu</code>) is coming once Microsoft has reviewed the
+              package.</p>
+          </div>
+
+          <div role="tabpanel" id="panel-source" aria-labelledby="tab-source">
+            <p class="panel-name">From source</p>
+            <h3>Cargo</h3>
+            <div class="cmd"><code>cargo install --locked tmdu</code></div>
+            <p class="hint">Builds tmdu from <a href="https://crates.io/crates/tmdu">crates.io</a> with Rust
+              1.100 or later. The source is on <a href="https://github.com/richarddlarson/tmdu">GitHub</a>.</p>
+          </div>
+        </div>
+
+        <div class="downloads">
+          <h3>Or download a binary</h3>
+          <ul>
+            <li><a href="https://github.com/richarddlarson/tmdu/releases/download/v{{version}}/tmdu-{{version}}-x86_64-linux.tar.gz">Linux x64</a></li>
+            <li><a href="https://github.com/richarddlarson/tmdu/releases/download/v{{version}}/tmdu-{{version}}-aarch64-linux.tar.gz">Linux ARM64</a></li>
+            <li><a href="https://github.com/richarddlarson/tmdu/releases/download/v{{version}}/tmdu-{{version}}-universal-macos.tar.gz">macOS universal</a></li>
+            <li><a href="https://github.com/richarddlarson/tmdu/releases/download/v{{version}}/tmdu-{{version}}-x86_64-windows.zip">Windows x64</a></li>
+            <li><a href="https://github.com/richarddlarson/tmdu/releases/download/v{{version}}/tmdu-{{version}}-aarch64-windows.zip">Windows ARM64</a></li>
+          </ul>
+          <p class="hint">Put <code>tmdu</code> in a folder on your <code>PATH</code>. The install scripts
+            check the download's SHA-256 checksum and never need <code>sudo</code> or administrator rights:
+            they install to <code>~/.local/bin</code> (on Windows, <code>%LOCALAPPDATA%\Programs\tmdu</code>).</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Trust -->
+    <section id="open" class="band">
+      <div class="wrap">
+        <div class="trust">
+          <article>
+            <h3>Built in the open</h3>
+            <p>tmdu is written in Rust and developed spec-first: every decision about how it looks,
+              behaves, scans, builds, and ships is written down in
+              <a href="https://github.com/richarddlarson/tmdu/tree/main/spec">the spec</a>, complete
+              enough to rebuild the project from.</p>
+          </article>
+          <article>
+            <h3>Releases you can check</h3>
+            <p>Every release has SHA-256 checksums, a software bill of materials, and GitHub
+              build-provenance attestations:
+              <code>gh&nbsp;attestation&nbsp;verify&nbsp;&lt;file&gt; --repo&nbsp;richarddlarson/tmdu</code>.
+              See <a href="https://github.com/richarddlarson/tmdu/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+          </article>
+          <article>
+            <h3>It's a beta</h3>
+            <p>tmdu 0.1 works on all three systems, and it's new. If anything looks wrong,
+              <a href="https://github.com/richarddlarson/tmdu/issues/new/choose">please report it</a>.
+              Copying a path (<kbd>y</kbd>) is in beta while it's tried on each system.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <p><a href="https://github.com/richarddlarson/tmdu">Source on GitHub</a> ·
+        <a href="https://github.com/richarddlarson/tmdu/blob/main/CHANGELOG.md">Changelog</a> ·
+        <a href="https://github.com/richarddlarson/tmdu/blob/main/CONTRIBUTING.md">Contributing</a> ·
+        <a href="https://github.com/richarddlarson/tmdu/blob/main/LICENSE">MIT license</a></p>
+      <p class="fine">Cushion treemaps are from Jarke J. van Wijk and Huub van de Wetering's
+        <cite>Cushion Treemaps</cite> (1999), and their look in tmdu follows WinDirStat. tmdu is an
+        independent project, not affiliated with either.</p>
+    </div>
+  </footer>
+
+  <script src="demo.js"></script>
+  <script src="site.js"></script>
+</body>
+</html>

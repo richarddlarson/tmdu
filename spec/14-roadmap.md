@@ -10,7 +10,7 @@ Status values: **Idea** (captured, not designed) · **Planned** (designed, sched
 
 ## Where we left off (updated at the end of each working session)
 **2026-12-08 to 2026-12-11 (branches `session/2026-12-08-static-crt`,
-`session/2026-12-09-after-0.1.3`, `session/2026-12-10-copy-path`):** The winget validator's logs
+`session/2026-12-09-after-0.1.3`, `session/2026-12-10-copy-path`, `session/2026-12-11-website`):** The winget validator's logs
 showed every Windows release so far needed the Visual C++ runtime (D-007's `+crt-static` was never
 set). At the owner's request **0.1.3 was published** with the runtime built in (PR #20, D-073
 Proposed); the tap, the bucket, and crates.io were updated, the winget pull requests for 0.1.1 and
@@ -25,9 +25,14 @@ clipboards itself (`wl-copy` first under Wayland), and asks the terminal (DA1, X
 before saying a copy over SSH went through. Tried here on the real X11 desktop (pasted while tmdu
 ran and after it quit, through `csd-clipboard`) and in a pseudo-terminal for each terminal answer;
 the owner confirmed it works on Linux Mint (X11).
-The owner made **copying beta** in notes, pull requests, and releases (D-076, R-034).
+The owner made **copying beta** in notes, pull requests, and releases (D-076, R-034). PR #24
+merged it. Then the owner asked for a homepage on GitHub Pages like FreeKards', more professional,
+for people who live in the terminal: **R-035 in progress** (spec 19, D-077 Proposed). The draft in
+`site/` plays a demo of the explorer that tmdu's own renderer draws (`cargo xtask site`), with the
+install commands for each system; `pages.yml` deploys it. It waits for the owner's review.
 
-**Next:** the owner tries `y` on Windows (Command Prompt and Windows Terminal), macOS
+**Next:** the owner reviews the website draft; on their word, push it, turn on Pages (§R-035), and
+merge. The owner tries `y` on Windows (Command Prompt and Windows Terminal), macOS
 (Terminal.app and iTerm2), and over SSH, including a path with non-ASCII letters; then R-034. Once winget #501380 is merged, winget goes into the README and release header.
 Try `cargo binstall tmdu` where it is installed. The next full `bench.yml` run
 measures the macOS backend on `realistic-1m` (P-1 to P-3) and gates Windows at 96.
@@ -256,6 +261,20 @@ moves there (newest first) and is replaced by the new one.
 - **Steps:** the owner tries copying on Windows, macOS, and Linux (X11, Wayland, over SSH); fix
   what turns up; then, when the owner decides, a decision lifts D-076 and the "(beta)" labels go
   from the CHANGELOG's next entry, the README, and the help.
+
+### R-035 — Website
+- **Status:** In progress (2026-12-11): the draft is on `session/2026-12-11-website` (spec 19,
+  D-077 Proposed).
+- **The owner's request (2026-12-11):** "create a nice useful homepage for people to land on in
+  github pages, similar to the one I did for my other project, freekards. This one should be a
+  little more professional of course since it's a terminal tool directed at people who live in the
+  TUI most of the time."
+- **Steps:** the owner reviews the page; then, when the owner asks, push and open the PR (the
+  `pages` workflow builds it); before merging, set Pages to deploy from GitHub Actions and let the
+  `github-pages` environment deploy from `main` and tags `v*` (spec 19 §5); merge; check the live
+  page; add its address to the repository's About box.
+- **Done when:** the page is live at `https://richarddlarson.github.io/tmdu/` and the README links
+  to it.
 
 **1.0** is R-001 to R-012 and R-025 done, the targets of spec 13 met, and a period of real use on all three
 platforms.

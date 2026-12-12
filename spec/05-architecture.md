@@ -61,10 +61,11 @@ tmdu/
 │       ├── clipboard.rs  copying a path: the system clipboard, or OSC 52 (spec 12 §7)
 │       └── session.rs    raw mode, alternate screen, mouse; restored on drop and on panic
 ├── xtask/                developer tasks (D-031): gate, corpus, floor, bench (D-054); later dist,
-│                         completions, man, notices
+│                         completions, man, notices; site, the website's demo (spec 19 §3)
 ├── tests/                integration tests: scanner fixtures, oracle equivalence, print and explorer
 │                         snapshots (`common/` holds the shared synthetic tree)
 ├── install/              install.sh and install.ps1 (spec 16 §3)
+├── site/                 the website (spec 19): plain HTML, CSS, and JavaScript, and the demo
 ├── .github/              workflows, issue forms, PR template, Dependabot, release header, and
 │                         `scripts/explorer-smoke.py` (the pseudo-terminal smoke test)
 └── spec/                 this specification

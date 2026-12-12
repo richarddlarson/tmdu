@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<!-- Lays out img/social.png (spec 19 §3): open as social.html?step=4 at 1200 × 630 and capture. Not deployed. -->
+<meta name="robots" content="noindex">
+<title>tmdu social image</title><link rel="stylesheet" href="site.css">
+<style>
+  html, body { width: 1200px; height: 630px; overflow: hidden; margin: 0; }
+  body { background: radial-gradient(ellipse 90% 70% at 50% 110%, #16233d 0%, var(--bg) 70%); }
+  .social { padding: 46px 64px 0; }
+  .head { display: flex; align-items: center; justify-content: space-between; }
+  .brand { font-size: 30px; gap: 14px; }
+  .brand img { width: 38px; height: 38px; }
+  .platforms { color: var(--muted); font: 20px/1 var(--mono); }
+  .title { margin: 26px 0 30px; font-size: 54px; line-height: 1.05; letter-spacing: -0.03em; font-weight: 700; }
+  .title span { color: var(--muted); font-weight: 600; }
+  .term { width: 1072px; }
+  .demo-bar, .keycap { display: none !important; }
+</style></head>
+<body><div class="social">
+  <div class="head"><span class="brand"><img src="img/icon.svg" alt=""><span>tmdu</span></span>
+    <span class="platforms">Linux · macOS · Windows</span></div>
+  <div class="title">See what&#39;s eating your disk.</div>
+  <figure class="term demo" data-demo style="margin:0">
+    <div class="term-bar"><span class="dots"><i></i><i></i><i></i></span><span class="term-title">alex@laptop: ~ — tmdu</span></div>
+    <div class="term-screen"><canvas></canvas><kbd class="keycap" data-key></kbd></div>
+    <figcaption class="demo-bar"><div class="demo-controls"><button data-prev></button><button data-play><span></span></button><button data-next></button></div><p data-caption></p><div data-progress></div></figcaption>
+  </figure>
+</div>
+<script src="demo.js"></script><script src="site.js"></script></body></html>

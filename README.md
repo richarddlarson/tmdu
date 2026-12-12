@@ -2,6 +2,8 @@
 
 **TreeMap Disk Usage** — see what's eating your disk, right in the terminal.
 
+**Website:** [richarddlarson.github.io/tmdu](https://richarddlarson.github.io/tmdu/)
+
 tmdu scans a folder as fast as your operating system allows and shows what takes up the space as a
 WinDirStat-style **cushion-shaded treemap** drawn with terminal characters, plus a ranked list.
 Explore it interactively with the keyboard and mouse, or print a one-shot picture. One small,

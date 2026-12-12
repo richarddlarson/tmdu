@@ -194,6 +194,14 @@ impl Frame {
         out
     }
 
+    /// The grapheme a cell shows; empty for the second cell of a wide grapheme (for the website's
+    /// demo, spec 19 §3).
+    pub fn grapheme(&self, x: usize, y: usize) -> String {
+        let mut out = String::new();
+        self.push_glyph(&mut out, self.cell(x, y).glyph);
+        out
+    }
+
     fn push_glyph(&self, out: &mut String, glyph: Glyph) {
         match glyph {
             Glyph::Char(c) => out.push(c),
