@@ -103,6 +103,7 @@ Template:
 - [D-079](#d-079--o-shows-the-item-in-the-file-manager-open-file-location) `o` shows the item in the file manager ("open file location")
 - [D-080](#d-080--moving-the-selection-by-key-ends-the-hover) Moving the selection by key ends the hover
 - [D-081](#d-081--each-commit-that-changes-the-app-installs-it-as-the-local-tmdu) Each commit that changes the app installs it as the local `tmdu`
+- [D-082](#d-082--the-draft-releases-whats-new-is-the-changelogs-section) The draft release's "What's new" is the CHANGELOG's section
 <!-- index:end -->
 
 ---
@@ -1645,3 +1646,18 @@ Template:
   watcher running; a Claude Code hook would miss the owner's own commits. Spec-only commits don't
   change the binary, so they don't reinstall. The owner's `tmdu` was already installed from this
   folder with `cargo install --path .`, so the hook keeps the same route.
+
+## D-082 — The draft release's "What's new" is the CHANGELOG's section
+- Date: 2026-12-12
+- Status: Accepted (the owner, 2026-12-12, after adding it to the 0.2.0 and 0.3.0 drafts by hand:
+  "yes, change the workflow to include What's new"). Proposed: the details below.
+- Decision: `release.yml` copies the version's section of `CHANGELOG.md` (from its `## [X.Y.Z]`
+  heading to the next heading or the link list) into the draft's notes as "## What's new in
+  X.Y.Z", after the beta line and before `.github/release-header.md`; GitHub's generated list of
+  pull requests still follows. If the CHANGELOG has no section for the version, the draft is
+  still made, without "What's new", and the run shows a warning.
+- Why: Spec 16 §8 already asks for the beta labels in the release's "What's new", and the
+  CHANGELOG section is written and reviewed in the release PR, so the notes and the CHANGELOG
+  can't disagree, and no draft goes out without them. A missing section only warns, because a
+  release tag can't be moved or deleted (spec 04): failing would leave a tag with no release.
+  Links in CHANGELOG entries must be full URLs, since relative ones break in the release notes.
