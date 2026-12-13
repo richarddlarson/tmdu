@@ -230,6 +230,15 @@ jobs:
               printf '%s\n\n' "**This is a beta release.** tmdu works and is tested on every platform, but it is new: please [report anything that looks wrong](https://github.com/$GITHUB_REPOSITORY/issues/new/choose)." > notes.md
               ;;
           esac
+          # "What's new": this version's CHANGELOG section, so the notes say what the CHANGELOG
+          # says, beta labels included (D-082). Without one, only a warning: the tag can't be moved.
+          awk -v v="$VERSION" 'index($0, "## [" v "]") == 1 {f=1; next} f && /^(## \[|\[[^]]*\]: )/ {exit} f' \
+            CHANGELOG.md > whats-new.md
+          if grep -q '[^[:space:]]' whats-new.md; then
+            { printf "## What's new in %s\n" "$VERSION"; sed -e :a -e '/^\n*$/{$d;N;ba' -e '}' whats-new.md; echo; } >> notes.md
+          else
+            echo "::warning::CHANGELOG.md has no section for $VERSION: the notes have no What's new"
+          fi
           cat .github/release-header.md >> notes.md
           gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --draft \
             --verify-tag --title "$title" --notes-file notes.md --generate-notes

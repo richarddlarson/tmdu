@@ -10,7 +10,7 @@ Status values: **Idea** (captured, not designed) · **Planned** (designed, sched
 
 ## Where we left off (updated at the end of each working session)
 **2026-12-12 (branches `session/2026-12-12-clipboard-note`, `session/2026-12-12-open-location`,
-`session/2026-12-12-release-0.3.0`):** At the owner's request the two
+`session/2026-12-12-release-0.3.0`, `session/2026-12-12-release-notes`):** At the owner's request the two
 Dependabot pull requests were checked (both green; the gate also passed here with both merged onto
 `main`) and merged by `ci-shipper`: #25 (`rustc-hash` 2.1.4, `unicode-segmentation` 1.14.0) and
 #22 (the ClusterFuzzLite build image's digest). Then the owner, trying copying (beta) in Ghostty on
@@ -29,8 +29,10 @@ the bottom line and `o` stayed on the item under the resting pointer: keys that 
 selection now end the hover (**D-080**). PR #31 merged it, with a local post-commit hook that
 installs each app change as the owner's `tmdu` (**D-081**). Then the owner started **release
 0.3.0** (a new feature bumps the minor number, as for 0.2.0), with showing in the file manager
-labeled beta in the CHANGELOG and the notes (D-079).
-**Next:** tag the merge, review the draft, publish. The owner tries `o` on Windows (also elevated: does Explorer
+labeled beta in the CHANGELOG and the notes (D-079). PR #32 merged it; `v0.3.0` was tagged,
+the draft's "What's new" was added from the CHANGELOG, and the owner **published 0.3.0**. So
+that no draft needs that by hand again, `release.yml` now copies it (**D-082**).
+**Next:** check that Homebrew, Scoop, crates.io, and the website have 0.3.0. The owner tries `o` on Windows (also elevated: does Explorer
 open unelevated?) and macOS. Publishing opens a winget pull request for 0.3.0 beside #504262 (0.2.0), still waiting on its
 moderator: watch both; once tmdu is in winget, winget goes into
 the README, the website, and the release header. The owner tries `y` on Windows
