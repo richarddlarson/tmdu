@@ -9,7 +9,8 @@ Status values: **Idea** (captured, not designed) · **Planned** (designed, sched
 **In progress** · **Done**.
 
 ## Where we left off (updated at the end of each working session)
-**2026-12-12 (branches `session/2026-12-12-clipboard-note`, `session/2026-12-12-open-location`):** At the owner's request the two
+**2026-12-12 (branches `session/2026-12-12-clipboard-note`, `session/2026-12-12-open-location`,
+`session/2026-12-12-release-0.3.0`):** At the owner's request the two
 Dependabot pull requests were checked (both green; the gate also passed here with both merged onto
 `main`) and merged by `ci-shipper`: #25 (`rustc-hash` 2.1.4, `unicode-segmentation` 1.14.0) and
 #22 (the ClusterFuzzLite build image's digest). Then the owner, trying copying (beta) in Ghostty on
@@ -25,9 +26,13 @@ opens the item's folder in Explorer, Finder, or the desktop's file manager with 
 (spec 12 §8), refusing over SSH, without a display, and as root on Linux and macOS. Tried here:
 Nemo's `ShowItems` over D-Bus. Trying it, the owner found the arrows moved the selection while
 the bottom line and `o` stayed on the item under the resting pointer: keys that move the
-selection now end the hover (**D-080**).
-**Next:** the owner tries `o` in tmdu on Linux, then on Windows (also elevated: does Explorer
-open unelevated?) and macOS. Watch winget PR #504262 (0.2.0); once it merges, winget goes into
+selection now end the hover (**D-080**). PR #31 merged it, with a local post-commit hook that
+installs each app change as the owner's `tmdu` (**D-081**). Then the owner started **release
+0.3.0** (a new feature bumps the minor number, as for 0.2.0), with showing in the file manager
+labeled beta in the CHANGELOG and the notes (D-079).
+**Next:** tag the merge, review the draft, publish. The owner tries `o` on Windows (also elevated: does Explorer
+open unelevated?) and macOS. Publishing opens a winget pull request for 0.3.0 beside #504262 (0.2.0), still waiting on its
+moderator: watch both; once tmdu is in winget, winget goes into
 the README, the website, and the release header. The owner tries `y` on Windows
 (Command Prompt and Windows Terminal), macOS (Terminal.app and iTerm2), and over SSH, including a
 path with non-ASCII letters; then R-034. Try `cargo binstall tmdu` where it is installed. The next

@@ -27,7 +27,7 @@ unwrap_used = "deny"
 
 [package]
 name = "tmdu"
-version = "0.2.0"
+version = "0.3.0"
 description = "TreeMap Disk Usage: a fast, cross-platform disk-usage visualizer for the terminal, with WinDirStat-style cushion treemaps"
 edition.workspace = true
 rust-version.workspace = true
