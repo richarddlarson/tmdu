@@ -7,6 +7,28 @@ What's new in each tmdu release, newest first. Each release's full notes and dow
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-12
+A beta with one new feature, itself in beta: showing an item in the file manager.
+
+### Added
+- **Show in the file manager (beta).** In the explorer, `o` opens the folder of the item the
+  bottom line shows in Explorer, Finder, or your desktop's file manager, with the item selected,
+  like "Open file location". tmdu never opens the item itself, so a program is shown, not
+  started. It doesn't work over SSH (the item is on the other computer), or when tmdu runs as
+  root on Linux or macOS. Showing in the file manager is a beta feature: it is new on every
+  system, so please [report](https://github.com/richarddlarson/tmdu/issues) anything that
+  doesn't work.
+
+### Changed
+- **Copying (beta) on Linux: how to paste.** `y` sets the clipboard, not the text you last
+  highlighted, so paste a copied path with Ctrl+V (Ctrl+Shift+V in a terminal); middle-click and
+  Shift+Insert paste the highlighted text instead. The README and the website now say so.
+
+### Fixed
+- **The arrow keys now take over from the mouse.** After moving the selection with the keyboard,
+  the bottom line (and `y` and `o`) showed the item under the resting mouse pointer instead of the
+  newly selected one. Keys that move the selection now end the hover.
+
 ## [0.2.0] - 2026-12-11
 A beta with one new feature, itself in beta: copying a path.
 
@@ -76,7 +98,8 @@ The first release, a beta.
   (not on Windows) and shell completions for bash, zsh, fish, PowerShell, and elvish.
 - The complete design specification in [`spec/`](spec/README.md).
 
-[Unreleased]: https://github.com/richarddlarson/tmdu/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/richarddlarson/tmdu/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/richarddlarson/tmdu/releases/tag/v0.3.0
 [0.2.0]: https://github.com/richarddlarson/tmdu/releases/tag/v0.2.0
 [0.1.3]: https://github.com/richarddlarson/tmdu/releases/tag/v0.1.3
 [0.1.2]: https://github.com/richarddlarson/tmdu/releases/tag/v0.1.2
