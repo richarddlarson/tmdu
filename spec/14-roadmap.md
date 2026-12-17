@@ -9,18 +9,23 @@ Status values: **Idea** (captured, not designed) · **Planned** (designed, sched
 **In progress** · **Done**.
 
 ## Where we left off (updated at the end of each working session)
-**2026-12-16 (branch `session/2026-12-16-scorecard-alerts`):** The owner asked about the three
+**2026-12-16 (branches `session/2026-12-16-scorecard-alerts`,
+`session/2026-12-16-channels-0.3.0`):** The owner asked about the three
 open code scanning alerts. All three are OpenSSF Scorecard checks of how the repository is run,
 not findings in the code: Maintained (#5), Code-Review (#6), and Branch-Protection (#1). Code-Review
 and Branch-Protection need a second maintainer (no one can approve their own pull request, and
 Branch-Protection's Tier 2 needs a required review), so at the owner's request both were
 dismissed as "won't fix" with their reasons, and the ruleset is unchanged (**D-083**). Maintained
-stays open and closes by itself after 2027-03-04.
-**Next:** check that Homebrew, Scoop, crates.io, and the website have 0.3.0. The owner tries `o`
-on Windows (also elevated: does Explorer open unelevated?) and macOS. Publishing opens a winget
-pull request for 0.3.0 beside #504262 (0.2.0), still waiting on its moderator: watch both; once
-tmdu is in winget, winget goes into the README, the website, and the release header. The owner
-tries `y` on Windows (Command Prompt and Windows Terminal), macOS (Terminal.app and iTerm2), and
+stays open and closes by itself after 2027-03-04. PR #34 merged it.
+Then **0.3.0 is on every channel**: Homebrew,
+Scoop, and crates.io have it (published 2026-12-13 by `publish.yml`, the formula's and the
+manifest's hashes match the release's `SHA256SUMS`), and the website shows it. On winget the
+owner closed #504262 (0.2.0) in favor of **#505002 (0.3.0)**, now the only submission: its first
+validation failed the installers scan, which a moderator's automation found was a Defender race
+on their machine, not tmdu; it then passed validation and waits for a moderator.
+**Next:** the owner tries `o` on Windows (also elevated: does Explorer open unelevated?) and
+macOS. Watch winget #505002; once tmdu is in winget, winget goes into the README, the website,
+and the release header. The owner tries `y` on Windows (Command Prompt and Windows Terminal), macOS (Terminal.app and iTerm2), and
 over SSH, including a path with non-ASCII letters; then R-034. Try `cargo binstall tmdu` where it
 is installed. The next full `bench.yml` run measures the macOS backend on `realistic-1m` (P-1 to
 P-3) and gates Windows at 96. After 2027-03-04, check that Scorecard's Maintained alert (#5) closed.
