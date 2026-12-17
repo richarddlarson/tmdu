@@ -4,6 +4,40 @@ What each working session did, newest first. The latest session is at the top of
 [14-roadmap.md](14-roadmap.md) ("Where we left off"); it moves here when the next session ends.
 Never edited after the fact, like the decision log.
 
+**2026-12-12 (branches `session/2026-12-12-clipboard-note`, `session/2026-12-12-open-location`,
+`session/2026-12-12-release-0.3.0`, `session/2026-12-12-release-notes`):** At the owner's request the two
+Dependabot pull requests were checked (both green; the gate also passed here with both merged onto
+`main`) and merged by `ci-shipper`: #25 (`rustc-hash` 2.1.4, `unicode-segmentation` 1.14.0) and
+#22 (the ClusterFuzzLite build image's digest). Then the owner, trying copying (beta) in Ghostty on
+Linux Mint (X11), found the terminal still pasted older text after `y`: the paste was
+Shift+Insert, which pastes the X11 selection, not the clipboard (Ctrl+Shift+V pasted the path).
+The owner chose to keep setting only the clipboard and to say so (**D-078**, spec 12 §7, spec 11,
+the README, and the website). PR #30 merged it, with the version taken out of the README's status
+line and the website's beta panel. On winget, #501380 (0.1.3) was closed in favor of #504262
+(0.2.0), which a moderator had marked Needs-Author-Feedback without a comment; the owner answered
+there. Then the owner asked about opening the selected item with the system's default handler,
+and chose instead to always show it in the file manager: **R-019 done** (**D-079**, beta): `o`
+opens the item's folder in Explorer, Finder, or the desktop's file manager with the item selected
+(spec 12 §8), refusing over SSH, without a display, and as root on Linux and macOS. Tried here:
+Nemo's `ShowItems` over D-Bus. Trying it, the owner found the arrows moved the selection while
+the bottom line and `o` stayed on the item under the resting pointer: keys that move the
+selection now end the hover (**D-080**). PR #31 merged it, with a local post-commit hook that
+installs each app change as the owner's `tmdu` (**D-081**). Then the owner started **release
+0.3.0** (a new feature bumps the minor number, as for 0.2.0), with showing in the file manager
+labeled beta in the CHANGELOG and the notes (D-079). PR #32 merged it; `v0.3.0` was tagged,
+the draft's "What's new" was added from the CHANGELOG, and the owner **published 0.3.0**. So
+that no draft needs that by hand again, `release.yml` now copies it (**D-082**).
+**Next:** check that Homebrew, Scoop, crates.io, and the website have 0.3.0. The owner tries `o` on Windows (also elevated: does Explorer
+open unelevated?) and macOS. Publishing opens a winget pull request for 0.3.0 beside #504262 (0.2.0), still waiting on its
+moderator: watch both; once tmdu is in winget, winget goes into
+the README, the website, and the release header. The owner tries `y` on Windows
+(Command Prompt and Windows Terminal), macOS (Terminal.app and iTerm2), and over SSH, including a
+path with non-ASCII letters; then R-034. Try `cargo binstall tmdu` where it is installed. The next
+full `bench.yml` run measures the macOS backend on `realistic-1m` (P-1 to P-3) and gates Windows at
+96.
+Waiting on the owner: the explorer on macOS; R-025 when a Mac is at hand (it also checks why
+Apple Silicon uses more memory, D-061); cold Windows runs on real hardware.
+
 **2026-12-08 to 2026-12-11 (branches `session/2026-12-08-static-crt`,
 `session/2026-12-09-after-0.1.3`, `session/2026-12-10-copy-path`, `session/2026-12-11-website`):** The winget validator's logs
 showed every Windows release so far needed the Visual C++ runtime (D-007's `+crt-static` was never

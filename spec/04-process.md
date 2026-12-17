@@ -71,6 +71,8 @@ Set on GitHub (Settings → Rules, Code security, Actions), not in files, once C
   the Actions workflows, and Python (the assistant's hook script), on pull requests, on `main`, and
   weekly (D-041). Default setup stays off: GitHub's default setup can't analyze Rust, and the two
   can't run together.
+  OpenSSF Scorecard's results go to code scanning too; its Code-Review and Branch-Protection
+  alerts are dismissed as "won't fix" while the owner works alone (D-083).
 - **Secret scanning** with push protection is on. **Private vulnerability reporting** is on.
 - **Actions:** every action must be pinned to a full commit SHA (enforced by GitHub), workflows get a
   read-only token by default, and pull requests from outside contributors need approval before their
