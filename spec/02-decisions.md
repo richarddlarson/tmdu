@@ -1661,3 +1661,17 @@ Template:
   can't disagree, and no draft goes out without them. A missing section only warns, because a
   release tag can't be moved or deleted (spec 04): failing would leave a tag with no release.
   Links in CHANGELOG entries must be full URLs, since relative ones break in the release notes.
+
+## D-083 — Scorecard alerts that need a second maintainer are dismissed as "won't fix"
+- Date: 2026-12-16
+- Status: Accepted (the owner, 2026-12-16: "yes, dismiss #6 and #1, leave #5 open").
+- Decision: The OpenSSF Scorecard alerts in code scanning for **Code-Review** (#6) and
+  **Branch-Protection** (#1) are dismissed as "won't fix", each with its reason in the dismissal
+  comment. **Maintained** (#5) stays open: it closes by itself once the repository is 90 days
+  old (after 2027-03-04). The "Protect main" ruleset is unchanged: no required review, no
+  up-to-date requirement, and the owner's bypass through a pull request stays (spec 04).
+- Why: Both need a second person. GitHub doesn't let the author approve their own pull request,
+  and merges are made by the author, so Code-Review can't pass. Branch-Protection's Tier 2 needs a
+  required approving review (spec 04 deliberately requires none), so its score stays near 3 whatever
+  else is turned on; "up to date before merging" alone would earn about a point and cost a full CI
+  run on all seven runners each time `main` moves. Reconsider both if a second maintainer joins.
